@@ -22,6 +22,12 @@ resource "aws_amplify_app" "next_app" {
         build:
           commands:
             - pnpm run build
+            - echo "AUTH0_SECRET=$AUTH0_SECRET" >> .env
+            - echo "AUTH0_BASE_URL=$AUTH0_BASE_URL" >> .env
+            - echo "AUTH0_ISSUER_BASE_URL=$AUTH0_ISSUER_BASE_URL" >> .env
+            - echo "AUTH0_CLIENT_ID=$AUTH0_CLIENT_ID" >> .env
+            - echo "AUTH0_CLIENT_SECRET=$AUTH0_CLIENT_SECRET" >> .env
+            - cp .env .next/.env
       artifacts:
         baseDirectory: .next
         files:
@@ -44,7 +50,7 @@ resource "aws_amplify_app" "next_app" {
 
     # Auth0 Configuration
     AUTH0_SECRET = var.auth0_secret
-    AUTH0_BASE_URL = "https://${var.branch_name}.${var.github_app_id}.amplifyapp.com"
+    AUTH0_BASE_URL = "https://dev.d3guikbiqlauc7.amplifyapp.com"
     AUTH0_ISSUER_BASE_URL = var.auth0_issuer_base_url
     AUTH0_CLIENT_ID = var.auth0_client_id
     AUTH0_CLIENT_SECRET = var.auth0_client_secret
