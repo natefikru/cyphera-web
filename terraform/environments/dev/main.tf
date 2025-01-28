@@ -22,13 +22,17 @@ provider "aws" {
 module "amplify" {
   source = "../../modules/amplify"
   
-  app_name        = "cyphera-web"
-  repository_url  = "https://github.com/CypheraCorp/cyphera-web"
-  branch_name     = "dev"
-  github_app_id   = "d3guikbiqlauc7"  # Replace this with your actual GitHub App ID
-  aws_account_id  = "699475955358"
+  app_name        = var.app_name
+  repository_url  = var.repository_url
+  branch_name     = var.branch_name
+  github_app_id   = var.github_app_id
+  aws_account_id  = var.aws_account_id
   
-  environment_variables = {
-    NODE_ENV = "production"
-  }
+  # Auth0 Configuration
+  auth0_secret           = var.auth0_secret
+  auth0_issuer_base_url  = var.auth0_issuer_base_url
+  auth0_client_id        = var.auth0_client_id
+  auth0_client_secret    = var.auth0_client_secret
+  
+  environment_variables = var.environment_variables
 } 

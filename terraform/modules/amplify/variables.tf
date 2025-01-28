@@ -35,3 +35,26 @@ variable "aws_account_id" {
   description = "AWS account ID"
   type        = string
 }
+
+# Auth0 Variables
+variable "auth0_secret" {
+  description = "Auth0 secret for cookie signing"
+  type        = string
+  sensitive   = true
+}
+
+variable "auth0_issuer_base_url" {
+  description = "Auth0 issuer base URL"
+  type        = string
+}
+
+variable "auth0_client_id" {
+  description = "Auth0 client ID"
+  type        = string
+}
+
+variable "auth0_client_secret" {
+  description = "Auth0 client secret"
+  type        = string
+  sensitive   = true
+}

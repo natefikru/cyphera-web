@@ -41,6 +41,13 @@ resource "aws_amplify_app" "next_app" {
     AMPLIFY_DIFF_DEPLOY = "false"
     AMPLIFY_CACHE_DISABLE = "true"
     DEBUG = "*"
+
+    # Auth0 Configuration
+    AUTH0_SECRET = var.auth0_secret
+    AUTH0_BASE_URL = "https://${var.branch_name}.${var.github_app_id}.amplifyapp.com"
+    AUTH0_ISSUER_BASE_URL = var.auth0_issuer_base_url
+    AUTH0_CLIENT_ID = var.auth0_client_id
+    AUTH0_CLIENT_SECRET = var.auth0_client_secret
   }
 
   iam_service_role_arn = aws_iam_role.amplify_role.arn
@@ -57,15 +64,8 @@ resource "aws_cloudwatch_log_group" "amplify_logs" {
   retention_in_days = 14
 }
 
-# Add a delay after app creation
-resource "time_sleep" "wait_for_branch_deletion" {
-  depends_on = [aws_amplify_app.next_app]
-  create_duration = "60s"
-}
-
 # Create the dev branch
 resource "aws_amplify_branch" "dev" {
-  depends_on = [time_sleep.wait_for_branch_deletion]
   app_id      = aws_amplify_app.next_app.id
   branch_name = var.branch_name
   framework   = "Next.js - SSR"

@@ -17,11 +17,43 @@ variable "repository_url" {
 variable "branch_name" {
   description = "Branch to deploy"
   type        = string
-  default     = "dev"
+}
+
+variable "github_app_id" {
+  description = "GitHub App ID from AWS Amplify GitHub App installation"
+  type        = string
+}
+
+variable "aws_account_id" {
+  description = "AWS account ID"
+  type        = string
 }
 
 variable "environment_variables" {
   description = "Environment variables for the Amplify app"
   type        = map(string)
   default     = {}
+}
+
+# Auth0 Variables
+variable "auth0_secret" {
+  description = "Auth0 secret for cookie signing"
+  type        = string
+  sensitive   = true
+}
+
+variable "auth0_issuer_base_url" {
+  description = "Auth0 issuer base URL"
+  type        = string
+}
+
+variable "auth0_client_id" {
+  description = "Auth0 client ID"
+  type        = string
+}
+
+variable "auth0_client_secret" {
+  description = "Auth0 client secret"
+  type        = string
+  sensitive   = true
 } 

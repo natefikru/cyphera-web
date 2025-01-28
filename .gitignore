@@ -44,3 +44,10 @@ next-env.d.ts
 *.tfvars
 .terraformrc
 terraform.rc
+
+# Terraform
+*.tfvars
+!example.tfvars
+.terraform/
+terraform.tfstate
+terraform.tfstate.backup
