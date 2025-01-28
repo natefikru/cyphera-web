@@ -24,26 +24,3 @@ variable "github_app_id" {
   description = "GitHub App ID from AWS Amplify GitHub App installation"
   type        = string
 }
-
-# # Auth0 Variables
-# variable "auth0_secret" {
-#   description = "Auth0 secret for cookie signing"
-#   type        = string
-#   sensitive   = true
-# }
-
-# variable "auth0_issuer_base_url" {
-#   description = "Auth0 issuer base URL (e.g., https://your-tenant.auth0.com)"
-#   type        = string
-# }
-
-# variable "auth0_client_id" {
-#   description = "Auth0 client ID"
-#   type        = string
-# }
-
-# variable "auth0_client_secret" {
-#   description = "Auth0 client secret"
-#   type        = string
-#   sensitive   = true
-# } 

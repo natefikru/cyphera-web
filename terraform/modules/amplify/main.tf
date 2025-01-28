@@ -8,8 +8,10 @@ resource "aws_amplify_app" "next_app" {
   # GitHub App authentication is handled through the AWS Console
   # The GitHub App installation will automatically configure the repository access
 
-  # Build settings
-  build_spec = <<-EOT
+  # Enable CloudWatch logging
+  enable_branch_auto_build = true
+  enable_basic_auth       = false
+  build_spec             = <<-EOT
     version: 1
     frontend:
       phases:
@@ -34,13 +36,81 @@ resource "aws_amplify_app" "next_app" {
   environment_variables = {
     NODE_VERSION = "18.17.0"
     AMPLIFY_MONOREPO_APP_ROOT = "/"
+    
+    # Enable verbose logging
+    AMPLIFY_DIFF_DEPLOY = "false"
+    AMPLIFY_CACHE_DISABLE = "true"
+    DEBUG = "*"
   }
+
+  iam_service_role_arn = aws_iam_role.amplify_role.arn
+}
+
+# Create CloudWatch Log Group for Amplify
+resource "aws_cloudwatch_log_group" "amplify_logs" {
+  name              = "/aws/amplify/${var.app_name}"
+  retention_in_days = 14
+}
+
+# Add a delay after app creation
+resource "time_sleep" "wait_for_branch_deletion" {
+  depends_on = [aws_amplify_app.next_app]
+  create_duration = "60s"
 }
 
 # Create the dev branch
 resource "aws_amplify_branch" "dev" {
+  depends_on = [time_sleep.wait_for_branch_deletion]
   app_id      = aws_amplify_app.next_app.id
   branch_name = var.branch_name
   framework   = "Next.js - SSR"
   stage       = "DEVELOPMENT"
+
+  # Enable logging for the branch
+  enable_performance_mode = true
+  enable_auto_build      = true
+}
+
+# Create IAM role for Amplify
+resource "aws_iam_role" "amplify_role" {
+  name = "${var.app_name}-amplify-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = "sts:AssumeRole"
+        Effect = "Allow"
+        Principal = {
+          Service = "amplify.amazonaws.com"
+        }
+      }
+    ]
+  })
+}
+
+# Create IAM policy for CloudWatch logging
+resource "aws_iam_role_policy" "amplify_logging_policy" {
+  name = "${var.app_name}-amplify-logging-policy"
+  role = aws_iam_role.amplify_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "logs:CreateLogGroup",
+          "logs:CreateLogStream",
+          "logs:PutLogEvents",
+          "logs:DescribeLogGroups",
+          "logs:DescribeLogStreams"
+        ]
+        Resource = [
+          "${aws_cloudwatch_log_group.amplify_logs.arn}",
+          "${aws_cloudwatch_log_group.amplify_logs.arn}:*"
+        ]
+      }
+    ]
+  })
 } 
