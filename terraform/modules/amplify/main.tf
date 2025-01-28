@@ -47,8 +47,8 @@ resource "aws_amplify_app" "next_app" {
 }
 
 locals {
-  app_id = split("/", aws_amplify_app.next_app.id)[1]
-  log_group_name = "/aws/amplify/${local.app_id}"
+  app_id = aws_amplify_app.next_app.id
+  log_group_name = "/aws/amplify/${aws_amplify_app.next_app.id}"
 }
 
 # Create CloudWatch Log Group for Amplify
