@@ -46,9 +46,14 @@ resource "aws_amplify_app" "next_app" {
   iam_service_role_arn = aws_iam_role.amplify_role.arn
 }
 
+locals {
+  app_id = split("/", aws_amplify_app.next_app.id)[1]
+  log_group_name = "/aws/amplify/${local.app_id}"
+}
+
 # Create CloudWatch Log Group for Amplify
 resource "aws_cloudwatch_log_group" "amplify_logs" {
-  name              = "/aws/amplify/${var.app_name}"
+  name              = local.log_group_name
   retention_in_days = 14
 }
 
@@ -107,8 +112,8 @@ resource "aws_iam_role_policy" "amplify_logging_policy" {
           "logs:DescribeLogStreams"
         ]
         Resource = [
-          "${aws_cloudwatch_log_group.amplify_logs.arn}",
-          "${aws_cloudwatch_log_group.amplify_logs.arn}:*"
+          "arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:${local.log_group_name}:*",
+          "arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:${local.log_group_name}"
         ]
       }
     ]

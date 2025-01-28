@@ -24,3 +24,14 @@ variable "github_app_id" {
   description = "GitHub App ID from AWS Amplify GitHub App installation"
   type        = string
 }
+
+variable "aws_region" {
+  description = "AWS region where resources will be created"
+  type        = string
+  default     = "us-east-1"
+}
+
+variable "aws_account_id" {
+  description = "AWS account ID"
+  type        = string
+}
