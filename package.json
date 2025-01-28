@@ -8,8 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "format": "prettier --write .",
-    "prepare": "husky",
-    "export": "next export"
+    "prepare": "husky"
   },
   "dependencies": {
     "@auth0/nextjs-auth0": "^3.5.0",

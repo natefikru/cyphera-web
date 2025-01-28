@@ -1,7 +1,7 @@
 resource "aws_amplify_app" "next_app" {
   name         = var.app_name
   repository   = var.repository_url
-  platform     = "WEB"
+  platform     = "WEB_COMPUTE"
   enable_auto_branch_creation = false
   enable_branch_auto_deletion = false
 
@@ -20,9 +20,8 @@ resource "aws_amplify_app" "next_app" {
         build:
           commands:
             - pnpm run build
-            - pnpm run export
       artifacts:
-        baseDirectory: out
+        baseDirectory: .next
         files:
           - '**/*'
       cache:
