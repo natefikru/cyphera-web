@@ -20,8 +20,9 @@ resource "aws_amplify_app" "next_app" {
         build:
           commands:
             - pnpm run build
+            - pnpm run export
       artifacts:
-        baseDirectory: .next
+        baseDirectory: out
         files:
           - '**/*'
       cache:
@@ -33,6 +34,7 @@ resource "aws_amplify_app" "next_app" {
   # Environment variables
   environment_variables = {
     NODE_VERSION = "18.17.0"
+    AMPLIFY_MONOREPO_APP_ROOT = "/"
   }
 }
 
