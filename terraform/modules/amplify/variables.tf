@@ -58,3 +58,8 @@ variable "auth0_client_secret" {
   type        = string
   sensitive   = true
 }
+
+variable "domain_name" {
+  description = "The domain name to associate with the Amplify app (e.g., cypherapay.com)"
+  type        = string
+}

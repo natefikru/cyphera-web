@@ -50,7 +50,7 @@ resource "aws_amplify_app" "next_app" {
 
     # Auth0 Configuration
     AUTH0_SECRET = var.auth0_secret
-    AUTH0_BASE_URL = "https://dev.d3guikbiqlauc7.amplifyapp.com"
+    AUTH0_BASE_URL = "https://dev-app.${var.domain_name}"
     AUTH0_ISSUER_BASE_URL = var.auth0_issuer_base_url
     AUTH0_CLIENT_ID = var.auth0_client_id
     AUTH0_CLIENT_SECRET = var.auth0_client_secret
@@ -80,6 +80,19 @@ resource "aws_amplify_branch" "dev" {
   # Enable logging for the branch
   enable_performance_mode = true
   enable_auto_build      = true
+}
+
+# Create domain association
+resource "aws_amplify_domain_association" "domain" {
+  app_id      = aws_amplify_app.next_app.id
+  domain_name = var.domain_name
+  wait_for_verification = false
+
+  # Sub-domain configuration for dev environment
+  sub_domain {
+    branch_name = aws_amplify_branch.dev.branch_name
+    prefix      = "dev-app"
+  }
 }
 
 # Create IAM role for Amplify

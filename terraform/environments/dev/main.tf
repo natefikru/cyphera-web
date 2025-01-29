@@ -35,4 +35,5 @@ module "amplify" {
   auth0_client_secret    = var.auth0_client_secret
   
   environment_variables = var.environment_variables
+  domain_name             = "cypherapay.com"
 } 
