@@ -13,6 +13,7 @@
 /out/
 /build
 .next
+.turbo
 
 # production
 /build

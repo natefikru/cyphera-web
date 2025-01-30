@@ -2,6 +2,7 @@ import { handleAuth, handleCallback } from '@auth0/nextjs-auth0';
 import { Session, AfterCallbackAppRoute } from '@auth0/nextjs-auth0';
 import { CypheraAPI } from '@/services/api';
 import { AccountType } from '@/types/api';
+import { NextRequest } from 'next/server';
 
 /**
  * Custom callback handler that creates a user account after successful Auth0 registration
@@ -32,9 +33,6 @@ const afterCallback: AfterCallbackAppRoute = async (req: Request, session: Sessi
         accountType: response.account.account_type,
       };
 
-      // Add the API instance to the session
-      session.api = api;
-
       console.log('session', session);
     } catch (error) {
       console.error('Failed to create Cyphera account:', error);
@@ -46,11 +44,25 @@ const afterCallback: AfterCallbackAppRoute = async (req: Request, session: Sessi
   return session;
 };
 
-/**
- * Auth0 route handler with custom callback
- */
-export const GET = handleAuth({
+// Create an instance of the auth handler
+const auth0Handler = handleAuth({
   callback: handleCallback({
     afterCallback,
   }),
 });
+
+// Export route handlers for Next.js App Router
+export async function GET(req: NextRequest, { params }: { params: { auth0: string } }) {
+  if (!auth0Handler[params.auth0]) {
+    return new Response('Not Found', { status: 404 });
+  }
+  return auth0Handler[params.auth0](req);
+}
+
+// Handle POST requests for logout
+export async function POST(req: NextRequest, { params }: { params: { auth0: string } }) {
+  if (!auth0Handler[params.auth0]) {
+    return new Response('Not Found', { status: 404 });
+  }
+  return auth0Handler[params.auth0](req);
+}
