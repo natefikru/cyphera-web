@@ -13,7 +13,7 @@ const afterCallback: AfterCallbackAppRoute = async (req: Request, session: Sessi
 
     try {
       // Create account in Cyphera system
-      await api.createAccount({
+      const response = await api.createAccount({
         name: session.user.name || session.user.email || '',
         account_type: AccountType.MERCHANT,
         metadata: {
@@ -22,9 +22,20 @@ const afterCallback: AfterCallbackAppRoute = async (req: Request, session: Sessi
         },
       });
 
-      // Update Auth0 user metadata to mark account as created
-      // This would require an additional Auth0 Management API call
-      // We'll implement this in the next step if you want
+      // Update the session with the new metadata
+      session.user.app_metadata = {
+        ...session.user.app_metadata,
+        accountCreated: true,
+        cypheraAccountId: response.account.id,
+        cypheraUserId: response.user.id,
+        cypheraWorkspaceId: response.workspace.id,
+        accountType: response.account.account_type,
+      };
+
+      // Add the API instance to the session
+      session.api = api;
+
+      console.log('session', session);
     } catch (error) {
       console.error('Failed to create Cyphera account:', error);
       // You might want to handle this error differently

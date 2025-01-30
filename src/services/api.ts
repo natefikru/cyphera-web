@@ -1,4 +1,4 @@
-import { CreateAccountRequest, AccountResponse } from '@/types/api';
+import { CreateAccountRequest, InitializeAccountResponse } from '@/types/api';
 
 /**
  * Service class for handling API calls to the Cyphera backend
@@ -6,39 +6,122 @@ import { CreateAccountRequest, AccountResponse } from '@/types/api';
 export class CypheraAPI {
   private baseUrl: string;
   private apiKey: string;
+  private accessToken?: string;
+  private accountId?: string;
 
   constructor() {
-    this.baseUrl = process.env.CYPHERA_API_BASE_URL || 'http://localhost:8000';
+    // Ensure the base URL ends with /api/v1
+    const baseUrl = process.env.CYPHERA_API_BASE_URL || 'http://localhost:8000';
+    this.baseUrl = baseUrl.endsWith('/api/v1') ? baseUrl : `${baseUrl}/api/v1`;
     this.apiKey = process.env.CYPHERA_API_KEY || '';
+  }
+
+  /**
+   * Sets the access token for authenticated requests
+   * @param token - The JWT access token
+   */
+  setAccessToken(token: string) {
+    this.accessToken = token;
+  }
+
+  /**
+   * Sets the account ID for authenticated requests
+   * @param accountId - The Cyphera account ID
+   */
+  setAccountId(accountId: string) {
+    this.accountId = accountId;
+  }
+
+  /**
+   * Makes an authenticated GET request to the API
+   * @param path - The API endpoint path (e.g., '/users/123')
+   * @param accessToken - Optional access token (if not set in state)
+   * @param accountId - Optional account ID (if not set in state)
+   * @returns Promise with the JSON response
+   * @throws Error if the request fails
+   */
+  async get<T>(path: string, accessToken?: string, accountId?: string): Promise<T> {
+    try {
+      const token = accessToken || this.accessToken;
+      const account = accountId || this.accountId;
+
+      if (!token) {
+        throw new Error('No access token provided');
+      }
+
+      const headers: Record<string, string> = {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      };
+
+      // Add account ID header if available
+      if (account) {
+        headers['X-Account-ID'] = account;
+      }
+
+      const response = await fetch(`${this.baseUrl}${path}`, {
+        method: 'GET',
+        headers,
+      });
+
+      const text = await response.text();
+      try {
+        const data = JSON.parse(text);
+        if (!response.ok) {
+          console.error('API Error Response:', data);
+          throw new Error(data.error || 'Request failed');
+        }
+        return data;
+      } catch (parseError) {
+        console.error('Failed to parse API response:', text, parseError);
+        throw new Error(`Invalid API response: ${text}`);
+      }
+    } catch (error) {
+      console.error('Request failed:', error);
+      throw error;
+    }
   }
 
   /**
    * Creates a new account in the Cyphera system
    * @param accountData - The account creation data
-   * @returns Promise<AccountResponse>
+   * @returns Promise<InitializeAccountResponse>
    * @throws Error if the API call fails
    */
-  async createAccount(accountData: CreateAccountRequest): Promise<AccountResponse> {
-    const response = await fetch(`${this.baseUrl}/admin/accounts`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': this.apiKey,
-      },
-      body: JSON.stringify(accountData),
-    });
-
-    const text = await response.text();
-
+  async createAccount(accountData: CreateAccountRequest): Promise<InitializeAccountResponse> {
     try {
-      const data = JSON.parse(text);
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to create account');
+      console.log('Creating account with data:', {
+        ...accountData,
+        metadata: {
+          ...accountData.metadata,
+          ownerAuth0Id: accountData.metadata?.ownerAuth0Id,
+        },
+      });
+
+      const response = await fetch(`${this.baseUrl}/admin/accounts/initialize`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-API-Key': this.apiKey,
+        },
+        body: JSON.stringify(accountData),
+      });
+
+      const text = await response.text();
+      try {
+        const data = JSON.parse(text);
+        if (!response.ok) {
+          console.error('API Error Response:', data);
+          throw new Error(data.error || 'Failed to create account');
+        }
+        return data;
+      } catch (parseError) {
+        console.error('Failed to parse API response:', text, parseError);
+        throw new Error(`Invalid API response: ${text}`);
       }
-      return data;
-    } catch (e) {
-      console.error('API Response:', text, e);
-      throw new Error(`Failed to parse response: ${text}`);
+    } catch (error) {
+      console.error('Account creation failed:', error);
+      throw error;
     }
   }
 }
