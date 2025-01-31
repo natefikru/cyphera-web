@@ -52,3 +52,9 @@ terraform.rc
 .terraform/
 terraform.tfstate
 terraform.tfstate.backup
+
+pnpm-lock.yaml
+pnpm-lock.yaml.bak
+pnpm-lock.yaml.bak.bak
+
+.vscode

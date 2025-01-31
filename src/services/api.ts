@@ -1,4 +1,4 @@
-import { CreateAccountRequest, InitializeAccountResponse } from '@/types/api';
+import { AccountResponse, CreateAccountRequest, InitializeAccountResponse } from '@/types/api';
 
 /**
  * Service class for handling API calls to the Cyphera backend
@@ -88,16 +88,8 @@ export class CypheraAPI {
    * @returns Promise<InitializeAccountResponse>
    * @throws Error if the API call fails
    */
-  async createAccount(accountData: CreateAccountRequest): Promise<InitializeAccountResponse> {
+  async initializeAccount(accountData: CreateAccountRequest): Promise<InitializeAccountResponse> {
     try {
-      console.log('Creating account with data:', {
-        ...accountData,
-        metadata: {
-          ...accountData.metadata,
-          ownerAuth0Id: accountData.metadata?.ownerAuth0Id,
-        },
-      });
-
       const response = await fetch(`${this.baseUrl}/admin/accounts/initialize`, {
         method: 'POST',
         headers: {
@@ -121,6 +113,50 @@ export class CypheraAPI {
       }
     } catch (error) {
       console.error('Account creation failed:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Updates company information for an account
+   * @param accountId - The account ID to update
+   * @param companyData - The company data to update
+   * @returns Promise with the updated account response
+   * @throws Error if the request fails
+   */
+  async updateCompanyInfo(
+    accountId: string,
+    companyData: Partial<CreateAccountRequest>
+  ): Promise<AccountResponse> {
+    if (!this.accessToken) {
+      throw new Error('No access token provided');
+    }
+
+    try {
+      // TODO: on the backend, we need to check if the user has the permission to update their company info
+      const response = await fetch(`${this.baseUrl}/accounts/${accountId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${this.accessToken}`,
+        },
+        body: JSON.stringify(companyData),
+      });
+
+      const text = await response.text();
+      try {
+        const data = JSON.parse(text);
+        if (!response.ok) {
+          console.error('API Error Response:', data);
+          throw new Error(data.error || 'Failed to update company information');
+        }
+        return data;
+      } catch (parseError) {
+        console.error('Failed to parse API response:', text, parseError);
+        throw new Error(`Invalid API response: ${text}`);
+      }
+    } catch (error) {
+      console.error('Company info update failed:', error);
       throw error;
     }
   }

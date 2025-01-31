@@ -2,7 +2,6 @@ import { handleAuth, handleCallback } from '@auth0/nextjs-auth0';
 import { Session, AfterCallbackAppRoute } from '@auth0/nextjs-auth0';
 import { CypheraAPI } from '@/services/api';
 import { AccountType } from '@/types/api';
-import { NextRequest } from 'next/server';
 
 /**
  * Custom callback handler that creates a user account after successful Auth0 registration
@@ -14,7 +13,7 @@ const afterCallback: AfterCallbackAppRoute = async (req: Request, session: Sessi
 
     try {
       // Create account in Cyphera system
-      const response = await api.createAccount({
+      const resp = await api.initializeAccount({
         name: session.user.name || session.user.email || '',
         account_type: AccountType.MERCHANT,
         metadata: {
@@ -27,42 +26,35 @@ const afterCallback: AfterCallbackAppRoute = async (req: Request, session: Sessi
       session.user.app_metadata = {
         ...session.user.app_metadata,
         accountCreated: true,
-        cypheraAccountId: response.account.id,
-        cypheraUserId: response.user.id,
-        cypheraWorkspaceId: response.workspace.id,
-        accountType: response.account.account_type,
+        cypheraAccountId: resp.account.id,
+        cypheraUserId: resp.user.id,
+        cypheraWorkspaceId: resp.workspace.id,
+        accountType: resp.account.account_type,
+        finished_onboarding: resp.account.finished_onboarding,
       };
 
-      console.log('session', session);
+      // Add the API instance to the session
+      session.api = api;
     } catch (error) {
       console.error('Failed to create Cyphera account:', error);
-      // You might want to handle this error differently
-      // For now, we'll let the user continue but log the error
     }
+  }
+
+  // Set the returnTo path based on onboarding status
+  if (!session.user?.app_metadata?.finished_onboarding) {
+    session.returnTo = '/register';
+  } else {
+    session.returnTo = '/dashboard';
   }
 
   return session;
 };
 
-// Create an instance of the auth handler
-const auth0Handler = handleAuth({
+/**
+ * Auth0 route handler with custom callback
+ */
+export const GET = handleAuth({
   callback: handleCallback({
     afterCallback,
   }),
 });
-
-// Export route handlers for Next.js App Router
-export async function GET(req: NextRequest, { params }: { params: { auth0: string } }) {
-  if (!auth0Handler[params.auth0]) {
-    return new Response('Not Found', { status: 404 });
-  }
-  return auth0Handler[params.auth0](req);
-}
-
-// Handle POST requests for logout
-export async function POST(req: NextRequest, { params }: { params: { auth0: string } }) {
-  if (!auth0Handler[params.auth0]) {
-    return new Response('Not Found', { status: 404 });
-  }
-  return auth0Handler[params.auth0](req);
-}

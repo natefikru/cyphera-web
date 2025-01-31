@@ -20,28 +20,63 @@ interface AccountResponse {
  * Middleware to protect API routes and ensure user authentication
  */
 export async function middleware(request: NextRequest) {
-  // Allow access to home page without authentication
-  if (request.nextUrl.pathname === '/') {
+  // Skip middleware for Auth0 routes
+  if (request.nextUrl.pathname.startsWith('/api/auth/')) {
     return NextResponse.next();
   }
 
+  // Get the session
   const res = new NextResponse();
   const session = await getSession(request, res);
-  if (!session?.user) return NextResponse.redirect(new URL('/api/auth/login', request.url));
 
-  // Get the Cyphera IDs from the session metadata
-  const { cypheraAccountId, cypheraUserId, cypheraWorkspaceId, accountCreated } =
-    session.user.app_metadata || {};
-
-  const api = new CypheraAPI();
-  const accessToken = await getAccessToken(request, res);
-  api.setAccessToken(accessToken.accessToken || '');
-  if (cypheraAccountId) {
-    api.setAccountId(cypheraAccountId);
+  // Handle root path ('/')
+  if (request.nextUrl.pathname === '/') {
+    // For root path, only redirect if user is already authenticated
+    if (session?.user) {
+      // If authenticated but not onboarded, go to register
+      if (!session.user.app_metadata?.finished_onboarding) {
+        return NextResponse.redirect(new URL('/register', request.url));
+      }
+      // If authenticated and onboarded, go to dashboard
+      return NextResponse.redirect(new URL('/dashboard', request.url));
+    }
+    // Allow unauthenticated users to view the root page
+    return NextResponse.next();
   }
 
+  // For all non-root paths, require authentication
+  if (!session?.user) {
+    return NextResponse.redirect(new URL('/', request.url));
+  }
+
+  // Handle register page
+  if (request.nextUrl.pathname === '/register') {
+    // If user has finished onboarding, redirect to dashboard
+    if (session.user.app_metadata?.finished_onboarding) {
+      return NextResponse.redirect(new URL('/dashboard', request.url));
+    }
+    // Otherwise allow access to register page
+    return NextResponse.next();
+  }
+
+  // For all other protected routes
   try {
-    // If we don't have the metadata, fetch user data
+    const { cypheraAccountId, cypheraUserId, accountCreated } = session.user.app_metadata || {};
+
+    // If user hasn't finished onboarding, redirect to register
+    if (!session.user.app_metadata?.finished_onboarding) {
+      return NextResponse.redirect(new URL('/register', request.url));
+    }
+
+    // Setup API client
+    const api = new CypheraAPI();
+    const accessToken = await getAccessToken(request, res);
+    api.setAccessToken(accessToken.accessToken || '');
+    if (cypheraAccountId) {
+      api.setAccountId(cypheraAccountId);
+    }
+
+    // Verify user data exists
     if (!cypheraUserId || !accountCreated) {
       const user = await api.get<UserResponse>(`/users/auth0/${session.user.sub}`);
       if (!user) {
@@ -49,60 +84,27 @@ export async function middleware(request: NextRequest) {
       }
     }
 
-    console.log(
-      'cypheraUserId',
-      cypheraUserId,
-      'cypheraAccountId',
-      cypheraAccountId,
-      'cypheraWorkspaceId',
-      cypheraWorkspaceId,
-      'accountCreated',
-      accountCreated,
-      'session.user.sub',
-      session.user.sub
-    );
-
-    // TODO: Validate the user has access to the workspace
-    // If we don't have the account ID in metadata or need to check onboarding status
-    // if (!cypheraAccountId || !accountCreated) {
-    //   const account = await api.get<AccountResponse>(`/accounts/${session.user.sub}`);
-
-    //   // If user hasn't finished onboarding, redirect to signup
-    //   if (!account.finished_onboarding && !request.nextUrl.pathname.startsWith('/signup')) {
-    //     return NextResponse.redirect(new URL('/signup', request.url))
-    //   }
-
-    //   // If user has finished onboarding, prevent access to signup
-    //   if (account.finished_onboarding && request.nextUrl.pathname.startsWith('/signup')) {
-    //     return NextResponse.redirect(new URL('/', request.url))
-    //   }
-    // }
-
-    // get account data, and check to see if the user has finished onboarding, if not, redirect to signup,
-    // if the user is already on the sign up page, don't do anything
+    // Verify account exists and check onboarding status
     const account = await api.get<AccountResponse>(`/accounts/${cypheraAccountId}`);
     if (!account.finished_onboarding) {
-      if (request.nextUrl.pathname.startsWith('/signup')) {
-        return NextResponse.next();
-      } else {
-        return NextResponse.redirect(new URL('/signup', request.url));
-      }
+      return NextResponse.redirect(new URL('/register', request.url));
     }
 
     return NextResponse.next();
   } catch (error) {
     console.error('Middleware error:', error);
-    return NextResponse.redirect(new URL('/api/auth/login', request.url));
+    return NextResponse.redirect(new URL('/', request.url));
   }
 }
 
 // These routes are protected by the middleware
 export const config = {
   matcher: [
-    '/api/private/:path*',
+    '/', // Include root to handle authenticated user redirects
     '/dashboard/:path*',
     '/account/:path*',
     '/settings/:path*',
-    '/signup/:path*',
+    '/register',
+    '/api/private/:path*',
   ],
 };
