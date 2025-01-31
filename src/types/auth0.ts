@@ -5,5 +5,4 @@ export interface CypheraUser extends UserProfile {
   account_id?: string;
   workspace_id?: string;
   account_data?: FullAccountResponse;
-  finished_onboarding?: boolean;
 }

@@ -45,11 +45,10 @@ export async function middleware(request: NextRequest) {
   api.setRequestData(session);
   const fullAccountData = await api.getAccount();
   session.user.account_data = fullAccountData;
-  session.user.finished_onboarding = fullAccountData.account.finished_onboarding;
 
   // Handle registration page
   if (request.nextUrl.pathname === '/register') {
-    if (session.user.finished_onboarding) {
+    if (fullAccountData?.account?.finished_onboarding) {
       return NextResponse.redirect(new URL('/dashboard', request.url));
     }
     return NextResponse.next();
@@ -57,7 +56,7 @@ export async function middleware(request: NextRequest) {
 
   // Handle all other protected routes
   try {
-    if (!session.user.finished_onboarding) {
+    if (!fullAccountData?.account?.finished_onboarding) {
       return NextResponse.redirect(new URL('/register', request.url));
     }
     return NextResponse.next();

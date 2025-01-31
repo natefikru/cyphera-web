@@ -28,7 +28,6 @@ const afterCallback: AfterCallbackAppRoute = async (req: Request, session: Sessi
       session.user.account_id = resp.account.id;
       session.user.workspace_id = resp.workspaces[0].id;
       session.user.account_data = resp;
-      session.user.finished_onboarding = resp.account.finished_onboarding;
     } catch (error) {
       console.error('Failed to create Cyphera account:', error);
     }
