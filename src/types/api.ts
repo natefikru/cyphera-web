@@ -9,7 +9,7 @@ export enum AccountType {
 /**
  * Request payload for creating an account
  */
-export interface CreateAccountRequest {
+export interface AccountRequest {
   name: string;
   account_type: AccountType;
   description?: string;
@@ -87,8 +87,8 @@ export interface WorkspaceResponse {
 /**
  * Combined response structure for account initialization
  */
-export interface InitializeAccountResponse {
+export interface FullAccountResponse {
   account: AccountResponse;
   user: UserResponse;
-  workspace: WorkspaceResponse;
+  workspaces: WorkspaceResponse[];
 }

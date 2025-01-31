@@ -1,14 +1,9 @@
-import type { UserProfile } from '@auth0/nextjs-auth0/client';
-
-export interface CypheraAppMetadata {
-  accountCreated: boolean;
-  cypheraAccountId: string;
-  cypheraUserId: string;
-  cypheraWorkspaceId: string;
-  accountType: string;
-  finished_onboarding: boolean;
-}
-
+import { UserProfile } from '@auth0/nextjs-auth0/client';
+import { FullAccountResponse } from '@/types/api';
 export interface CypheraUser extends UserProfile {
-  app_metadata: CypheraAppMetadata;
+  user_id?: string;
+  account_id?: string;
+  workspace_id?: string;
+  account_data?: FullAccountResponse;
+  finished_onboarding?: boolean;
 }

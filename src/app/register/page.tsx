@@ -11,8 +11,8 @@ export default async function RegisterPage() {
   }
 
   // Redirect to dashboard if registration is already completed
-  if (session.user.app_metadata?.finished_onboarding) {
-    redirect('/dashboard');
+  if (session.user?.account_data?.account?.finished_onboarding) {
+    redirect('/');
   }
 
   return (

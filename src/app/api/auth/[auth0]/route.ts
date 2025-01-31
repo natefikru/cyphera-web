@@ -5,15 +5,16 @@ import { AccountType } from '@/types/api';
 
 /**
  * Custom callback handler that creates a user account after successful Auth0 registration
+ * and initializes the user context with essential IDs
  */
 const afterCallback: AfterCallbackAppRoute = async (req: Request, session: Session) => {
-  // Only proceed if this is a new user (check Auth0 metadata or app_metadata)
+  // Only proceed if this is a new user
   if (session.user?.sub && !session.user.app_metadata?.accountCreated) {
     const api = new CypheraAPI();
 
     try {
-      // Create account in Cyphera system
-      const resp = await api.initializeAccount({
+      // Sign in to Cyphera system
+      const resp = await api.signIn({
         name: session.user.name || session.user.email || '',
         account_type: AccountType.MERCHANT,
         metadata: {
@@ -22,31 +23,19 @@ const afterCallback: AfterCallbackAppRoute = async (req: Request, session: Sessi
         },
       });
 
-      // Update the session with the new metadata
-      session.user.app_metadata = {
-        ...session.user.app_metadata,
-        accountCreated: true,
-        cypheraAccountId: resp.account.id,
-        cypheraUserId: resp.user.id,
-        cypheraWorkspaceId: resp.workspace.id,
-        accountType: resp.account.account_type,
-        finished_onboarding: resp.account.finished_onboarding,
-      };
-
-      // Add the API instance to the session
-      session.api = api;
+      // Store essential IDs in the session for the client context
+      session.user.user_id = resp.user.id;
+      session.user.account_id = resp.account.id;
+      session.user.workspace_id = resp.workspaces[0].id;
+      session.user.account_data = resp;
+      session.user.finished_onboarding = resp.account.finished_onboarding;
     } catch (error) {
       console.error('Failed to create Cyphera account:', error);
     }
   }
 
-  // Set the returnTo path based on onboarding status
-  if (!session.user?.app_metadata?.finished_onboarding) {
-    session.returnTo = '/register';
-  } else {
-    session.returnTo = '/dashboard';
-  }
-
+  // Always redirect to home - the middleware will handle proper routing
+  session.returnTo = '/';
   return session;
 };
 

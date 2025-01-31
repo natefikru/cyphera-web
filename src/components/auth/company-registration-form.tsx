@@ -3,7 +3,6 @@
 import { useTransition } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useRouter } from 'next/navigation';
 import { useUser } from '@auth0/nextjs-auth0/client';
 import { type ControllerRenderProps } from 'react-hook-form';
 
@@ -33,8 +32,8 @@ import {
   type CompanyFormData,
   type BusinessType,
 } from '@/lib/validations/company';
-import { CypheraAPI } from '@/services/api';
 import type { CypheraUser } from '@/types/auth0';
+import { AccountType } from '@/types/api';
 
 // Business type options
 const BUSINESS_TYPES = [
@@ -46,8 +45,7 @@ const BUSINESS_TYPES = [
 ] as const;
 
 export function CompanyRegistrationForm() {
-  const router = useRouter();
-  const { user } = useUser() as { user: CypheraUser | null | undefined };
+  const { user, error, isLoading } = useUser();
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
 
@@ -59,8 +57,41 @@ export function CompanyRegistrationForm() {
     },
   });
 
+  // Show loading state
+  if (isLoading) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-8 w-full" />
+        <Skeleton className="h-8 w-full" />
+        <Skeleton className="h-8 w-full" />
+      </div>
+    );
+  }
+
+  // Show error state
+  if (error) {
+    return (
+      <Alert variant="destructive">
+        <AlertDescription>
+          Failed to load user data. Please try refreshing the page.
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
+  // Show not authenticated state
+  if (!user) {
+    return (
+      <Alert>
+        <AlertDescription>Please log in to continue.</AlertDescription>
+      </Alert>
+    );
+  }
+
+  const cypheraUser = user as CypheraUser;
+
   async function onSubmit(data: CompanyFormData) {
-    if (!user?.app_metadata?.cypheraAccountId) {
+    if (!cypheraUser.account_id) {
       toast({
         variant: 'destructive',
         title: 'Error',
@@ -71,41 +102,43 @@ export function CompanyRegistrationForm() {
 
     startTransition(async () => {
       try {
-        // Update company information
-        const api = new CypheraAPI();
-        await api.updateCompanyInfo(user.app_metadata.cypheraAccountId, {
-          ...data,
-          // Only include fields that have values
-          business_name: data.business_name || undefined,
-          business_type: data.business_type || undefined,
+        const response = await fetch('/api/account', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            name: data.business_name ?? '',
+            business_name: data.business_name ?? '',
+            business_type: data.business_type ?? '',
+            account_type: AccountType.MERCHANT,
+          }),
         });
+
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.message || 'Failed to update company information');
+        }
 
         toast({
           title: 'Success',
           description: 'Company information updated successfully.',
         });
 
-        // Clear registration flag and redirect to dashboard
-        router.push('/dashboard');
+        // Redirect to dashboard
+        window.location.href = '/';
       } catch (error) {
         console.error('Failed to update company information:', error);
         toast({
           variant: 'destructive',
           title: 'Error',
-          description: 'Failed to update company information. Please try again.',
+          description:
+            error instanceof Error
+              ? error.message
+              : 'Failed to update company information. Please try again.',
         });
       }
     });
-  }
-
-  if (!user) {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-8 w-full" />
-        <Skeleton className="h-8 w-full" />
-        <Skeleton className="h-8 w-full" />
-      </div>
-    );
   }
 
   return (

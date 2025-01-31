@@ -3,14 +3,15 @@ import { LoginButton } from '@/components/auth/login-button';
 
 export default async function Home() {
   const session = await getSession();
+  const user = session?.user;
 
-  if (session?.user) {
+  if (user) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center p-4 bg-white">
         <div className="w-full max-w-md p-8 bg-white rounded-2xl shadow-lg">
           <h1 className="text-4xl font-bold text-center mb-4">Welcome back!</h1>
           <p className="text-gray-600 text-center text-lg mb-8">
-            You are signed in as {session.user.name || 'User'}
+            You are signed in as {user.name || 'User'}
           </p>
           <a
             href="/api/auth/logout"
