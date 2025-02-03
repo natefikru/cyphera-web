@@ -1,6 +1,7 @@
 import { getSession } from '@auth0/nextjs-auth0';
 import { redirect } from 'next/navigation';
 import { CompanyRegistrationForm } from '@/components/auth/company-registration-form';
+import { MainSidebar } from '@/components/layout/main-sidebar';
 
 export default async function RegisterPage() {
   const session = await getSession();
@@ -16,15 +17,20 @@ export default async function RegisterPage() {
   }
 
   return (
-    <main className="container max-w-6xl mx-auto px-4 py-8">
-      <div className="max-w-2xl mx-auto">
-        <h1 className="text-3xl font-bold mb-4">Complete Your Registration</h1>
-        <p className="text-muted-foreground mb-8">
-          Please provide your company information to complete the registration process.
-        </p>
+    <div className="flex h-screen bg-white dark:bg-neutral-900">
+      <MainSidebar />
+      <main className="flex-1 overflow-y-auto">
+        <div className="container mx-auto p-8">
+          <div className="max-w-2xl mx-auto">
+            <h1 className="text-3xl font-bold mb-4">Complete Your Registration</h1>
+            <p className="text-muted-foreground mb-8">
+              Please provide your company information to complete the registration process.
+            </p>
 
-        <CompanyRegistrationForm />
-      </div>
-    </main>
+            <CompanyRegistrationForm />
+          </div>
+        </div>
+      </main>
+    </div>
   );
 }

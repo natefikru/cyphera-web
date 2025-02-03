@@ -143,16 +143,7 @@ export function CompanyRegistrationForm() {
 
   return (
     <Card className="w-full max-w-2xl mx-auto">
-      <CardHeader className="relative">
-        <div className="absolute right-6 top-6">
-          <Button
-            variant="outline"
-            onClick={() => (window.location.href = '/api/auth/logout')}
-            size="sm"
-          >
-            Sign Out
-          </Button>
-        </div>
+      <CardHeader>
         <CardTitle>Company Registration</CardTitle>
         <CardDescription>
           Complete your company profile to get started with Cyphera.

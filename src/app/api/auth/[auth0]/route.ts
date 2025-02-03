@@ -1,36 +1,25 @@
 import { handleAuth, handleCallback } from '@auth0/nextjs-auth0';
-import { Session, AfterCallbackAppRoute } from '@auth0/nextjs-auth0';
-import { CypheraAPI } from '@/services/api';
-import { AccountType } from '@/types/api';
+import type { AfterCallbackAppRoute, Session } from '@auth0/nextjs-auth0';
+import { getAPI, updateAPISession } from '@/lib/api-instance';
+import type { FullAccountResponse } from '@/types/api';
 
-/**
- * Custom callback handler that creates a user account after successful Auth0 registration
- * and initializes the user context with essential IDs
- */
 const afterCallback: AfterCallbackAppRoute = async (req: Request, session: Session) => {
-  // Only proceed if this is a new user
-  if (session.user?.sub && !session.user.app_metadata?.accountCreated) {
-    const api = new CypheraAPI();
+  if (!session?.user) return session;
 
-    try {
-      // Sign in to Cyphera system
-      const resp = await api.signIn({
-        name: session.user.name || session.user.email || '',
-        account_type: AccountType.MERCHANT,
-        metadata: {
-          ownerAuth0Id: session.user.sub,
-          email: session.user.email,
-        },
-      });
+  updateAPISession(session);
+  const api = getAPI();
 
-      // Store essential IDs in the session for the client context
-      session.user.user_id = resp.user.id;
-      session.user.account_id = resp.account.id;
-      session.user.workspace_id = resp.workspaces[0].id;
-      session.user.account_data = resp;
-    } catch (error) {
-      console.error('Failed to create Cyphera account:', error);
-    }
+  try {
+    // Get full account details which includes user, account, and workspace info
+    const accountData = (await api.accounts.getAccountDetails()) as FullAccountResponse;
+
+    // Update session with essential IDs
+    session.user.user_id = accountData.user.id;
+    session.user.account_id = accountData.account.id;
+    session.user.workspace_id = accountData.workspaces[0].id;
+    session.user.account_data = accountData;
+  } catch (error) {
+    console.error('Error fetching user data:', error);
   }
 
   // Always redirect to home - the middleware will handle proper routing

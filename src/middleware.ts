@@ -1,13 +1,16 @@
 import { getSession } from '@auth0/nextjs-auth0/edge';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { CypheraAPI } from '@/services/api';
+// import { getAPI, updateAPISession } from '@/lib/api-instance';
+
+// Cache duration in seconds
+const CACHE_DURATION = 60; // 1 minute
 
 /**
  * Middleware to handle authentication and routing logic
  * - Protects routes based on authentication status
- * - Manages onboarding flow
- * - Handles redirects based on user state
+ * - Redirects authenticated users to dashboard
+ * - Handles API authentication
  */
 export async function middleware(request: NextRequest) {
   // Skip middleware for Auth0 routes
@@ -15,22 +18,13 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Get the session and initialize API client
+  // Get the session
   const res = new NextResponse();
   const session = await getSession(request, res);
-  const api = new CypheraAPI();
 
-  // Handle root path differently
+  // Handle root path
   if (request.nextUrl.pathname === '/') {
     if (session?.user) {
-      api.setRequestData(session);
-      const fullAccountData = await api.getAccount();
-      session.user.account_data = fullAccountData;
-
-      // Route based on onboarding status
-      if (!fullAccountData.account.finished_onboarding) {
-        return NextResponse.redirect(new URL('/register', request.url));
-      }
       return NextResponse.redirect(new URL('/dashboard', request.url));
     }
     return NextResponse.next();
@@ -41,25 +35,24 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/', request.url));
   }
 
-  // Set up API client with session data
-  api.setRequestData(session);
-  const fullAccountData = await api.getAccount();
-  session.user.account_data = fullAccountData;
-
-  // Handle registration page
-  if (request.nextUrl.pathname === '/register') {
-    if (fullAccountData?.account?.finished_onboarding) {
-      return NextResponse.redirect(new URL('/dashboard', request.url));
-    }
-    return NextResponse.next();
-  }
-
-  // Handle all other protected routes
+  // Set up API client and get account data
   try {
-    if (!fullAccountData?.account?.finished_onboarding) {
-      return NextResponse.redirect(new URL('/register', request.url));
-    }
-    return NextResponse.next();
+    const response = NextResponse.next();
+
+    // Only fetch account data if not already in session
+    // if (!session.user.account_data) {
+    //   updateAPISession(session);
+    //   const api = getAPI();
+    //   const accountData = await api.getAccountDetails();
+    //   session.user.account_data = accountData;
+
+    // Set cache headers
+    response.headers.set(
+      'Cache-Control',
+      `public, s-maxage=${CACHE_DURATION}, stale-while-revalidate`
+    );
+
+    return response;
   } catch (error) {
     console.error('Middleware error:', error);
     return NextResponse.redirect(new URL('/', request.url));
@@ -74,9 +67,10 @@ export const config = {
   matcher: [
     '/',
     '/dashboard/:path*',
-    '/account/:path*',
     '/settings/:path*',
-    '/register',
+    '/products/:path*',
+    '/subscriptions/:path*',
+    '/customers/:path*',
     '/api/private/:path*',
   ],
 };

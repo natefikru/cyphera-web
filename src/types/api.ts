@@ -92,3 +92,77 @@ export interface FullAccountResponse {
   user: UserResponse;
   workspaces: WorkspaceResponse[];
 }
+
+/**
+ * Request payload for creating/updating a customer
+ */
+export interface CustomerRequest {
+  external_id?: string;
+  email?: string;
+  name?: string;
+  phone?: string;
+  description?: string;
+  balance?: number;
+  currency?: string;
+  default_source_id?: string;
+  invoice_prefix?: string;
+  next_invoice_sequence?: number;
+  tax_exempt?: boolean;
+  tax_ids?: Record<string, string>;
+  metadata?: Record<string, string>;
+}
+
+/**
+ * Common pagination response interface
+ */
+export interface PaginatedResponse<T> {
+  object: string;
+  data: T[];
+  has_more: boolean;
+  total: number;
+}
+
+/**
+ * Response structure for customer data
+ */
+export interface CustomerResponse {
+  id: string;
+  object: string;
+  workspace_id: string;
+  external_id?: string;
+  email: string;
+  name?: string;
+  phone?: string;
+  description?: string;
+  metadata?: Record<string, string>;
+  balance: number;
+  currency: string;
+  default_source?: string;
+  invoice_prefix?: string;
+  next_invoice_number: number;
+  tax_exempt: boolean;
+  tax_ids?: Record<string, string>;
+  livemode: boolean;
+  created: number;
+  workspace_name?: string;
+  business_name?: string;
+}
+
+/**
+ * Customer type used in the UI
+ */
+export interface Customer extends CustomerResponse {
+  // UI specific fields
+  name: string;
+  email: string;
+  balance: number;
+}
+
+/**
+ * API Error response structure
+ */
+export interface APIError {
+  error: string;
+  code?: string;
+  details?: Record<string, string>;
+}

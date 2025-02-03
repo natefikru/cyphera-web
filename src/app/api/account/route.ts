@@ -1,7 +1,7 @@
 import { getSession } from '@auth0/nextjs-auth0';
-import { NextRequest, NextResponse } from 'next/server';
-import { CypheraAPI } from '@/services/api';
-import { AccountRequest } from '@/types/api';
+import { NextResponse } from 'next/server';
+import { getAPI, updateAPISession } from '@/lib/api-instance';
+import type { AccountRequest } from '@/types/api';
 
 /**
  * GET /api/account
@@ -11,25 +11,17 @@ export async function GET() {
   try {
     const session = await getSession();
     if (!session?.user) {
-      return new NextResponse('Unauthorized', { status: 401 });
+      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
 
-    const api = new CypheraAPI();
-
-    if (!session.accessToken) {
-      return new NextResponse('No access token found', { status: 401 });
-    }
-
-    api.setRequestData(session);
-    const accountData = await api.getAccount();
+    updateAPISession(session);
+    const api = getAPI();
+    const accountData = await api.accounts.getAccountDetails();
 
     return NextResponse.json(accountData);
   } catch (error) {
-    console.error('Failed to get account information:', error);
-    return NextResponse.json(
-      { message: error instanceof Error ? error.message : 'Internal Server Error' },
-      { status: 500 }
-    );
+    console.error('Error fetching account:', error);
+    return NextResponse.json({ error: 'Failed to fetch account details' }, { status: 500 });
   }
 }
 
@@ -37,28 +29,21 @@ export async function GET() {
  * PUT /api/account
  * Updates the current user's account information
  */
-export async function PUT(request: NextRequest) {
+export async function PUT(request: Request) {
   try {
     const session = await getSession();
     if (!session?.user) {
-      return new NextResponse('Unauthorized', { status: 401 });
+      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
 
-    if (!session.accessToken) {
-      return new NextResponse('No access token found', { status: 401 });
-    }
+    const body = (await request.json()) as AccountRequest;
+    updateAPISession(session);
+    const api = getAPI();
+    const accountData = await api.accounts.updateAccount(body);
 
-    const data: AccountRequest = await request.json();
-    const api = new CypheraAPI();
-    api.setRequestData(session);
-
-    const accountData = await api.updateAccount(data);
     return NextResponse.json(accountData);
   } catch (error) {
-    console.error('Failed to update account information:', error);
-    return NextResponse.json(
-      { message: error instanceof Error ? error.message : 'Internal Server Error' },
-      { status: 500 }
-    );
+    console.error('Error updating account:', error);
+    return NextResponse.json({ error: 'Failed to update account' }, { status: 500 });
   }
 }
