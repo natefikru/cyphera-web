@@ -98,18 +98,19 @@ export interface FullAccountResponse {
  */
 export interface CustomerRequest {
   external_id?: string;
-  email?: string;
+  email: string; // required, must be valid email
   name?: string;
   phone?: string;
   description?: string;
-  balance?: number;
-  currency?: string;
-  default_source_id?: string;
+  balance_in_pennies?: number; // int32
+  currency?: string; // required if balance_in_pennies is set
+  default_source_id?: string; // must be valid UUID if provided
   invoice_prefix?: string;
-  next_invoice_sequence?: number;
+  next_invoice_sequence?: number; // int32
   tax_exempt?: boolean;
-  tax_ids?: Record<string, string>;
-  metadata?: Record<string, string>;
+  tax_ids?: Record<string, unknown>;
+  metadata?: Record<string, unknown>;
+  livemode?: boolean;
 }
 
 /**
@@ -135,7 +136,7 @@ export interface CustomerResponse {
   phone?: string;
   description?: string;
   metadata?: Record<string, string>;
-  balance: number;
+  balance_in_pennies: number;
   currency: string;
   default_source?: string;
   invoice_prefix?: string;

@@ -23,7 +23,7 @@ export class CustomersAPI extends CypheraAPI {
       // Ensure required fields are present
       name: data.name || '',
       email: data.email || '',
-      balance: data.balance,
+      balance: data.balance_in_pennies / 100,
     };
   }
 
@@ -148,6 +148,34 @@ export class CustomersAPI extends CypheraAPI {
       return this.transformCustomerResponse(data);
     } catch (error) {
       console.error('Customer update failed:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Deletes a customer
+   * @param customerId - The ID of the customer to delete
+   * @returns Promise<void>
+   * @throws Error if the request fails
+   */
+  async deleteCustomer(customerId: string): Promise<void> {
+    if (!this.auth0_token) {
+      throw new Error('No access token provided');
+    }
+
+    try {
+      const response = await fetch(`${this.baseUrl}/customers/${customerId}`, {
+        method: 'DELETE',
+        headers: this.getHeaders(),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+      }
+      // Don't try to parse the response for DELETE operations
+    } catch (error) {
+      console.error('Customer deletion failed:', error);
       throw error;
     }
   }

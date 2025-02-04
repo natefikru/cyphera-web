@@ -2,7 +2,7 @@ import { getSession } from '@auth0/nextjs-auth0';
 import { redirect } from 'next/navigation';
 import { MainSidebar } from '@/components/layout/main-sidebar';
 import { Button } from '@/components/ui/button';
-import { Plus, Users2, Mail, MoreHorizontal } from 'lucide-react';
+import { Users2, Mail, MoreHorizontal } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -20,6 +20,9 @@ import {
 import { Input } from '@/components/ui/input';
 import { getAPI, updateAPISession } from '@/lib/api-instance';
 import { PaginationControls } from '@/components/customers/pagination-controls';
+import { DeleteCustomerButton } from '@/components/customers/delete-customer-button';
+import { EditCustomerButton } from '@/components/customers/edit-customer-button';
+import { CreateCustomerButton } from '@/components/customers/create-customer-button';
 
 export const dynamic = 'force-dynamic'; // Opt out of static rendering
 
@@ -54,10 +57,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: { 
         <div className="container mx-auto p-8 space-y-6">
           <div className="flex justify-between items-center">
             <h1 className="text-3xl font-bold">Customers</h1>
-            <Button className="flex items-center gap-2">
-              <Plus className="h-4 w-4" />
-              Add Customer
-            </Button>
+            <CreateCustomerButton />
           </div>
 
           <div className="flex items-center gap-4">
@@ -107,10 +107,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: { 
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem>View Details</DropdownMenuItem>
-                          <DropdownMenuItem>Edit Customer</DropdownMenuItem>
-                          <DropdownMenuItem className="text-red-600">
-                            Delete Customer
-                          </DropdownMenuItem>
+                          <EditCustomerButton customer={customer} />
+                          <DeleteCustomerButton customerId={customer.id} />
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
@@ -126,10 +124,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: { 
               <p className="text-muted-foreground text-center mb-4">
                 No customers found. Add your first customer to get started.
               </p>
-              <Button className="flex items-center gap-2">
-                <Plus className="h-4 w-4" />
-                Add Customer
-              </Button>
+              <CreateCustomerButton />
             </div>
           ) : (
             <PaginationControls

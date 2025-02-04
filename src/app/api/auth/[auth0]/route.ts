@@ -1,7 +1,7 @@
 import { handleAuth, handleCallback } from '@auth0/nextjs-auth0';
 import type { AfterCallbackAppRoute, Session } from '@auth0/nextjs-auth0';
 import { getAPI, updateAPISession } from '@/lib/api-instance';
-import type { FullAccountResponse } from '@/types/api';
+import { AccountType } from '@/types/api';
 
 const afterCallback: AfterCallbackAppRoute = async (req: Request, session: Session) => {
   if (!session?.user) return session;
@@ -10,14 +10,21 @@ const afterCallback: AfterCallbackAppRoute = async (req: Request, session: Sessi
   const api = getAPI();
 
   try {
-    // Get full account details which includes user, account, and workspace info
-    const accountData = (await api.accounts.getAccountDetails()) as FullAccountResponse;
+    // Sign in or create account in Cyphera system if it doesn't exist
+    const response = await api.accounts.signIn({
+      name: session.user.name || session.user.email || '',
+      account_type: AccountType.MERCHANT,
+      metadata: {
+        ownerAuth0Id: session.user.sub,
+        email: session.user.email,
+      },
+    });
 
     // Update session with essential IDs
-    session.user.user_id = accountData.user.id;
-    session.user.account_id = accountData.account.id;
-    session.user.workspace_id = accountData.workspaces[0].id;
-    session.user.account_data = accountData;
+    session.user.user_id = response.user.id;
+    session.user.account_id = response.account.id;
+    session.user.workspace_id = response.workspaces[0].id;
+    session.user.account_data = response;
   } catch (error) {
     console.error('Error fetching user data:', error);
   }
