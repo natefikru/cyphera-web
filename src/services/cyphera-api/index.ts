@@ -3,11 +3,13 @@ import { CypheraAPI } from './api';
 import { UsersAPI } from './users';
 import { AccountsAPI } from './accounts';
 import { CustomersAPI } from './customers';
+import { ProductsAPI } from './products';
 
 export { CypheraAPI } from './api';
 export { UsersAPI } from './users';
 export { AccountsAPI } from './accounts';
 export { CustomersAPI } from './customers';
+export { ProductsAPI } from './products';
 
 /**
  * Combined API class that provides access to all API functionality
@@ -16,12 +18,14 @@ export class CypheraAPIClient extends CypheraAPI {
   public readonly users: UsersAPI;
   public readonly accounts: AccountsAPI;
   public readonly customers: CustomersAPI;
+  public readonly products: ProductsAPI;
 
   constructor() {
     super();
     this.users = new UsersAPI();
     this.accounts = new AccountsAPI();
     this.customers = new CustomersAPI();
+    this.products = new ProductsAPI();
   }
 
   /**
@@ -32,5 +36,6 @@ export class CypheraAPIClient extends CypheraAPI {
     this.users.setRequestData(session);
     this.accounts.setRequestData(session);
     this.customers.setRequestData(session);
+    this.products.setRequestData(session);
   }
 }

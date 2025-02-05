@@ -160,6 +160,110 @@ export interface Customer extends CustomerResponse {
 }
 
 /**
+ * Product token response structure
+ */
+export interface ProductTokenResponse {
+  id: string;
+  product_id: string;
+  network_id: string;
+  token_id: string;
+  token_name?: string;
+  token_symbol?: string;
+  contract_address?: string;
+  gas_token?: boolean;
+  chain_id?: number;
+  network_name?: string;
+  network_type?: string;
+  active: boolean;
+  created_at: number;
+  updated_at: number;
+}
+
+/**
+ * Request payload for creating a product token
+ */
+export interface CreateProductTokenRequest {
+  product_id: string;
+  network_id: string;
+  token_id: string;
+  active: boolean;
+}
+
+/**
+ * Request payload for updating a product token
+ */
+export interface UpdateProductTokenRequest {
+  active: boolean;
+}
+
+/**
+ * Request payload for creating a product
+ */
+export interface ProductRequest {
+  workspace_id: string;
+  name: string;
+  description?: string;
+  product_type: string;
+  interval_type?: string;
+  term_length?: number;
+  price_in_pennies: number;
+  image_url?: string;
+  url?: string;
+  merchant_paid_gas: boolean;
+  active: boolean;
+  metadata?: Record<string, unknown>;
+  product_tokens?: CreateProductTokenRequest[];
+}
+
+/**
+ * Request payload for updating a product
+ */
+export interface UpdateProductRequest {
+  name?: string;
+  description?: string;
+  product_type?: string;
+  interval_type?: string;
+  term_length?: number | null;
+  price_in_pennies?: number | null;
+  image_url?: string;
+  url?: string;
+  merchant_paid_gas?: boolean | null;
+  active?: boolean | null;
+  metadata?: Record<string, unknown>;
+}
+
+/**
+ * Response structure for product data
+ */
+export interface ProductResponse {
+  id: string;
+  object: string;
+  workspace_id: string;
+  name: string;
+  description?: string;
+  product_type: string;
+  interval_type?: string;
+  term_length?: number;
+  price_in_pennies: number;
+  image_url?: string;
+  url?: string;
+  merchant_paid_gas: boolean;
+  active: boolean;
+  metadata?: Record<string, unknown>;
+  created_at: number;
+  updated_at: number;
+  product_tokens?: ProductTokenResponse[];
+}
+
+/**
+ * Product type used in the UI
+ */
+export interface Product extends ProductResponse {
+  // UI specific fields
+  price: number; // price_in_pennies converted to dollars
+}
+
+/**
  * API Error response structure
  */
 export interface APIError {
