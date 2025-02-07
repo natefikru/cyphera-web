@@ -1,3 +1,5 @@
+import { IntervalType, ProductType } from '@/lib/constants/products';
+
 /**
  * Account types as defined in the API
  */
@@ -200,11 +202,10 @@ export interface UpdateProductTokenRequest {
  * Request payload for creating a product
  */
 export interface ProductRequest {
-  workspace_id: string;
   name: string;
   description?: string;
-  product_type: string;
-  interval_type?: string;
+  product_type: ProductType;
+  interval_type?: IntervalType;
   term_length?: number;
   price_in_pennies: number;
   image_url?: string;
@@ -221,15 +222,16 @@ export interface ProductRequest {
 export interface UpdateProductRequest {
   name?: string;
   description?: string;
-  product_type?: string;
-  interval_type?: string;
+  product_type?: ProductType;
+  interval_type?: IntervalType;
   term_length?: number | null;
-  price_in_pennies?: number | null;
+  price_in_pennies?: number;
   image_url?: string;
   url?: string;
-  merchant_paid_gas?: boolean | null;
-  active?: boolean | null;
+  merchant_paid_gas?: boolean;
+  active?: boolean;
   metadata?: Record<string, unknown>;
+  product_tokens?: CreateProductTokenRequest[];
 }
 
 /**
@@ -241,8 +243,8 @@ export interface ProductResponse {
   workspace_id: string;
   name: string;
   description?: string;
-  product_type: string;
-  interval_type?: string;
+  product_type: ProductType;
+  interval_type?: IntervalType;
   term_length?: number;
   price_in_pennies: number;
   image_url?: string;
@@ -270,4 +272,35 @@ export interface APIError {
   error: string;
   code?: string;
   details?: Record<string, string>;
+}
+
+/**
+ * Response structure for token data
+ */
+export interface TokenResponse {
+  id: string;
+  object: string;
+  network_id: string;
+  gas_token: boolean;
+  name: string;
+  symbol: string;
+  contract_address: string;
+  active: boolean;
+  created_at: number;
+  updated_at: number;
+}
+
+/**
+ * Response structure for network data
+ */
+export interface NetworkResponse {
+  id: string;
+  object: string;
+  name: string;
+  type: string;
+  chain_id: number;
+  active: boolean;
+  created_at: number;
+  updated_at: number;
+  tokens: TokenResponse[];
 }

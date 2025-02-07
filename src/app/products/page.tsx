@@ -1,40 +1,60 @@
 import { getSession } from '@auth0/nextjs-auth0';
 import { redirect } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { MainSidebar } from '@/components/layout/main-sidebar';
 import { Button } from '@/components/ui/button';
-import { Plus } from 'lucide-react';
+import { Package, MoreHorizontal } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { getAPI, updateAPISession } from '@/lib/api-instance';
+import { PaginationControls } from '@/components/customers/pagination-controls';
 import { CreateProductDialog } from '@/components/products/create-product-dialog';
+import { EditProductDialog } from '@/components/products/edit-product-dialog';
+import { DeleteProductButton } from '@/components/products/delete-product-button';
+import { formatProductInterval, formatProductType } from '@/lib/utils/products';
+import { getActiveNetworkOptions } from '@/lib/utils/networks';
+import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 
-interface Product {
-  id: string;
-  name: string;
-  description: string;
-  status: 'active' | 'inactive';
-}
+export const dynamic = 'force-dynamic'; // Opt out of static rendering
 
-export default async function ProductsPage() {
+const ITEMS_PER_PAGE = 10;
+
+async function getProducts(page: number = 1) {
   const session = await getSession();
-
   if (!session?.user) {
     redirect('/');
   }
 
-  // Placeholder products - will be replaced with API call later
-  const products: Product[] = [
-    {
-      id: '1',
-      name: 'Product 1',
-      description: 'Description for Product 1',
-      status: 'active',
-    },
-    {
-      id: '2',
-      name: 'Product 2',
-      description: 'Description for Product 2',
-      status: 'inactive',
-    },
-  ];
+  updateAPISession(session);
+  const api = getAPI();
+  const products = await api.products.getProducts({
+    limit: ITEMS_PER_PAGE,
+    offset: (page - 1) * ITEMS_PER_PAGE,
+  });
+  return products;
+}
+
+async function getNetworksWithTokens() {
+  const session = await getSession();
+  if (!session?.user) {
+    redirect('/');
+  }
+  const api = getAPI();
+  const networks = await api.networks.getNetworksWithTokens();
+  return networks;
+}
+export default async function ProductsPage({ searchParams }: { searchParams: { page?: string } }) {
+  const currentPage = Number(searchParams.page) || 1;
+  const { products, hasMore, total } = await getProducts(currentPage);
+  const networkData = await getNetworksWithTokens();
+  const activeNetworks = getActiveNetworkOptions(networkData);
+
+  const startItem = (currentPage - 1) * ITEMS_PER_PAGE + 1;
+  const endItem = Math.min(currentPage * ITEMS_PER_PAGE, total);
 
   return (
     <div className="flex h-screen bg-white dark:bg-neutral-900">
@@ -44,63 +64,110 @@ export default async function ProductsPage() {
           <div className="flex justify-between items-center">
             <h1 className="text-3xl font-bold">Products</h1>
             <CreateProductDialog
-              trigger={
-                <Button className="flex items-center gap-2">
-                  <Plus className="h-4 w-4" />
-                  Add Product
-                </Button>
-              }
+              trigger={<Button className="flex items-center gap-2">Create Product</Button>}
+              networks={activeNetworks}
             />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {products.map((product) => (
-              <Card key={product.id} className="hover:shadow-lg transition-shadow">
-                <CardHeader>
-                  <CardTitle className="text-xl font-semibold flex items-center justify-between">
-                    {product.name}
-                    <span
-                      className={`text-sm px-2 py-1 rounded-full ${
-                        product.status === 'active'
-                          ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100'
-                          : 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100'
-                      }`}
-                    >
-                      {product.status}
-                    </span>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-muted-foreground">{product.description}</p>
-                  <div className="mt-4 flex gap-2">
-                    <Button variant="outline" size="sm">
-                      Edit
-                    </Button>
-                    <Button variant="outline" size="sm">
-                      View Details
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+          <div className="flex items-center gap-4">
+            <div className="flex-1">
+              <Input placeholder="Search products..." className="max-w-sm" />
+            </div>
+            <Button variant="outline">Filter</Button>
           </div>
 
-          {products.length === 0 && (
-            <Card className="w-full">
-              <CardContent className="flex flex-col items-center justify-center py-12">
-                <p className="text-muted-foreground text-center mb-4">
-                  No products found. Click the button above to add your first product.
-                </p>
-                <CreateProductDialog
-                  trigger={
-                    <Button className="flex items-center gap-2">
-                      <Plus className="h-4 w-4" />
-                      Add Your First Product
-                    </Button>
-                  }
-                />
-              </CardContent>
-            </Card>
+          {products.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 border rounded-lg bg-white dark:bg-neutral-900">
+              <Package className="h-12 w-12 text-muted-foreground mb-4" />
+              <p className="text-muted-foreground text-center mb-4">
+                No products found. Add your first product to get started.
+              </p>
+              <CreateProductDialog
+                trigger={<Button className="flex items-center gap-2">Create Product</Button>}
+                networks={activeNetworks}
+              />
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {products.map((product) => (
+                  <Card key={product.id} className="flex flex-col">
+                    <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
+                      <div className="space-y-1">
+                        <h3 className="font-semibold text-lg">{product.name}</h3>
+                        <p className="text-sm text-muted-foreground">{product.description}</p>
+                      </div>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-8 w-8">
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem>View Details</DropdownMenuItem>
+                          <EditProductDialog product={product} networks={activeNetworks} />
+                          <DeleteProductButton productId={product.id} />
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="flex justify-between items-center">
+                        <div className="space-y-1">
+                          <p className="text-sm font-medium">
+                            {formatProductType(product.product_type)}
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            {formatProductInterval(product)}
+                          </p>
+                        </div>
+                        <p className="text-lg font-semibold">${product.price.toLocaleString()}</p>
+                      </div>
+                      <div className="space-y-2">
+                        <span
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                            product.active
+                              ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100'
+                              : 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100'
+                          }`}
+                        >
+                          {product.active ? 'Active' : 'Inactive'}
+                        </span>
+                      </div>
+                    </CardContent>
+                    <CardFooter>
+                      <div className="flex flex-wrap gap-1">
+                        {product.product_tokens
+                          ?.filter(
+                            (token) =>
+                              token.id && token.network_id && token.token_id && token.active
+                          )
+                          .map((token) => {
+                            const network = networkData.find((n) => n.id === token.network_id);
+                            const tokenInfo = network?.tokens.find((t) => t.id === token.token_id);
+                            if (!network || !tokenInfo) return null;
+
+                            return (
+                              <span
+                                key={`${token.network_id}:${token.token_id}`}
+                                className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100 w-fit"
+                              >
+                                {network.name} {tokenInfo.symbol}
+                              </span>
+                            );
+                          })}
+                      </div>
+                    </CardFooter>
+                  </Card>
+                ))}
+              </div>
+              <PaginationControls
+                currentPage={currentPage}
+                hasMore={hasMore}
+                startItem={startItem}
+                endItem={endItem}
+                total={total}
+              />
+            </>
           )}
         </div>
       </main>

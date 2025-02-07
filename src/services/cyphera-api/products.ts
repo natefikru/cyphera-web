@@ -8,6 +8,7 @@ import type {
   UpdateProductTokenRequest,
   ProductTokenResponse,
 } from '@/types/api';
+import { ProductType, IntervalType } from '@/lib/constants/products';
 
 /**
  * Pagination parameters for product list requests
@@ -29,6 +30,8 @@ export class ProductsAPI extends CypheraAPI {
     return {
       ...data,
       price: data.price_in_pennies / 100,
+      product_type: data.product_type as ProductType,
+      interval_type: data.interval_type as IntervalType | undefined,
     };
   }
 
@@ -91,6 +94,7 @@ export class ProductsAPI extends CypheraAPI {
       const response = await fetch(`${this.baseUrl}/products/${productId}`, {
         method: 'GET',
         headers: this.getHeaders(),
+        cache: 'no-store',
       });
 
       const data = await this.handleResponse<ProductResponse>(response);
