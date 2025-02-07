@@ -6,6 +6,8 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: false,
   },
+  // Add standalone output configuration
+  output: 'standalone',
   webpack: (config, { dev, isServer }) => {
     // Add more detailed webpack configuration for development
     if (dev && !isServer) {
