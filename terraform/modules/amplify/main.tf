@@ -57,6 +57,7 @@ resource "aws_amplify_app" "next_app" {
     AUTH0_ISSUER_BASE_URL = var.auth0_issuer_base_url
     AUTH0_CLIENT_ID = var.auth0_client_id
     AUTH0_CLIENT_SECRET = var.auth0_client_secret
+    AUTH0_COOKIE_DOMAIN = "dev-app.${var.domain_name}"
   }
 
   iam_service_role_arn = aws_iam_role.amplify_role.arn

@@ -57,3 +57,8 @@ variable "auth0_client_secret" {
   type        = string
   sensitive   = true
 } 
+
+variable "auth0_cookie_domain" {
+  description = "Auth0 cookie domain"
+  type        = string
+}

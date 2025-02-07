@@ -33,6 +33,7 @@ module "amplify" {
   auth0_issuer_base_url  = var.auth0_issuer_base_url
   auth0_client_id        = var.auth0_client_id
   auth0_client_secret    = var.auth0_client_secret
+  auth0_cookie_domain    = var.auth0_cookie_domain
   
   environment_variables = var.environment_variables
   domain_name             = "cypherapay.com"

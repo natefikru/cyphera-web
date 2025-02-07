@@ -63,3 +63,8 @@ variable "domain_name" {
   description = "The domain name to associate with the Amplify app (e.g., cypherapay.com)"
   type        = string
 }
+
+variable "auth0_cookie_domain" {
+  description = "Auth0 cookie domain"
+  type        = string
+}
