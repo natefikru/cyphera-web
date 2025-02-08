@@ -40,15 +40,18 @@ import { NetworkTokenSelector } from './network-token-selector';
 import { NetworkOption } from '@/lib/utils/networks';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
+import type { WalletResponse } from '@/types/api';
 
 interface CreateProductDialogProps {
   trigger: React.ReactNode;
   networks: NetworkOption[];
+  wallets: WalletResponse[];
 }
 
 const productFormSchema = z
   .object({
     name: z.string().min(1, 'Name is required'),
+    wallet_id: z.string().min(1, 'A receiving wallet must be selected'),
     description: z.string().optional(),
     product_type: z.enum([PRODUCT_TYPES.RECURRING, PRODUCT_TYPES.ONE_OFF]),
     interval_type: z
@@ -62,8 +65,12 @@ const productFormSchema = z
       .optional(),
     term_length: z.number().optional(),
     price_in_pennies: z.number().min(0, 'Price must be greater than or equal to 0'),
-    product_tokens: z.array(z.string()),
+    image_url: z.string().optional(),
+    url: z.string().optional(),
+    merchant_paid_gas: z.boolean(),
     active: z.boolean(),
+    metadata: z.record(z.unknown()).optional(),
+    product_tokens: z.array(z.string()),
   })
   .refine(
     (data) => {
@@ -80,7 +87,7 @@ const productFormSchema = z
 
 type ProductFormValues = z.infer<typeof productFormSchema>;
 
-export function CreateProductDialog({ trigger, networks }: CreateProductDialogProps) {
+export function CreateProductDialog({ trigger, networks, wallets }: CreateProductDialogProps) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const { toast } = useToast();
@@ -96,6 +103,8 @@ export function CreateProductDialog({ trigger, networks }: CreateProductDialogPr
       price_in_pennies: 0,
       product_tokens: [],
       active: true,
+      wallet_id: '',
+      merchant_paid_gas: false,
     },
   });
 
@@ -115,8 +124,8 @@ export function CreateProductDialog({ trigger, networks }: CreateProductDialogPr
       const productData: ProductRequest = {
         ...data,
         price_in_pennies: Math.round(data.price_in_pennies * 100),
-        merchant_paid_gas: false,
-        active: true,
+        merchant_paid_gas: data.merchant_paid_gas,
+        active: data.active,
         ...(data.product_type === PRODUCT_TYPES.RECURRING && {
           interval_type: data.interval_type,
           term_length: data.term_length,
@@ -165,20 +174,60 @@ export function CreateProductDialog({ trigger, networks }: CreateProductDialogPr
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <FormField
-              control={form.control}
-              name="name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Name</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Enter product name" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            {/* Name and Wallet Selection - First Row */}
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Enter product name" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="wallet_id"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Receiving Wallet</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select a receiving wallet" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {wallets.map((wallet) => (
+                          <SelectItem key={wallet.id} value={wallet.id}>
+                            <div className="flex items-center justify-between w-full">
+                              {wallet.ens ? (
+                                <span className="text-sm font-medium">{wallet.ens}</span>
+                              ) : (
+                                <code className="text-sm font-mono">{wallet.wallet_address}</code>
+                              )}
+                              {wallet.nickname && (
+                                <span className="text-sm text-muted-foreground ml-2">
+                                  ({wallet.nickname})
+                                </span>
+                              )}
+                            </div>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {/* Description - Full Width */}
             <FormField
               control={form.control}
               name="description"
@@ -192,30 +241,54 @@ export function CreateProductDialog({ trigger, networks }: CreateProductDialogPr
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name="product_type"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Product Type</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select a product type" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value={PRODUCT_TYPES.ONE_OFF}>One Time</SelectItem>
-                      <SelectItem value={PRODUCT_TYPES.RECURRING}>Recurring</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
 
+            {/* Product Type and Price - Second Row */}
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="product_type"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Product Type</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select a product type" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value={PRODUCT_TYPES.ONE_OFF}>One Time</SelectItem>
+                        <SelectItem value={PRODUCT_TYPES.RECURRING}>Recurring</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="price_in_pennies"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Price (USD)</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        placeholder="0.00"
+                        {...field}
+                        onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {/* Recurring Product Fields */}
             {form.watch('product_type') === PRODUCT_TYPES.RECURRING && (
-              <>
+              <div className="grid grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
                   name="interval_type"
@@ -240,7 +313,6 @@ export function CreateProductDialog({ trigger, networks }: CreateProductDialogPr
                     </FormItem>
                   )}
                 />
-
                 <FormField
                   control={form.control}
                   name="term_length"
@@ -255,36 +327,14 @@ export function CreateProductDialog({ trigger, networks }: CreateProductDialogPr
                           onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
                         />
                       </FormControl>
-                      <FormDescription>
-                        Number of billing intervals for the subscription
-                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-              </>
+              </div>
             )}
 
-            <FormField
-              control={form.control}
-              name="price_in_pennies"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Price (USD)</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      placeholder="0.00"
-                      {...field}
-                      onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
+            {/* Payment Methods - Full Width */}
             <FormField
               control={form.control}
               name="product_tokens"
@@ -306,6 +356,7 @@ export function CreateProductDialog({ trigger, networks }: CreateProductDialogPr
               )}
             />
 
+            {/* Active Status - Full Width */}
             <FormField
               control={form.control}
               name="active"

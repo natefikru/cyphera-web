@@ -13,7 +13,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 import {
   Form,
@@ -41,15 +40,18 @@ import { NetworkTokenSelector } from './network-token-selector';
 import { NetworkOption } from '@/lib/utils/networks';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
+import { WalletResponse } from '@/types/api';
 
 interface EditProductDialogProps {
   product: Product;
   networks: NetworkOption[];
+  wallets: WalletResponse[];
 }
 
 const productFormSchema = z
   .object({
     name: z.string().min(1, 'Name is required'),
+    wallet_id: z.string().min(1, 'A receiving wallet must be selected'),
     description: z.string().optional(),
     product_type: z.enum([PRODUCT_TYPES.RECURRING, PRODUCT_TYPES.ONE_OFF]),
     interval_type: z
@@ -65,6 +67,7 @@ const productFormSchema = z
     price_in_pennies: z.number().min(0, 'Price must be greater than or equal to 0'),
     product_tokens: z.array(z.string()),
     active: z.boolean(),
+    merchant_paid_gas: z.boolean().optional(),
   })
   .refine(
     (data) => {
@@ -81,7 +84,7 @@ const productFormSchema = z
 
 type ProductFormValues = z.infer<typeof productFormSchema>;
 
-export function EditProductDialog({ product, networks }: EditProductDialogProps) {
+export function EditProductDialog({ product, networks, wallets }: EditProductDialogProps) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const { toast } = useToast();
@@ -94,13 +97,15 @@ export function EditProductDialog({ product, networks }: EditProductDialogProps)
     resolver: zodResolver(productFormSchema),
     defaultValues: {
       name: product.name,
+      wallet_id: product.wallet_id,
       description: product.description || '',
       product_type: product.product_type || PRODUCT_TYPES.RECURRING,
       interval_type: product.interval_type || INTERVAL_TYPES.MONTHLY,
       term_length: product.term_length || 1,
-      price_in_pennies: product.price,
+      price_in_pennies: product.price_in_pennies,
       product_tokens: existingTokens,
       active: product.active,
+      merchant_paid_gas: product.merchant_paid_gas,
     },
   });
 
@@ -120,7 +125,7 @@ export function EditProductDialog({ product, networks }: EditProductDialogProps)
       const productData: UpdateProductRequest = {
         ...data,
         price_in_pennies: Math.round(data.price_in_pennies * 100),
-        merchant_paid_gas: product.merchant_paid_gas,
+        merchant_paid_gas: data.merchant_paid_gas,
         active: data.active,
         ...(data.product_type === PRODUCT_TYPES.RECURRING && {
           interval_type: data.interval_type,
@@ -159,188 +164,229 @@ export function EditProductDialog({ product, networks }: EditProductDialogProps)
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Edit Product</DropdownMenuItem>
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-[850px]">
-        <DialogHeader>
-          <DialogTitle>Edit Product</DialogTitle>
-          <DialogDescription>
-            Make changes to your product here. Click save when you&apos;re done.
-          </DialogDescription>
-        </DialogHeader>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <FormField
-              control={form.control}
-              name="name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Name</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Enter product name" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="description"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Description</FormLabel>
-                  <FormControl>
-                    <Textarea placeholder="Enter product description" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="product_type"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Product Type</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select a product type" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value={PRODUCT_TYPES.ONE_OFF}>One Time</SelectItem>
-                      <SelectItem value={PRODUCT_TYPES.RECURRING}>Recurring</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            {form.watch('product_type') === PRODUCT_TYPES.RECURRING && (
-              <>
+    <DropdownMenuItem
+      onSelect={(e) => {
+        e.preventDefault();
+        setOpen(true);
+      }}
+    >
+      Edit Product
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-[600px]">
+          <DialogHeader>
+            <DialogTitle>Edit Product</DialogTitle>
+            <DialogDescription>Update product details.</DialogDescription>
+          </DialogHeader>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+              {/* Name and Wallet Selection - First Row */}
+              <div className="grid grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
-                  name="interval_type"
+                  name="name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Billing Interval</FormLabel>
+                      <FormLabel>Name</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Product name" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="wallet_id"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Receiving Wallet</FormLabel>
                       <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue placeholder="Select billing interval" />
+                            <SelectValue placeholder="Select a receiving wallet" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value={INTERVAL_TYPES.MONTHLY}>Monthly</SelectItem>
-                          <SelectItem value={INTERVAL_TYPES.YEARLY}>Yearly</SelectItem>
-                          <SelectItem value={INTERVAL_TYPES.WEEKLY}>Weekly</SelectItem>
-                          <SelectItem value={INTERVAL_TYPES.DAILY}>Daily</SelectItem>
-                          <SelectItem value={INTERVAL_TYPES.FIVE_MINUTES}>5 Minutes</SelectItem>
+                          {wallets.map((wallet) => (
+                            <SelectItem key={wallet.id} value={wallet.id}>
+                              <div className="flex items-center justify-between w-full">
+                                <code className="text-sm font-mono">{wallet.wallet_address}</code>
+                                {wallet.nickname && (
+                                  <span className="text-sm text-muted-foreground ml-2">
+                                    ({wallet.nickname})
+                                  </span>
+                                )}
+                              </div>
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
+              </div>
 
+              {/* Description - Full Width */}
+              <FormField
+                control={form.control}
+                name="description"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Description</FormLabel>
+                    <FormControl>
+                      <Textarea placeholder="Enter product description" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* Product Type and Price - Second Row */}
+              <div className="grid grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
-                  name="term_length"
+                  name="product_type"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Term Length</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          placeholder="Enter number of billing intervals"
-                          {...field}
-                          onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        Number of billing intervals for the subscription
-                      </FormDescription>
+                      <FormLabel>Product Type</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select a product type" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value={PRODUCT_TYPES.ONE_OFF}>One Time</SelectItem>
+                          <SelectItem value={PRODUCT_TYPES.RECURRING}>Recurring</SelectItem>
+                        </SelectContent>
+                      </Select>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-              </>
-            )}
+                <FormField
+                  control={form.control}
+                  name="price_in_pennies"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Price (USD)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          placeholder="0.00"
+                          {...field}
+                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
 
-            <FormField
-              control={form.control}
-              name="price_in_pennies"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Price (USD)</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      placeholder="0.00"
-                      {...field}
-                      onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+              {/* Recurring Product Fields */}
+              {form.watch('product_type') === PRODUCT_TYPES.RECURRING && (
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="interval_type"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Billing Interval</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select billing interval" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value={INTERVAL_TYPES.MONTHLY}>Monthly</SelectItem>
+                            <SelectItem value={INTERVAL_TYPES.YEARLY}>Yearly</SelectItem>
+                            <SelectItem value={INTERVAL_TYPES.WEEKLY}>Weekly</SelectItem>
+                            <SelectItem value={INTERVAL_TYPES.DAILY}>Daily</SelectItem>
+                            <SelectItem value={INTERVAL_TYPES.FIVE_MINUTES}>5 Minutes</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="term_length"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Term Length</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            placeholder="Enter number of billing intervals"
+                            {...field}
+                            onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
               )}
-            />
 
-            <FormField
-              control={form.control}
-              name="product_tokens"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Accepted Payment Methods</FormLabel>
-                  <FormControl>
-                    <NetworkTokenSelector
-                      networks={networks}
-                      value={field.value}
-                      onChange={field.onChange}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    Select the networks and tokens that can be used for payment.
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+              {/* Payment Methods - Full Width */}
+              <FormField
+                control={form.control}
+                name="product_tokens"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Accepted Payment Methods</FormLabel>
+                    <FormControl>
+                      <NetworkTokenSelector
+                        networks={networks}
+                        value={field.value}
+                        onChange={field.onChange}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      Select the networks and tokens that can be used for payment.
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
-            <FormField
-              control={form.control}
-              name="active"
-              render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-                  <div className="space-y-0.5">
-                    <FormLabel className="text-base">Active Status</FormLabel>
-                    <FormDescription>Enable or disable this product</FormDescription>
-                  </div>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                      className={cn(
-                        'data-[state=checked]:bg-green-500 data-[state=checked]:hover:bg-green-600',
-                        'data-[state=unchecked]:bg-red-500 data-[state=unchecked]:hover:bg-red-600'
-                      )}
-                    />
-                  </FormControl>
-                </FormItem>
-              )}
-            />
+              {/* Active Status - Full Width */}
+              <FormField
+                control={form.control}
+                name="active"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                    <div className="space-y-0.5">
+                      <FormLabel className="text-base">Active Status</FormLabel>
+                      <FormDescription>Enable or disable this product</FormDescription>
+                    </div>
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                        className={cn(
+                          'data-[state=checked]:bg-green-500 data-[state=checked]:hover:bg-green-600',
+                          'data-[state=unchecked]:bg-red-500 data-[state=unchecked]:hover:bg-red-600'
+                        )}
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
 
-            <DialogFooter>
-              <Button type="submit">Save Changes</Button>
-            </DialogFooter>
-          </form>
-        </Form>
-      </DialogContent>
-    </Dialog>
+              <DialogFooter>
+                <Button type="submit">Update Product</Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+    </DropdownMenuItem>
   );
 }

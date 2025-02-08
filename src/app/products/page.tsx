@@ -47,11 +47,24 @@ async function getNetworksWithTokens() {
   const networks = await api.networks.getNetworksWithTokens();
   return networks;
 }
+
+async function getWallets() {
+  const session = await getSession();
+  if (!session?.user) {
+    redirect('/');
+  }
+  updateAPISession(session);
+  const api = getAPI();
+  const wallets = await api.wallets.listWallets();
+  return wallets;
+}
+
 export default async function ProductsPage({ searchParams }: { searchParams: { page?: string } }) {
   const currentPage = Number(searchParams.page) || 1;
   const { products, hasMore, total } = await getProducts(currentPage);
   const networkData = await getNetworksWithTokens();
   const activeNetworks = getActiveNetworkOptions(networkData);
+  const wallets = await getWallets();
 
   const startItem = (currentPage - 1) * ITEMS_PER_PAGE + 1;
   const endItem = Math.min(currentPage * ITEMS_PER_PAGE, total);
@@ -66,6 +79,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
             <CreateProductDialog
               trigger={<Button className="flex items-center gap-2">Create Product</Button>}
               networks={activeNetworks}
+              wallets={wallets}
             />
           </div>
 
@@ -85,6 +99,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
               <CreateProductDialog
                 trigger={<Button className="flex items-center gap-2">Create Product</Button>}
                 networks={activeNetworks}
+                wallets={wallets}
               />
             </div>
           ) : (
@@ -105,7 +120,11 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem>View Details</DropdownMenuItem>
-                          <EditProductDialog product={product} networks={activeNetworks} />
+                          <EditProductDialog
+                            product={product}
+                            networks={activeNetworks}
+                            wallets={wallets}
+                          />
                           <DeleteProductButton productId={product.id} />
                         </DropdownMenuContent>
                       </DropdownMenu>

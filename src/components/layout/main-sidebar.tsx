@@ -10,6 +10,7 @@ import {
   CreditCard,
   Users2,
   Receipt,
+  Wallet,
 } from 'lucide-react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
@@ -42,6 +43,11 @@ export function MainSidebar() {
       label: 'Transactions',
       href: '/transactions',
       icon: <Receipt className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />,
+    },
+    {
+      label: 'Wallets',
+      href: '/wallets',
+      icon: <Wallet className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />,
     },
     {
       label: 'Settings',

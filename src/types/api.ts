@@ -203,6 +203,7 @@ export interface UpdateProductTokenRequest {
  */
 export interface ProductRequest {
   name: string;
+  wallet_id: string;
   description?: string;
   product_type: ProductType;
   interval_type?: IntervalType;
@@ -221,6 +222,7 @@ export interface ProductRequest {
  */
 export interface UpdateProductRequest {
   name?: string;
+  wallet_id?: string;
   description?: string;
   product_type?: ProductType;
   interval_type?: IntervalType;
@@ -241,6 +243,7 @@ export interface ProductResponse {
   id: string;
   object: string;
   workspace_id: string;
+  wallet_id: string;
   name: string;
   description?: string;
   product_type: ProductType;
@@ -263,6 +266,7 @@ export interface ProductResponse {
 export interface Product extends ProductResponse {
   // UI specific fields
   price: number; // price_in_pennies converted to dollars
+  wallet_id: string; // wallet ID associated with the product
 }
 
 /**
@@ -303,4 +307,66 @@ export interface NetworkResponse {
   created_at: number;
   updated_at: number;
   tokens: TokenResponse[];
+}
+
+/**
+ * Response structure for wallet data
+ */
+export interface WalletResponse {
+  id: string;
+  object: string;
+  account_id: string;
+  wallet_address: string;
+  network_type: string;
+  nickname?: string;
+  ens?: string;
+  is_primary: boolean;
+  verified: boolean;
+  last_used_at?: number;
+  metadata?: Record<string, unknown>;
+  created_at: number;
+  updated_at: number;
+}
+
+/**
+ * Response structure for wallet list operations
+ */
+export interface WalletListResponse {
+  object: string;
+  data: WalletResponse[];
+}
+
+/**
+ * Request payload for creating a wallet
+ */
+export interface CreateWalletRequest {
+  wallet_address: string;
+  network_type: string;
+  nickname?: string;
+  ens?: string;
+  is_primary: boolean;
+  verified: boolean;
+  metadata?: Record<string, unknown>;
+}
+
+/**
+ * Request payload for updating a wallet
+ */
+export interface UpdateWalletRequest {
+  nickname?: string;
+  ens?: string;
+  is_primary?: boolean;
+  verified?: boolean;
+  metadata?: Record<string, unknown>;
+}
+
+/**
+ * Network types supported by the system
+ */
+export enum NetworkType {
+  EVM = 'evm',
+  SOLANA = 'solana',
+  COSMOS = 'cosmos',
+  BITCOIN = 'bitcoin',
+  POLKADOT = 'polkadot',
 }

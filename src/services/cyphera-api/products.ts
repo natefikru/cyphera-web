@@ -32,6 +32,7 @@ export class ProductsAPI extends CypheraAPI {
       price: data.price_in_pennies / 100,
       product_type: data.product_type as ProductType,
       interval_type: data.interval_type as IntervalType | undefined,
+      wallet_id: data.wallet_id,
     };
   }
 
@@ -114,6 +115,10 @@ export class ProductsAPI extends CypheraAPI {
   async createProduct(productData: ProductRequest): Promise<Product> {
     if (!this.auth0_token) {
       throw new Error('No access token provided');
+    }
+
+    if (!productData.wallet_id) {
+      throw new Error('Wallet ID is required');
     }
 
     try {
