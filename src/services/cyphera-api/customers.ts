@@ -107,6 +107,8 @@ export class CustomersAPI extends CypheraAPI {
       throw new Error('No access token provided');
     }
 
+    console.log('customerData', customerData);
+
     try {
       const response = await fetch(`${this.baseUrl}/customers`, {
         method: 'POST',

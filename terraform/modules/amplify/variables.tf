@@ -68,3 +68,8 @@ variable "auth0_cookie_domain" {
   description = "Auth0 cookie domain"
   type        = string
 }
+
+variable "auth0_base_url" {
+  description = "Auth0 base URL"
+  type        = string
+}

@@ -11,6 +11,7 @@ auth0_secret           = "your-auth0-secret"
 auth0_issuer_base_url  = "your-auth0-domain"
 auth0_client_id        = "your-auth0-client-id"
 auth0_client_secret    = "your-auth0-client-secret"
+auth0_base_url         = "your-auth0-base-url"
 
 environment_variables = {
   NODE_ENV = "production"

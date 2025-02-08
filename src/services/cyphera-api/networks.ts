@@ -22,7 +22,8 @@ export class NetworksAPI extends CypheraAPI {
         cache: 'no-store', // Disable caching as we want fresh data
       });
 
-      return await this.handleResponse<NetworkResponse[]>(response);
+      const result = await this.handleResponse<{ data: NetworkResponse[] }>(response);
+      return result.data;
     } catch (error) {
       console.error('Networks with tokens fetch failed:', error);
       throw error;
