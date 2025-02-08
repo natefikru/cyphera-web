@@ -370,3 +370,36 @@ export enum NetworkType {
   BITCOIN = 'bitcoin',
   POLKADOT = 'polkadot',
 }
+
+/**
+ * Public Product Token Response from the API
+ */
+export interface PublicProductTokenResponse {
+  product_token_id: string;
+  network_id: string;
+  network_name: string;
+  network_chain_id: string;
+  token_id: string;
+  token_name: string;
+  token_symbol: string;
+  token_image_url: string;
+}
+
+/**
+ * Public Product Response from the API
+ */
+export interface PublicProductResponse {
+  product_id: string;
+  account_id: string;
+  workspace_id: string;
+  wallet_address: string;
+  name: string;
+  description: string;
+  product_type: string;
+  interval_type?: string;
+  term_length?: number;
+  price_in_pennies: number;
+  image_url?: string;
+  merchant_paid_gas: boolean;
+  product_tokens?: PublicProductTokenResponse[];
+}
