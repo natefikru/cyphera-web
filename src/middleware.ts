@@ -13,58 +13,54 @@ const CACHE_DURATION = 60; // 1 minute
  * - Handles API authentication
  */
 export async function middleware(request: NextRequest) {
-  // Debug environment variables
-  const envDebug = {
-    hasSecret: !!process.env.AUTH0_SECRET,
-    secretLength: process.env.AUTH0_SECRET?.length,
-    baseUrl: process.env.AUTH0_BASE_URL,
-    issuerUrl: process.env.AUTH0_ISSUER_BASE_URL,
-    path: request.nextUrl.pathname,
-  };
-
-  // Use Response.json() for Edge Runtime logging
-  await fetch('https://edge-logs.vercel.app', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(envDebug),
-  }).catch(() => {}); // Ignore fetch errors
-
-  // Skip middleware for Auth0 routes
-  if (request.nextUrl.pathname.startsWith('/api/auth/')) {
+  // Skip middleware for static files and auth routes
+  if (
+    request.nextUrl.pathname.startsWith('/_next/') ||
+    request.nextUrl.pathname.startsWith('/api/auth/') ||
+    request.nextUrl.pathname.includes('.') // Skip files with extensions
+  ) {
     return NextResponse.next();
   }
 
-  // Get the session
-  const res = new NextResponse();
-  const session = await getSession(request, res);
-
-  // Handle root path
-  if (request.nextUrl.pathname === '/') {
-    if (session?.user) {
-      return NextResponse.redirect(new URL('/dashboard', request.url));
-    }
-    return NextResponse.next();
-  }
-
-  // Require authentication for all other routes
-  if (!session?.user) {
-    return NextResponse.redirect(new URL('/', request.url));
-  }
-
-  // Set up API client and get account data
   try {
-    const response = NextResponse.next();
+    // Get the session
+    const res = new NextResponse();
+    const session = await getSession(request, res);
 
-    // Set cache headers
+    // Handle root path
+    if (request.nextUrl.pathname === '/') {
+      if (session?.user) {
+        return NextResponse.redirect(new URL('/dashboard', request.url));
+      }
+      return NextResponse.next();
+    }
+
+    // Require authentication for all other routes
+    if (!session?.user) {
+      return NextResponse.redirect(new URL('/', request.url));
+    }
+
+    const response = NextResponse.next();
     response.headers.set(
       'Cache-Control',
       `public, s-maxage=${CACHE_DURATION}, stale-while-revalidate`
     );
-
     return response;
   } catch (error) {
-    console.error('Middleware error:', error);
-    return NextResponse.redirect(new URL('/', request.url));
+    // Create a more detailed error response
+    const errorInfo = {
+      error: 'Auth Configuration Error',
+      message: error instanceof Error ? error.message : 'Unknown error',
+      path: request.nextUrl.pathname,
+      hasSecret: !!process.env.AUTH0_SECRET,
+      secretLength: process.env.AUTH0_SECRET?.length || 0,
+      hasBaseUrl: !!process.env.AUTH0_BASE_URL,
+      hasIssuerUrl: !!process.env.AUTH0_ISSUER_BASE_URL,
+      hasClientId: !!process.env.AUTH0_CLIENT_ID,
+      hasClientSecret: !!process.env.AUTH0_CLIENT_SECRET,
+    };
+
+    return NextResponse.json(errorInfo, { status: 500 });
   }
 }
 
