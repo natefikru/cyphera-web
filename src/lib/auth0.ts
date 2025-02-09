@@ -1,5 +1,13 @@
 import { initAuth0, ConfigParameters } from '@auth0/nextjs-auth0';
 
+// Debug logging for environment variables
+console.log('Auth0 Environment Variables:');
+console.log('AUTH0_SECRET length:', process.env.AUTH0_SECRET?.length);
+console.log('AUTH0_BASE_URL:', process.env.AUTH0_BASE_URL);
+console.log('AUTH0_ISSUER_BASE_URL:', process.env.AUTH0_ISSUER_BASE_URL);
+console.log('AUTH0_CLIENT_ID:', process.env.AUTH0_CLIENT_ID?.substring(0, 5) + '...');
+console.log('AUTH0_CLIENT_SECRET:', process.env.AUTH0_CLIENT_SECRET ? '[REDACTED]' : 'undefined');
+
 const config: ConfigParameters = {
   session: {
     absoluteDuration: 7 * 24 * 60 * 60, // 7 days
@@ -23,5 +31,13 @@ const config: ConfigParameters = {
     postLogoutRedirect: '/',
   },
 };
+
+// Debug logging for final configuration
+console.log('Auth0 Configuration:');
+console.log('clientID set:', !!config.clientID);
+console.log('secret set:', !!config.secret);
+console.log('clientSecret set:', !!config.clientSecret);
+console.log('baseURL:', config.baseURL);
+console.log('issuerBaseURL:', config.issuerBaseURL);
 
 export const auth0 = initAuth0(config);
