@@ -13,48 +13,47 @@ const CACHE_DURATION = 60; // 1 minute
  * - Handles API authentication
  */
 export async function middleware(request: NextRequest) {
-  console.log('Middleware started for path:', request.nextUrl.pathname);
+  // Debug environment variables
+  const envDebug = {
+    hasSecret: !!process.env.AUTH0_SECRET,
+    secretLength: process.env.AUTH0_SECRET?.length,
+    baseUrl: process.env.AUTH0_BASE_URL,
+    issuerUrl: process.env.AUTH0_ISSUER_BASE_URL,
+    path: request.nextUrl.pathname,
+  };
+
+  // Use Response.json() for Edge Runtime logging
+  await fetch('https://edge-logs.vercel.app', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(envDebug),
+  }).catch(() => {}); // Ignore fetch errors
 
   // Skip middleware for Auth0 routes
   if (request.nextUrl.pathname.startsWith('/api/auth/')) {
-    console.log('Skipping middleware for Auth0 route');
     return NextResponse.next();
   }
 
   // Get the session
   const res = new NextResponse();
-  console.log('Getting session from Auth0');
   const session = await getSession(request, res);
-  console.log('Session exists:', !!session);
-  console.log('User in session:', !!session?.user);
 
   // Handle root path
   if (request.nextUrl.pathname === '/') {
     if (session?.user) {
-      console.log('Authenticated user at root, redirecting to dashboard');
       return NextResponse.redirect(new URL('/dashboard', request.url));
     }
-    console.log('Unauthenticated user at root, allowing access');
     return NextResponse.next();
   }
 
   // Require authentication for all other routes
   if (!session?.user) {
-    console.log('No authenticated user, redirecting to root');
     return NextResponse.redirect(new URL('/', request.url));
   }
 
   // Set up API client and get account data
   try {
-    console.log('Creating response with cache headers');
     const response = NextResponse.next();
-
-    // Only fetch account data if not already in session
-    // if (!session.user.account_data) {
-    //   updateAPISession(session);
-    //   const api = getAPI();
-    //   const accountData = await api.getAccountDetails();
-    //   session.user.account_data = accountData;
 
     // Set cache headers
     response.headers.set(
@@ -62,7 +61,6 @@ export async function middleware(request: NextRequest) {
       `public, s-maxage=${CACHE_DURATION}, stale-while-revalidate`
     );
 
-    console.log('Middleware completed successfully');
     return response;
   } catch (error) {
     console.error('Middleware error:', error);
