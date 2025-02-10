@@ -14,6 +14,15 @@ export class AccountsAPI extends CypheraAPI {
    */
   async signIn(accountData: AccountRequest): Promise<FullAccountResponse> {
     try {
+      console.log({
+        type: 'account-signin-attempt',
+        timestamp: new Date().toISOString(),
+        metadata: {
+          email: accountData.metadata?.email,
+          ownerSupabaseId: accountData.metadata?.ownerSupabaseId,
+        },
+      });
+
       const response = await fetch(`${this.baseUrl}/admin/accounts/signin`, {
         method: 'POST',
         headers: {
@@ -23,9 +32,35 @@ export class AccountsAPI extends CypheraAPI {
         body: JSON.stringify(accountData),
       });
 
-      return await this.handleResponse<FullAccountResponse>(response);
+      const data = await this.handleResponse<FullAccountResponse>(response);
+
+      console.log({
+        type: 'account-signin-success',
+        timestamp: new Date().toISOString(),
+        metadata: {
+          email: accountData.metadata?.email,
+          ownerSupabaseId: accountData.metadata?.ownerSupabaseId,
+          accountId: data.account.id,
+          userId: data.user.id,
+          workspaceId: data.workspaces[0]?.id,
+        },
+      });
+
+      return data;
     } catch (error) {
-      console.error('Account creation failed:', error);
+      console.error({
+        type: 'account-signin-error',
+        timestamp: new Date().toISOString(),
+        metadata: {
+          email: accountData.metadata?.email,
+          ownerSupabaseId: accountData.metadata?.ownerSupabaseId,
+        },
+        error: {
+          message: error instanceof Error ? error.message : 'Unknown error occurred',
+          stack: error instanceof Error ? error.stack : undefined,
+          name: error instanceof Error ? error.name : undefined,
+        },
+      });
       throw error;
     }
   }
