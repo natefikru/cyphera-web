@@ -32,11 +32,12 @@ const config: ConfigParameters = {
     absoluteDuration: 7 * 24 * 60 * 60, // 7 days
     rolling: true,
     cookie: {
-      domain: process.env.AUTH0_COOKIE_DOMAIN || 'localhost',
+      domain: process.env.AUTH0_COOKIE_DOMAIN,
       path: '/',
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
+      transient: false, // Ensure cookies persist
     },
   },
   auth0Logout: true,
@@ -53,6 +54,7 @@ const config: ConfigParameters = {
   authorizationParams: {
     response_type: 'code',
     scope: 'openid profile email',
+    audience: process.env.AUTH0_ISSUER_BASE_URL,
   },
 };
 

@@ -13,41 +13,54 @@ const CACHE_DURATION = 60; // 1 minute
  * - Handles API authentication
  */
 export async function middleware(request: NextRequest) {
-  // Skip middleware for Auth0 routes
+  // Skip middleware for Auth0 routes and static files
   if (request.nextUrl.pathname.startsWith('/api/auth/')) {
     return NextResponse.next();
   }
 
-  // Get the session
-  const res = new NextResponse();
-  const session = await getSession(request, res);
+  // Create response object first
+  const res = NextResponse.next();
 
-  // Handle root path
-  if (request.nextUrl.pathname === '/') {
-    if (session?.user) {
-      return NextResponse.redirect(new URL('/dashboard', request.url));
-    }
-    return NextResponse.next();
-  }
-
-  // Require authentication for all other routes
-  if (!session?.user) {
-    return NextResponse.redirect(new URL('/', request.url));
-  }
-
-  // Set up API client and get account data
   try {
-    const response = NextResponse.next();
+    // Get the session
+    const session = await getSession(request, res);
 
-    // Set cache headers
-    response.headers.set(
-      'Cache-Control',
-      `public, s-maxage=${CACHE_DURATION}, stale-while-revalidate`
-    );
+    // Handle root path
+    if (request.nextUrl.pathname === '/') {
+      if (session?.user) {
+        const response = NextResponse.redirect(new URL('/dashboard', request.url));
+        // Copy any session cookies to the redirect response
+        res.headers.forEach((value, key) => {
+          if (key.toLowerCase().includes('cookie')) {
+            response.headers.set(key, value);
+          }
+        });
+        return response;
+      }
+      return res;
+    }
 
+    // Require authentication for all other routes
+    if (!session?.user) {
+      const response = NextResponse.redirect(new URL('/', request.url));
+      // Copy any session cookies to the redirect response
+      res.headers.forEach((value, key) => {
+        if (key.toLowerCase().includes('cookie')) {
+          response.headers.set(key, value);
+        }
+      });
+      return response;
+    }
+
+    // Set cache headers for authenticated routes
+    res.headers.set('Cache-Control', `public, s-maxage=${CACHE_DURATION}, stale-while-revalidate`);
+
+    return res;
+  } catch (error) {
+    console.error('Middleware error:', error);
+    // On error, redirect to home and clear session
+    const response = NextResponse.redirect(new URL('/', request.url));
     return response;
-  } catch {
-    return NextResponse.redirect(new URL('/', request.url));
   }
 }
 
