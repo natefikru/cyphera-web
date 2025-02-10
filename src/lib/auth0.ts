@@ -31,6 +31,7 @@ const config: ConfigParameters = {
   session: {
     absoluteDuration: 7 * 24 * 60 * 60, // 7 days
     rolling: true,
+    name: 'appSession', // Explicit session name
     cookie: {
       domain: process.env.AUTH0_COOKIE_DOMAIN,
       path: '/',
@@ -53,7 +54,7 @@ const config: ConfigParameters = {
   },
   authorizationParams: {
     response_type: 'code',
-    scope: 'openid profile email',
+    scope: 'openid profile email offline_access', // Added offline_access for refresh tokens
     audience: process.env.AUTH0_ISSUER_BASE_URL,
   },
 };
@@ -66,6 +67,7 @@ const configDebug = {
   baseURL: config.baseURL,
   issuerBaseURL: config.issuerBaseURL,
   cookieDomain: config.session?.cookie?.domain,
+  scope: config.authorizationParams?.scope,
 };
 
 debugLog('Auth0 Configuration:', configDebug);

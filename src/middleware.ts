@@ -3,9 +3,6 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 // import { getAPI, updateAPISession } from '@/lib/api-instance';
 
-// Cache duration in seconds
-const CACHE_DURATION = 60; // 1 minute
-
 /**
  * Middleware to handle authentication and routing logic
  * - Protects routes based on authentication status
@@ -18,23 +15,24 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Create response object first
-  const res = NextResponse.next();
-
   try {
-    // Get the session
+    // Create base response
+    const res = NextResponse.next();
+
+    // Get the session with both request and response
     const session = await getSession(request, res);
 
     // Handle root path
     if (request.nextUrl.pathname === '/') {
       if (session?.user) {
+        // Create redirect response
         const response = NextResponse.redirect(new URL('/dashboard', request.url));
-        // Copy any session cookies to the redirect response
+
+        // Copy all headers from the original response
         res.headers.forEach((value, key) => {
-          if (key.toLowerCase().includes('cookie')) {
-            response.headers.set(key, value);
-          }
+          response.headers.set(key, value);
         });
+
         return response;
       }
       return res;
@@ -42,18 +40,21 @@ export async function middleware(request: NextRequest) {
 
     // Require authentication for all other routes
     if (!session?.user) {
+      // Create redirect response
       const response = NextResponse.redirect(new URL('/', request.url));
-      // Copy any session cookies to the redirect response
+
+      // Copy all headers from the original response
       res.headers.forEach((value, key) => {
-        if (key.toLowerCase().includes('cookie')) {
-          response.headers.set(key, value);
-        }
+        response.headers.set(key, value);
       });
+
       return response;
     }
 
     // Set cache headers for authenticated routes
-    res.headers.set('Cache-Control', `public, s-maxage=${CACHE_DURATION}, stale-while-revalidate`);
+    res.headers.set('Cache-Control', 'no-store, must-revalidate');
+    res.headers.set('Pragma', 'no-cache');
+    res.headers.set('Expires', '0');
 
     return res;
   } catch (error) {
