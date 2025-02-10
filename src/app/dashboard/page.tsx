@@ -1,29 +1,16 @@
-import { getSession } from '@auth0/nextjs-auth0';
-import type { Session } from '@auth0/nextjs-auth0';
 import { redirect } from 'next/navigation';
+import { getServerSession } from '@/lib/session';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { MainSidebar } from '@/components/layout/main-sidebar';
 
-function formatSession(session: Session) {
-  // Create a sanitized copy of the session
-  const sanitizedSession = JSON.parse(JSON.stringify(session));
-
-  // Remove sensitive fields
-  if (sanitizedSession.idToken) delete sanitizedSession.idToken;
-  if (sanitizedSession.accessToken) delete sanitizedSession.accessToken;
-  if (sanitizedSession.refreshToken) delete sanitizedSession.refreshToken;
-
-  return JSON.stringify(sanitizedSession, null, 2);
-}
-
 export default async function DashboardPage() {
-  const session = await getSession();
+  const session = await getServerSession();
 
   if (!session?.user) {
     redirect('/');
   }
 
-  const accountName = session.user.account_data?.account?.name || 'User';
+  const accountName = session.user.account_data?.account?.business_name || 'User';
 
   return (
     <div className="flex h-screen bg-white dark:bg-neutral-900">
@@ -49,7 +36,20 @@ export default async function DashboardPage() {
             <CardContent>
               <div className="bg-slate-50 dark:bg-slate-900 rounded-lg p-4 overflow-x-auto">
                 <pre className="text-sm whitespace-pre-wrap break-words">
-                  {formatSession(session)}
+                  {JSON.stringify(
+                    {
+                      user: {
+                        id: session.user.id,
+                        email: session.user.email,
+                        user_id: session.user.account_data.user.id,
+                        account_id: session.user.account_data.account.id,
+                        workspace_id: session.user.account_data.workspaces[0].id,
+                        account_data: session.user.account_data,
+                      },
+                    },
+                    null,
+                    2
+                  )}
                 </pre>
               </div>
             </CardContent>

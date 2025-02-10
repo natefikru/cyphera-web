@@ -27,6 +27,15 @@ const nextConfig = {
         errorDetails: true,
       };
     }
+
+    // Suppress specific deprecation warnings
+    config.ignoreWarnings = [
+      // Ignore punycode deprecation warning from whatwg-url
+      { module: /node_modules\/punycode/ },
+      { module: /node_modules\/whatwg-url/ },
+      { message: /\[DEP0040\]/ }, // Ignore specific punycode deprecation message
+    ];
+
     return config;
   },
   // Enable React strict mode for better development experience

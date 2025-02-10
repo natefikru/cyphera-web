@@ -1,4 +1,4 @@
-import type { Session } from '@auth0/nextjs-auth0';
+import type { CypheraSupabaseUser } from '@/types/supabase';
 
 /**
  * Base API class for handling Cyphera API requests
@@ -7,7 +7,7 @@ import type { Session } from '@auth0/nextjs-auth0';
 export class CypheraAPI {
   protected baseUrl: string;
   protected apiKey: string;
-  protected auth0_token?: string;
+  protected access_token?: string;
   protected account_id?: string;
   protected workspace_id?: string;
   protected user_id?: string;
@@ -23,23 +23,37 @@ export class CypheraAPI {
    * Returns the headers needed for API requests
    */
   protected getHeaders(): Record<string, string> {
-    return {
-      'X-Account-ID': this.account_id || '',
-      'X-Workspace-ID': this.workspace_id || '',
-      'X-User-ID': this.user_id || '',
-      Authorization: `Bearer ${this.auth0_token}`,
+    const headers: Record<string, string> = {
       'Content-Type': 'application/json',
     };
+
+    if (this.access_token) {
+      headers['Authorization'] = `Bearer ${this.access_token}`;
+    }
+
+    if (this.account_id) {
+      headers['X-Account-ID'] = this.account_id;
+    }
+
+    if (this.workspace_id) {
+      headers['X-Workspace-ID'] = this.workspace_id;
+    }
+
+    if (this.user_id) {
+      headers['X-User-ID'] = this.user_id;
+    }
+
+    return headers;
   }
 
   /**
-   * Sets the request data from the session
+   * Sets the request data from the Supabase user
    */
-  setRequestData(session: Session) {
-    this.account_id = session.user?.account_id || '';
-    this.workspace_id = session.user?.workspace_id || '';
-    this.user_id = session.user?.user_id || '';
-    this.auth0_token = session.idToken || '';
+  setRequestData(user: CypheraSupabaseUser) {
+    this.access_token = user.access_token;
+    this.account_id = user.account_id;
+    this.workspace_id = user.workspace_id;
+    this.user_id = user.user_id;
   }
 
   /**

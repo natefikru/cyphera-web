@@ -1,4 +1,3 @@
-import { getSession } from '@auth0/nextjs-auth0';
 import { redirect } from 'next/navigation';
 import { MainSidebar } from '@/components/layout/main-sidebar';
 import { Button } from '@/components/ui/button';
@@ -10,27 +9,27 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { getAPI, updateAPISession } from '@/lib/api-instance';
-import { PaginationControls } from '@/components/customers/pagination-controls';
+import { getServerSession } from '@/lib/session';
+import { getAPI } from '@/lib/api-instance';
 import { CreateProductDialog } from '@/components/products/create-product-dialog';
 import { EditProductDialog } from '@/components/products/edit-product-dialog';
 import { DeleteProductButton } from '@/components/products/delete-product-button';
 import { formatProductInterval, formatProductType } from '@/lib/utils/products';
 import { getActiveNetworkOptions } from '@/lib/utils/networks';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
+import { ProductsPagination } from '@/components/products/products-pagination';
 
 export const dynamic = 'force-dynamic'; // Opt out of static rendering
 
 const ITEMS_PER_PAGE = 10;
 
 async function getProducts(page: number = 1) {
-  const session = await getSession();
+  const session = await getServerSession();
   if (!session?.user) {
     redirect('/');
   }
 
-  updateAPISession(session);
-  const api = getAPI();
+  const api = await getAPI();
   const products = await api.products.getProducts({
     limit: ITEMS_PER_PAGE,
     offset: (page - 1) * ITEMS_PER_PAGE,
@@ -39,22 +38,21 @@ async function getProducts(page: number = 1) {
 }
 
 async function getNetworksWithTokens() {
-  const session = await getSession();
+  const session = await getServerSession();
   if (!session?.user) {
     redirect('/');
   }
-  const api = getAPI();
+  const api = await getAPI();
   const networks = await api.networks.getNetworksWithTokens();
   return networks;
 }
 
 async function getWallets() {
-  const session = await getSession();
+  const session = await getServerSession();
   if (!session?.user) {
     redirect('/');
   }
-  updateAPISession(session);
-  const api = getAPI();
+  const api = await getAPI();
   const wallets = await api.wallets.listWallets();
   return wallets;
 }
@@ -179,7 +177,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                   </Card>
                 ))}
               </div>
-              <PaginationControls
+              <ProductsPagination
                 currentPage={currentPage}
                 hasMore={hasMore}
                 startItem={startItem}

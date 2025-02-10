@@ -7,18 +7,18 @@ import type { UserResponse } from '@/types/api';
  */
 export class UsersAPI extends CypheraAPI {
   /**
-   * Gets user information by Auth0 ID
-   * @param auth0Id - The Auth0 ID of the user
+   * Gets user information by Supabase ID
+   * @param supabaseId - The Supabase ID of the user
    * @returns Promise with the user response
    * @throws Error if the request fails
    */
-  async getUserByAuth0Id(auth0Id: string): Promise<UserResponse> {
-    if (!this.auth0_token) {
+  async getUserBySupabaseId(supabaseId: string): Promise<UserResponse> {
+    if (!this.access_token) {
       throw new Error('No access token provided');
     }
 
     try {
-      const response = await fetch(`${this.baseUrl}/users/auth0/${auth0Id}`, {
+      const response = await fetch(`${this.baseUrl}/users/supabase/${supabaseId}`, {
         method: 'GET',
         headers: this.getHeaders(),
       });

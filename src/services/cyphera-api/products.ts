@@ -47,7 +47,7 @@ export class ProductsAPI extends CypheraAPI {
     hasMore: boolean;
     total: number;
   }> {
-    if (!this.auth0_token) {
+    if (!this.access_token) {
       throw new Error('No access token provided');
     }
 
@@ -87,7 +87,7 @@ export class ProductsAPI extends CypheraAPI {
    * @throws Error if the request fails
    */
   async getProductById(productId: string): Promise<Product> {
-    if (!this.auth0_token) {
+    if (!this.access_token) {
       throw new Error('No access token provided');
     }
 
@@ -113,7 +113,7 @@ export class ProductsAPI extends CypheraAPI {
    * @throws Error if the request fails
    */
   async createProduct(productData: ProductRequest): Promise<Product> {
-    if (!this.auth0_token) {
+    if (!this.access_token) {
       throw new Error('No access token provided');
     }
 
@@ -144,7 +144,7 @@ export class ProductsAPI extends CypheraAPI {
    * @throws Error if the request fails
    */
   async updateProduct(productId: string, productData: UpdateProductRequest): Promise<Product> {
-    if (!this.auth0_token) {
+    if (!this.access_token) {
       throw new Error('No access token provided');
     }
 
@@ -178,7 +178,7 @@ export class ProductsAPI extends CypheraAPI {
     tokenId: string,
     tokenData: UpdateProductTokenRequest
   ): Promise<ProductTokenResponse> {
-    if (!this.auth0_token) {
+    if (!this.access_token) {
       throw new Error('No access token provided');
     }
 
@@ -206,7 +206,7 @@ export class ProductsAPI extends CypheraAPI {
    * @throws Error if the request fails
    */
   async deleteProduct(productId: string): Promise<void> {
-    if (!this.auth0_token) {
+    if (!this.access_token) {
       throw new Error('No access token provided');
     }
 
@@ -223,6 +223,73 @@ export class ProductsAPI extends CypheraAPI {
       // Don't try to parse the response for DELETE operations
     } catch (error) {
       console.error('Product deletion failed:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Gets a product token by ID
+   * @param productId - The ID of the product
+   * @param networkId - The ID of the network
+   * @param tokenId - The ID of the token
+   * @returns Promise with the product token response
+   * @throws Error if the request fails
+   */
+  async getProductTokenById(
+    productId: string,
+    networkId: string,
+    tokenId: string
+  ): Promise<ProductTokenResponse> {
+    if (!this.access_token) {
+      throw new Error('No access token provided');
+    }
+
+    try {
+      const response = await fetch(
+        `${this.baseUrl}/products/${productId}/networks/${networkId}/tokens/${tokenId}`,
+        {
+          method: 'GET',
+          headers: this.getHeaders(),
+          cache: 'no-store',
+        }
+      );
+
+      return await this.handleResponse<ProductTokenResponse>(response);
+    } catch (error) {
+      console.error('Product token fetch failed:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Deletes a product token
+   * @param productId - The ID of the product
+   * @param networkId - The ID of the network
+   * @param tokenId - The ID of the token
+   * @returns Promise<void>
+   * @throws Error if the request fails
+   */
+  async deleteProductToken(productId: string, networkId: string, tokenId: string): Promise<void> {
+    if (!this.access_token) {
+      throw new Error('No access token provided');
+    }
+
+    try {
+      const response = await fetch(
+        `${this.baseUrl}/products/${productId}/networks/${networkId}/tokens/${tokenId}`,
+        {
+          method: 'DELETE',
+          headers: this.getHeaders(),
+        }
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+      }
+      // Don't try to parse the response for DELETE operations
+    } catch (error) {
+      console.error('Product token deletion failed:', error);
       throw error;
     }
   }

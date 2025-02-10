@@ -11,7 +11,7 @@ export class NetworksAPI extends CypheraAPI {
    * @throws Error if the request fails
    */
   async getNetworksWithTokens(): Promise<NetworkResponse[]> {
-    if (!this.auth0_token) {
+    if (!this.access_token) {
       throw new Error('No access token provided');
     }
 

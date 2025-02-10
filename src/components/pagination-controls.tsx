@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
@@ -10,6 +9,7 @@ interface PaginationControlsProps {
   startItem: number;
   endItem: number;
   total: number;
+  onPageChange: (page: number) => void;
 }
 
 export function PaginationControls({
@@ -18,15 +18,8 @@ export function PaginationControls({
   startItem,
   endItem,
   total,
+  onPageChange,
 }: PaginationControlsProps) {
-  const router = useRouter();
-
-  const handlePageChange = (newPage: number) => {
-    const url = new URL(window.location.href);
-    url.searchParams.set('page', newPage.toString());
-    router.push(url.pathname + url.search);
-  };
-
   return (
     <div className="flex items-center justify-between">
       <p className="text-sm text-muted-foreground">
@@ -37,7 +30,7 @@ export function PaginationControls({
           variant="outline"
           size="sm"
           disabled={currentPage === 1}
-          onClick={() => handlePageChange(currentPage - 1)}
+          onClick={() => onPageChange(currentPage - 1)}
         >
           <ChevronLeft className="h-4 w-4" />
           Previous
@@ -46,7 +39,7 @@ export function PaginationControls({
           variant="outline"
           size="sm"
           disabled={!hasMore}
-          onClick={() => handlePageChange(currentPage + 1)}
+          onClick={() => onPageChange(currentPage + 1)}
         >
           Next
           <ChevronRight className="h-4 w-4" />

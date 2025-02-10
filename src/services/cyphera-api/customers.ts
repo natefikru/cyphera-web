@@ -34,11 +34,12 @@ export class CustomersAPI extends CypheraAPI {
    * @throws Error if the request fails
    */
   async getCustomers(params?: CustomerPaginationParams): Promise<{
+    object: string;
     customers: Customer[];
     hasMore: boolean;
     total: number;
   }> {
-    if (!this.auth0_token) {
+    if (!this.access_token) {
       throw new Error('No access token provided');
     }
 
@@ -55,13 +56,9 @@ export class CustomersAPI extends CypheraAPI {
 
       const data = await this.handleResponse<PaginatedResponse<CustomerResponse>>(response);
 
-      // Verify the response matches the expected structure
-      if (data.object !== 'list') {
-        throw new Error('Invalid response format');
-      }
-
       return {
         customers: data.data.map((customer) => this.transformCustomerResponse(customer)),
+        object: data.object,
         hasMore: data.has_more,
         total: data.total,
       };
@@ -78,7 +75,7 @@ export class CustomersAPI extends CypheraAPI {
    * @throws Error if the request fails
    */
   async getCustomerById(customerId: string): Promise<Customer> {
-    if (!this.auth0_token) {
+    if (!this.access_token) {
       throw new Error('No access token provided');
     }
 
@@ -103,11 +100,9 @@ export class CustomersAPI extends CypheraAPI {
    * @throws Error if the request fails
    */
   async createCustomer(customerData: CustomerRequest): Promise<Customer> {
-    if (!this.auth0_token) {
+    if (!this.access_token) {
       throw new Error('No access token provided');
     }
-
-    console.log('customerData', customerData);
 
     try {
       const response = await fetch(`${this.baseUrl}/customers`, {
@@ -135,7 +130,7 @@ export class CustomersAPI extends CypheraAPI {
     customerId: string,
     customerData: Partial<CustomerRequest>
   ): Promise<Customer> {
-    if (!this.auth0_token) {
+    if (!this.access_token) {
       throw new Error('No access token provided');
     }
 
@@ -161,7 +156,7 @@ export class CustomersAPI extends CypheraAPI {
    * @throws Error if the request fails
    */
   async deleteCustomer(customerId: string): Promise<void> {
-    if (!this.auth0_token) {
+    if (!this.access_token) {
       throw new Error('No access token provided');
     }
 

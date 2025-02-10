@@ -49,7 +49,7 @@ export interface AccountResponse {
 export interface UserResponse {
   id: string;
   object: string;
-  auth0_id: string;
+  supabase_id: string;
   email: string;
   first_name?: string;
   last_name?: string;
@@ -402,4 +402,52 @@ export interface PublicProductResponse {
   image_url?: string;
   merchant_paid_gas: boolean;
   product_tokens?: PublicProductTokenResponse[];
+}
+
+/**
+ * Subscription status types
+ */
+export type SubscriptionStatus = 'active' | 'canceled' | 'past_due';
+
+/**
+ * Subscription interval types
+ */
+export type SubscriptionInterval = 'monthly' | 'yearly';
+
+/**
+ * Subscription interface
+ */
+export interface Subscription {
+  id: string;
+  name: string;
+  status: SubscriptionStatus;
+  customer: string;
+  amount: number;
+  interval: SubscriptionInterval;
+  startDate: string;
+  nextBilling: string;
+}
+
+/**
+ * Transaction type types
+ */
+export type TransactionType = 'charge' | 'refund';
+
+/**
+ * Transaction status types
+ */
+export type TransactionStatus = 'succeeded' | 'failed' | 'pending';
+
+/**
+ * Transaction interface
+ */
+export interface Transaction {
+  id: string;
+  date: string;
+  type: TransactionType;
+  amount: number;
+  status: TransactionStatus;
+  customer: string;
+  description: string;
+  paymentMethod: string;
 }

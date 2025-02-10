@@ -1,48 +1,45 @@
-import { getSession } from '@auth0/nextjs-auth0';
 import { NextResponse } from 'next/server';
-import { getAPI, updateAPISession } from '@/lib/api-instance';
+import { getAPI } from '@/lib/api-instance';
+import { requireAuth } from '@/lib/session';
+import type { ProductRequest } from '@/types/api';
 
 /**
- * POST /api/products
- * Creates a new product in the current workspace
+ * GET /api/products
+ * Gets all products for the current account
  */
-export async function POST(request: Request) {
+export async function GET() {
   try {
-    const session = await getSession();
-    if (!session?.user) {
-      return new NextResponse('Unauthorized', { status: 401 });
-    }
-
-    const data = await request.json();
-    updateAPISession(session);
-    const api = getAPI();
-    const product = await api.products.createProduct(data);
-
-    return NextResponse.json(product);
+    await requireAuth();
+    const api = await getAPI();
+    const products = await api.products.getProducts();
+    return NextResponse.json(products);
   } catch (error) {
-    console.error('Failed to create product:', error);
-    return new NextResponse('Internal Server Error', { status: 500 });
+    if (error instanceof Error && error.message === 'Unauthorized') {
+      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    }
+    console.error('Error getting products:', error);
+    return NextResponse.json({ error: 'Failed to get products' }, { status: 500 });
   }
 }
 
 /**
- * GET /api/products
- * Returns a list of products for the current workspace
+ * POST /api/products
+ * Creates a new product
  */
-export async function GET() {
+export async function POST(request: Request) {
   try {
-    const session = await getSession();
-    if (!session?.user) {
-      return new NextResponse('Unauthorized', { status: 401 });
-    }
+    await requireAuth();
+    const body = (await request.json()) as ProductRequest;
 
-    updateAPISession(session);
-    const api = getAPI();
-    const products = await api.products.getProducts();
+    const api = await getAPI();
+    const product = await api.products.createProduct(body);
 
-    return NextResponse.json(products);
+    return NextResponse.json(product);
   } catch (error) {
-    console.error('Failed to fetch products:', error);
-    return new NextResponse('Internal Server Error', { status: 500 });
+    if (error instanceof Error && error.message === 'Unauthorized') {
+      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    }
+    console.error('Error creating product:', error);
+    return NextResponse.json({ error: 'Failed to create product' }, { status: 500 });
   }
 }

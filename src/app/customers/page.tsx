@@ -1,4 +1,3 @@
-import { getSession } from '@auth0/nextjs-auth0';
 import { redirect } from 'next/navigation';
 import { MainSidebar } from '@/components/layout/main-sidebar';
 import { Button } from '@/components/ui/button';
@@ -18,8 +17,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { getAPI, updateAPISession } from '@/lib/api-instance';
-import { PaginationControls } from '@/components/customers/pagination-controls';
+import { getServerSession } from '@/lib/session';
+import { getAPI } from '@/lib/api-instance';
+import { CustomersPagination } from '@/components/customers/customers-pagination';
 import { DeleteCustomerButton } from '@/components/customers/delete-customer-button';
 import { EditCustomerButton } from '@/components/customers/edit-customer-button';
 import { CreateCustomerButton } from '@/components/customers/create-customer-button';
@@ -29,13 +29,12 @@ export const dynamic = 'force-dynamic'; // Opt out of static rendering
 const ITEMS_PER_PAGE = 10;
 
 async function getCustomers(page: number = 1) {
-  const session = await getSession();
+  const session = await getServerSession();
   if (!session?.user) {
     redirect('/');
   }
 
-  updateAPISession(session);
-  const api = getAPI();
+  const api = await getAPI();
   const customers = await api.customers.getCustomers({
     limit: ITEMS_PER_PAGE,
     offset: (page - 1) * ITEMS_PER_PAGE,
@@ -127,7 +126,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: { 
               <CreateCustomerButton />
             </div>
           ) : (
-            <PaginationControls
+            <CustomersPagination
               currentPage={currentPage}
               hasMore={hasMore}
               startItem={startItem}
