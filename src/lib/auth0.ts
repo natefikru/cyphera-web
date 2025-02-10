@@ -13,7 +13,7 @@ const config: ConfigParameters = {
     absoluteDuration: 7 * 24 * 60 * 60, // 7 days
     rolling: true,
     cookie: {
-      domain: process.env.AUTH0_COOKIE_DOMAIN || 'localhost',
+      domain: 'cyphera-web.vercel.app', // Specific to your Vercel deployment
       path: '/',
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
@@ -24,11 +24,16 @@ const config: ConfigParameters = {
   clientID: process.env.AUTH0_CLIENT_ID!,
   secret: process.env.AUTH0_SECRET!,
   clientSecret: process.env.AUTH0_CLIENT_SECRET!,
-  baseURL: process.env.AUTH0_BASE_URL,
-  issuerBaseURL: process.env.AUTH0_ISSUER_BASE_URL,
+  baseURL: process.env.AUTH0_BASE_URL?.trim(), // Trim to remove any accidental spaces
+  issuerBaseURL: process.env.AUTH0_ISSUER_BASE_URL?.trim(),
   routes: {
     callback: '/api/auth/callback',
     postLogoutRedirect: '/',
+    login: '/api/auth/login',
+  },
+  authorizationParams: {
+    response_type: 'code',
+    scope: 'openid profile email',
   },
 };
 
