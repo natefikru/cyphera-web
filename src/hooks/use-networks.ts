@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import type { NetworkWithTokens } from '@/types/api';
+import type { NetworkResponse } from '@/types/api';
 
 /**
  * useNetworks hook
  * Fetches networks with their associated tokens
  */
 export function useNetworks() {
-  return useQuery<NetworkWithTokens[]>({
+  return useQuery<NetworkResponse[]>({
     queryKey: ['networks'],
     queryFn: async () => {
       const response = await fetch('/api/networks');
