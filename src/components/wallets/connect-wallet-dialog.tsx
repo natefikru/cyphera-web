@@ -27,7 +27,6 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/use-toast';
 import { Plus } from 'lucide-react';
 import { NetworkType } from '@/types/api';
-import { useRouter } from 'next/navigation';
 
 // Form validation schema
 const addWalletSchema = z.object({
@@ -38,10 +37,13 @@ const addWalletSchema = z.object({
 
 type AddWalletFormData = z.infer<typeof addWalletSchema>;
 
-export function AddWalletDialog() {
-  const [open, setOpen] = useState(false);
+interface AddWalletDialogProps {
+  onWalletCreated?: () => Promise<void>;
+}
+
+export function AddWalletDialog({ onWalletCreated }: AddWalletDialogProps) {
+  const [isOpen, setIsOpen] = useState(false);
   const { toast } = useToast();
-  const router = useRouter();
 
   const form = useForm<AddWalletFormData>({
     resolver: zodResolver(addWalletSchema),
@@ -52,7 +54,7 @@ export function AddWalletDialog() {
     },
   });
 
-  const handleSubmit = async (data: AddWalletFormData) => {
+  const onSubmit = async (data: AddWalletFormData) => {
     try {
       // Add default values for removed fields
       const fullData = {
@@ -75,13 +77,13 @@ export function AddWalletDialog() {
       }
 
       const wallet = await response.json();
-      setOpen(false);
+      setIsOpen(false);
       form.reset();
       toast({
         title: 'Success',
         description: `Wallet ${wallet.nickname || wallet.wallet_address} added successfully`,
       });
-      router.refresh();
+      await onWalletCreated?.();
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : 'Failed to add wallet. Please try again.';
@@ -94,22 +96,20 @@ export function AddWalletDialog() {
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
         <Button className="flex items-center gap-2">
           <Plus className="h-4 w-4" />
-          Add Wallet
+          Connect Wallet
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Add Wallet</DialogTitle>
-          <DialogDescription>
-            Add a new wallet to your account. Enter the wallet details below.
-          </DialogDescription>
+          <DialogTitle>Connect a Wallet</DialogTitle>
+          <DialogDescription>Connect a wallet to start accepting payments.</DialogDescription>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <FormField
               control={form.control}
               name="wallet_address"
@@ -156,7 +156,7 @@ export function AddWalletDialog() {
             />
 
             <DialogFooter>
-              <Button type="submit">Add Wallet</Button>
+              <Button type="submit">Connect Wallet</Button>
             </DialogFooter>
           </form>
         </Form>

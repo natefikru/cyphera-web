@@ -1,48 +1,44 @@
-import { getSession } from '@auth0/nextjs-auth0';
 import { NextResponse } from 'next/server';
-import { getAPI, updateAPISession } from '@/lib/api-instance';
+import { getAPI } from '@/lib/api-instance';
+import { requireAuth } from '@/lib/session';
 import type { AccountRequest } from '@/types/api';
 
 /**
- * GET /api/account
- * Retrieves the current user's account information
+ * GET /api/accounts
+ * Gets the current user's account details
  */
 export async function GET() {
   try {
-    const session = await getSession();
-    if (!session?.user) {
+    await requireAuth();
+    const api = await getAPI();
+    const account = await api.accounts.getAccountDetails();
+    return NextResponse.json(account);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
-
-    updateAPISession(session);
-    const api = getAPI();
-    const accountData = await api.accounts.getAccountDetails();
-
-    return NextResponse.json(accountData);
-  } catch (error) {
-    console.error('Error fetching account:', error);
-    return NextResponse.json({ error: 'Failed to fetch account details' }, { status: 500 });
+    console.error('Error getting account:', error);
+    return NextResponse.json({ error: 'Failed to get account' }, { status: 500 });
   }
 }
 
 /**
- * PUT /api/account
- * Updates the current user's account information
+ * PUT /api/accounts
+ * Updates the current user's account details
  */
 export async function PUT(request: Request) {
   try {
-    const session = await getSession();
-    if (!session?.user) {
+    await requireAuth();
+    const body = (await request.json()) as AccountRequest;
+
+    const api = await getAPI();
+    const account = await api.accounts.updateAccount(body);
+
+    return NextResponse.json(account);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
-
-    const body = (await request.json()) as AccountRequest;
-    updateAPISession(session);
-    const api = getAPI();
-    const accountData = await api.accounts.updateAccount(body);
-
-    return NextResponse.json(accountData);
-  } catch (error) {
     console.error('Error updating account:', error);
     return NextResponse.json({ error: 'Failed to update account' }, { status: 500 });
   }

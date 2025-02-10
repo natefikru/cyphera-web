@@ -1,6 +1,6 @@
-import { getSession } from '@auth0/nextjs-auth0';
 import { NextResponse } from 'next/server';
-import { getAPI, updateAPISession } from '@/lib/api-instance';
+import { getAPI } from '@/lib/api-instance';
+import { requireAuth } from '@/lib/session';
 import type { UpdateProductTokenRequest } from '@/types/api';
 
 interface RouteParams {
@@ -12,30 +12,72 @@ interface RouteParams {
 }
 
 /**
- * PUT /api/products/:productId/networks/:networkId/tokens/:tokenId
- * Updates a product token
+ * GET /api/products/[productId]/networks/[networkId]/tokens/[tokenId]
+ * Gets a specific token by ID for a product's network
+ */
+export async function GET(_: Request, { params }: RouteParams) {
+  try {
+    await requireAuth();
+    const api = await getAPI();
+    const token = await api.products.getProductTokenById(
+      params.productId,
+      params.networkId,
+      params.tokenId
+    );
+    return NextResponse.json(token);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Unauthorized') {
+      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    }
+    console.error('Error getting token:', error);
+    return NextResponse.json({ error: 'Failed to get token' }, { status: 500 });
+  }
+}
+
+/**
+ * PUT /api/products/[productId]/networks/[networkId]/tokens/[tokenId]
+ * Updates a specific token by ID for a product's network
  */
 export async function PUT(request: Request, { params }: RouteParams) {
   try {
-    const session = await getSession();
-    if (!session?.user) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
-
+    await requireAuth();
     const body = (await request.json()) as UpdateProductTokenRequest;
 
-    updateAPISession(session);
-    const api = getAPI();
-    const updatedToken = await api.products.updateProductToken(
+    const api = await getAPI();
+    const token = await api.products.updateProductToken(
       params.productId,
       params.networkId,
       params.tokenId,
       body
     );
 
-    return NextResponse.json(updatedToken);
+    return NextResponse.json(token);
   } catch (error) {
-    console.error('Error updating product token:', error);
-    return NextResponse.json({ error: 'Failed to update product token' }, { status: 500 });
+    if (error instanceof Error && error.message === 'Unauthorized') {
+      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    }
+    console.error('Error updating token:', error);
+    return NextResponse.json({ error: 'Failed to update token' }, { status: 500 });
+  }
+}
+
+/**
+ * DELETE /api/products/[productId]/networks/[networkId]/tokens/[tokenId]
+ * Deletes a specific token by ID for a product's network
+ */
+export async function DELETE(_: Request, { params }: RouteParams) {
+  try {
+    await requireAuth();
+    const api = await getAPI();
+    await api.products.deleteProductToken(params.productId, params.networkId, params.tokenId);
+
+    // Return 204 No Content for successful deletion
+    return new NextResponse(null, { status: 204 });
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Unauthorized') {
+      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    }
+    console.error('Error deleting token:', error);
+    return NextResponse.json({ error: 'Failed to delete token' }, { status: 500 });
   }
 }

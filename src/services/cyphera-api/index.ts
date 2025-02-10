@@ -1,4 +1,4 @@
-import type { Session } from '@auth0/nextjs-auth0';
+import type { CypheraSupabaseUser } from '@/types/supabase';
 import { CypheraAPI } from './api';
 import { UsersAPI } from './users';
 import { AccountsAPI } from './accounts';
@@ -39,15 +39,15 @@ export class CypheraAPIClient extends CypheraAPI {
   }
 
   /**
-   * Sets the request data from the session for all API instances
+   * Sets the request data from the Supabase user for all API instances
    */
-  setRequestData(session: Session) {
-    super.setRequestData(session);
-    this.users.setRequestData(session);
-    this.accounts.setRequestData(session);
-    this.customers.setRequestData(session);
-    this.products.setRequestData(session);
-    this.networks.setRequestData(session);
-    this.wallets.setRequestData(session);
+  setRequestData(user: CypheraSupabaseUser) {
+    super.setRequestData(user);
+    this.users.setRequestData(user);
+    this.accounts.setRequestData(user);
+    this.customers.setRequestData(user);
+    this.products.setRequestData(user);
+    this.networks.setRequestData(user);
+    this.wallets.setRequestData(user);
   }
 }

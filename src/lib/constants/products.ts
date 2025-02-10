@@ -1,6 +1,6 @@
 export const PRODUCT_TYPES = {
-  RECURRING: 'recurring',
   ONE_OFF: 'one_off',
+  RECURRING: 'recurring',
 } as const;
 
 export const INTERVAL_TYPES = {

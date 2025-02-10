@@ -1,6 +1,6 @@
-import { getSession } from '@auth0/nextjs-auth0';
 import { NextResponse } from 'next/server';
-import { getAPI, updateAPISession } from '@/lib/api-instance';
+import { getAPI } from '@/lib/api-instance';
+import { requireAuth } from '@/lib/session';
 import type { UpdateWalletRequest } from '@/types/api';
 
 interface RouteParams {
@@ -15,19 +15,17 @@ interface RouteParams {
  */
 export async function PUT(request: Request, { params }: RouteParams) {
   try {
-    const session = await getSession();
-    if (!session?.user) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
-
+    await requireAuth();
     const body = (await request.json()) as UpdateWalletRequest;
 
-    updateAPISession(session);
-    const api = getAPI();
+    const api = await getAPI();
     const wallet = await api.wallets.updateWallet(params.walletId, body);
 
     return NextResponse.json(wallet);
   } catch (error) {
+    if (error instanceof Error && error.message === 'Unauthorized') {
+      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    }
     console.error('Error updating wallet:', error);
     return NextResponse.json({ error: 'Failed to update wallet' }, { status: 500 });
   }
@@ -39,18 +37,16 @@ export async function PUT(request: Request, { params }: RouteParams) {
  */
 export async function DELETE(_: Request, { params }: RouteParams) {
   try {
-    const session = await getSession();
-    if (!session?.user) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
-
-    updateAPISession(session);
-    const api = getAPI();
+    await requireAuth();
+    const api = await getAPI();
     await api.wallets.deleteWallet(params.walletId);
 
     // Return 204 No Content for successful deletion
     return new NextResponse(null, { status: 204 });
   } catch (error) {
+    if (error instanceof Error && error.message === 'Unauthorized') {
+      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    }
     console.error('Error deleting wallet:', error);
     return NextResponse.json({ error: 'Failed to delete wallet' }, { status: 500 });
   }

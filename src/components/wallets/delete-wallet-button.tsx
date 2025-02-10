@@ -1,19 +1,27 @@
 'use client';
 
 import { useState } from 'react';
-import { Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useToast } from '@/components/ui/use-toast';
-import { useRouter } from 'next/navigation';
+import { Trash2 } from 'lucide-react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 interface DeleteWalletButtonProps {
   walletId: string;
+  onDeleted?: () => void;
 }
 
-export function DeleteWalletButton({ walletId }: DeleteWalletButtonProps) {
+export function DeleteWalletButton({ walletId, onDeleted }: DeleteWalletButtonProps) {
+  const [isOpen, setIsOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const { toast } = useToast();
-  const router = useRouter();
 
   const handleDelete = async () => {
     try {
@@ -26,31 +34,46 @@ export function DeleteWalletButton({ walletId }: DeleteWalletButtonProps) {
         throw new Error('Failed to delete wallet');
       }
 
-      toast({
-        title: 'Success',
-        description: 'Wallet deleted successfully',
-      });
-      router.refresh();
+      setIsOpen(false);
+      onDeleted?.();
     } catch (error) {
-      toast({
-        title: 'Error',
-        description: error instanceof Error ? error.message : 'Failed to delete wallet',
-        variant: 'destructive',
-      });
+      console.error('Error deleting wallet:', error);
     } finally {
       setIsDeleting(false);
     }
   };
 
   return (
-    <Button
-      variant="destructive"
-      size="icon"
-      className="h-8 w-8"
-      onClick={handleDelete}
-      disabled={isDeleting}
-    >
-      <Trash2 className="h-4 w-4" />
-    </Button>
+    <>
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={() => setIsOpen(true)}
+        className="h-8 w-8 text-red-600 dark:text-red-400"
+      >
+        <Trash2 className="h-4 w-4" />
+      </Button>
+
+      <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete this wallet.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={isDeleting}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {isDeleting ? 'Deleting...' : 'Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

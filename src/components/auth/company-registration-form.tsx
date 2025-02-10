@@ -3,8 +3,7 @@
 import { useTransition } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useUser } from '@auth0/nextjs-auth0/client';
-import { type ControllerRenderProps } from 'react-hook-form';
+import * as z from 'zod';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -16,68 +15,42 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/use-toast';
-import {
-  companyFormSchema,
-  type CompanyFormData,
-  type BusinessType,
-} from '@/lib/validations/company';
-import type { CypheraUser } from '@/types/auth0';
-import { AccountType } from '@/types/api';
+import type { CypheraSupabaseUser } from '@/types/supabase';
 
-// Business type options
-const BUSINESS_TYPES = [
-  { value: 'llc' as BusinessType, label: 'Limited Liability Company (LLC)' },
-  { value: 'corporation' as BusinessType, label: 'Corporation' },
-  { value: 'sole_proprietorship' as BusinessType, label: 'Sole Proprietorship' },
-  { value: 'partnership' as BusinessType, label: 'Partnership' },
-  { value: 'non_profit' as BusinessType, label: 'Non-Profit Organization' },
-] as const;
+const formSchema = z.object({
+  business_name: z.string().min(2, 'Business name must be at least 2 characters'),
+  business_type: z.string().optional(),
+  website_url: z.string().url('Invalid URL').optional(),
+  support_email: z.string().email('Invalid email address'),
+  support_phone: z.string().optional(),
+});
 
-export function CompanyRegistrationForm() {
-  const { user, error, isLoading } = useUser();
+type FormData = z.infer<typeof formSchema>;
+
+interface CompanyRegistrationFormProps {
+  user: CypheraSupabaseUser;
+}
+
+/**
+ * CompanyRegistrationForm component
+ * Form for updating company registration information
+ */
+export function CompanyRegistrationForm({ user }: CompanyRegistrationFormProps) {
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
 
-  const form = useForm<CompanyFormData>({
-    resolver: zodResolver(companyFormSchema),
+  const form = useForm<FormData>({
+    resolver: zodResolver(formSchema),
     defaultValues: {
-      business_name: '',
-      business_type: undefined,
+      business_name: user.account_data?.account.business_name || '',
+      business_type: user.account_data?.account.business_type || '',
+      website_url: user.account_data?.account.website_url || '',
+      support_email: user.account_data?.account.support_email || user.email || '',
+      support_phone: user.account_data?.account.support_phone || '',
     },
   });
-
-  // Show loading state
-  if (isLoading) {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-8 w-full" />
-        <Skeleton className="h-8 w-full" />
-        <Skeleton className="h-8 w-full" />
-      </div>
-    );
-  }
-
-  // Show error state
-  if (error) {
-    return (
-      <Alert variant="destructive">
-        <AlertDescription>
-          Failed to load user data. Please try refreshing the page.
-        </AlertDescription>
-      </Alert>
-    );
-  }
 
   // Show not authenticated state
   if (!user) {
@@ -88,129 +61,112 @@ export function CompanyRegistrationForm() {
     );
   }
 
-  const cypheraUser = user as CypheraUser;
-
-  async function onSubmit(data: CompanyFormData) {
-    if (!cypheraUser.account_id) {
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: 'No account ID found. Please try logging in again.',
-      });
-      return;
-    }
-
+  const onSubmit = async (data: FormData) => {
     startTransition(async () => {
       try {
-        const response = await fetch('/api/account', {
+        const response = await fetch('/api/accounts', {
           method: 'PUT',
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({
-            name: data.business_name ?? '',
-            business_name: data.business_name ?? '',
-            business_type: data.business_type ?? '',
-            account_type: AccountType.MERCHANT,
-          }),
+          body: JSON.stringify(data),
         });
 
         if (!response.ok) {
-          const error = await response.json();
-          throw new Error(error.message || 'Failed to update company information');
+          throw new Error('Failed to update account');
         }
 
         toast({
           title: 'Success',
-          description: 'Company information updated successfully.',
+          description: 'Your company information has been updated.',
         });
-
-        // Redirect to dashboard
-        window.location.href = '/';
       } catch (error) {
-        console.error('Failed to update company information:', error);
         toast({
           variant: 'destructive',
           title: 'Error',
-          description:
-            error instanceof Error
-              ? error.message
-              : 'Failed to update company information. Please try again.',
+          description: error instanceof Error ? error.message : 'Failed to update account',
         });
       }
     });
-  }
+  };
 
   return (
-    <Card className="w-full max-w-2xl mx-auto">
-      <CardHeader>
-        <CardTitle>Company Registration</CardTitle>
-        <CardDescription>
-          Complete your company profile to get started with Cyphera.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Alert className="mb-6">
-          <AlertDescription>
-            Please provide your company information to complete your profile.
-          </AlertDescription>
-        </Alert>
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <FormField
+          control={form.control}
+          name="business_name"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Business Name</FormLabel>
+              <FormControl>
+                <Input placeholder="Enter your business name" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            <FormField
-              control={form.control}
-              name="business_name"
-              render={({
-                field,
-              }: {
-                field: ControllerRenderProps<CompanyFormData, 'business_name'>;
-              }) => (
-                <FormItem>
-                  <FormLabel>Business Name</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Enter your business name" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+        <FormField
+          control={form.control}
+          name="business_type"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Business Type</FormLabel>
+              <FormControl>
+                <Input placeholder="Enter your business type" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
-            <FormField
-              control={form.control}
-              name="business_type"
-              render={({
-                field,
-              }: {
-                field: ControllerRenderProps<CompanyFormData, 'business_type'>;
-              }) => (
-                <FormItem>
-                  <FormLabel>Business Type</FormLabel>
-                  <Select onValueChange={field.onChange} value={(field.value as string) || ''}>
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select your business type" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {BUSINESS_TYPES.map((type) => (
-                        <SelectItem key={type.value} value={type.value || ''}>
-                          {type.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+        <FormField
+          control={form.control}
+          name="website_url"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Website URL</FormLabel>
+              <FormControl>
+                <Input placeholder="https://example.com" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
-            <Button type="submit" disabled={isPending} className="w-full">
-              {isPending ? 'Saving...' : 'Complete Registration'}
-            </Button>
-          </form>
-        </Form>
-      </CardContent>
-    </Card>
+        <FormField
+          control={form.control}
+          name="support_email"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Support Email</FormLabel>
+              <FormControl>
+                <Input placeholder="support@example.com" type="email" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="support_phone"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Support Phone</FormLabel>
+              <FormControl>
+                <Input placeholder="+1 (555) 123-4567" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <Button type="submit" disabled={isPending}>
+          {isPending ? 'Saving...' : 'Save Changes'}
+        </Button>
+      </form>
+    </Form>
   );
 }

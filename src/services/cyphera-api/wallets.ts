@@ -17,7 +17,7 @@ export class WalletsAPI extends CypheraAPI {
    * @throws Error if the request fails
    */
   async listWallets(): Promise<WalletResponse[]> {
-    if (!this.auth0_token) {
+    if (!this.access_token) {
       throw new Error('No access token provided');
     }
 
@@ -43,7 +43,7 @@ export class WalletsAPI extends CypheraAPI {
    * @throws Error if the request fails
    */
   async createWallet(walletData: CreateWalletRequest): Promise<WalletResponse> {
-    if (!this.auth0_token) {
+    if (!this.access_token) {
       throw new Error('No access token provided');
     }
 
@@ -69,7 +69,7 @@ export class WalletsAPI extends CypheraAPI {
    * @throws Error if the request fails
    */
   async updateWallet(walletId: string, walletData: UpdateWalletRequest): Promise<WalletResponse> {
-    if (!this.auth0_token) {
+    if (!this.access_token) {
       throw new Error('No access token provided');
     }
 
@@ -94,7 +94,7 @@ export class WalletsAPI extends CypheraAPI {
    * @throws Error if the request fails
    */
   async deleteWallet(walletId: string): Promise<void> {
-    if (!this.auth0_token) {
+    if (!this.access_token) {
       throw new Error('No access token provided');
     }
 

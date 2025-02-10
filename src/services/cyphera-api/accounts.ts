@@ -37,7 +37,7 @@ export class AccountsAPI extends CypheraAPI {
    * @throws Error if the request fails
    */
   async updateAccount(accountData: Partial<AccountRequest>): Promise<FullAccountResponse> {
-    if (!this.auth0_token) {
+    if (!this.access_token) {
       throw new Error('No access token provided');
     }
 
@@ -61,7 +61,7 @@ export class AccountsAPI extends CypheraAPI {
    * @throws Error if the request fails
    */
   async getAccountDetails(): Promise<FullAccountResponse> {
-    if (!this.auth0_token) {
+    if (!this.access_token) {
       throw new Error('No access token provided');
     }
 
