@@ -1,19 +1,38 @@
 import { initAuth0, ConfigParameters } from '@auth0/nextjs-auth0';
 
-// Debug logging for environment variables
-console.log('Auth0 Environment Variables:');
-console.log('AUTH0_SECRET length:', process.env.AUTH0_SECRET?.length);
-console.log('AUTH0_BASE_URL:', process.env.AUTH0_BASE_URL);
-console.log('AUTH0_ISSUER_BASE_URL:', process.env.AUTH0_ISSUER_BASE_URL);
-console.log('AUTH0_CLIENT_ID:', process.env.AUTH0_CLIENT_ID?.substring(0, 5) + '...');
-console.log('AUTH0_CLIENT_SECRET:', process.env.AUTH0_CLIENT_SECRET ? '[REDACTED]' : 'undefined');
+const debugLog = (message: string, data: any) => {
+  // Edge Runtime compatible logging
+  if (process.env.NODE_ENV === 'development') {
+    console.log(message, data);
+  } else {
+    // In production, use Response.json() for Edge Runtime logging
+    fetch('/api/debug-log', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message, data }),
+    }).catch(() => {});
+  }
+};
+
+// Log environment variables
+const envVars = {
+  secretLength: process.env.AUTH0_SECRET?.length,
+  baseUrl: process.env.AUTH0_BASE_URL,
+  issuerUrl: process.env.AUTH0_ISSUER_BASE_URL,
+  clientId: process.env.AUTH0_CLIENT_ID?.substring(0, 5) + '...',
+  hasClientSecret: !!process.env.AUTH0_CLIENT_SECRET,
+  cookieDomain: process.env.AUTH0_COOKIE_DOMAIN,
+  nodeEnv: process.env.NODE_ENV,
+};
+
+debugLog('Auth0 Environment Variables:', envVars);
 
 const config: ConfigParameters = {
   session: {
     absoluteDuration: 7 * 24 * 60 * 60, // 7 days
     rolling: true,
     cookie: {
-      domain: 'cyphera-web.vercel.app', // Specific to your Vercel deployment
+      domain: process.env.AUTH0_COOKIE_DOMAIN || 'localhost',
       path: '/',
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
@@ -24,7 +43,7 @@ const config: ConfigParameters = {
   clientID: process.env.AUTH0_CLIENT_ID!,
   secret: process.env.AUTH0_SECRET!,
   clientSecret: process.env.AUTH0_CLIENT_SECRET!,
-  baseURL: process.env.AUTH0_BASE_URL?.trim(), // Trim to remove any accidental spaces
+  baseURL: process.env.AUTH0_BASE_URL?.trim(),
   issuerBaseURL: process.env.AUTH0_ISSUER_BASE_URL?.trim(),
   routes: {
     callback: '/api/auth/callback',
@@ -37,12 +56,16 @@ const config: ConfigParameters = {
   },
 };
 
-// Debug logging for final configuration
-console.log('Auth0 Configuration:');
-console.log('clientID set:', !!config.clientID);
-console.log('secret set:', !!config.secret);
-console.log('clientSecret set:', !!config.clientSecret);
-console.log('baseURL:', config.baseURL);
-console.log('issuerBaseURL:', config.issuerBaseURL);
+// Log final configuration
+const configDebug = {
+  hasClientId: !!config.clientID,
+  hasSecret: !!config.secret,
+  hasClientSecret: !!config.clientSecret,
+  baseURL: config.baseURL,
+  issuerBaseURL: config.issuerBaseURL,
+  cookieDomain: config.session?.cookie?.domain,
+};
+
+debugLog('Auth0 Configuration:', configDebug);
 
 export const auth0 = initAuth0(config);
