@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
-import { getAPI } from '@/lib/api-instance';
 import { AccountType } from '@/types/api';
+import { CypheraAPIClient } from '@/services/cyphera-api';
 
 // Next.js system paths that should be public
 const systemPaths = [
@@ -14,6 +14,9 @@ const systemPaths = [
   '/public',
   '/favicon.ico',
 ];
+
+// Paths that don't require account data
+const noAccountDataPaths = ['/signup', '/onboarding'];
 
 /**
  * Middleware to handle basic authentication flow
@@ -64,12 +67,19 @@ export async function middleware(request: NextRequest) {
   // Check for required user data
   const metadata = user?.user_metadata || {};
 
+  // Skip account data check for certain paths
+  if (noAccountDataPaths.includes(request.nextUrl.pathname)) {
+    return response;
+  }
+
   // If account data is missing and not on root, try to fetch it
   if (!metadata.account_data && request.nextUrl.pathname !== '/') {
     try {
-      const api = await getAPI().catch(() => null);
+      // Use setup API for initial account creation
+      const api = await initializeSetupAPI(supabase).catch(() => null);
+
       if (!api) {
-        return NextResponse.redirect(new URL('/', request.url));
+        return response;
       }
 
       const accountData = await api.accounts.signIn({
@@ -92,19 +102,42 @@ export async function middleware(request: NextRequest) {
       });
 
       if (updateError) {
-        return NextResponse.redirect(new URL('/', request.url));
+        return response;
       }
 
-      // Return the original response instead of redirecting
       return response;
-    } catch (error) {
-      console.error('Failed to fetch account data:', error);
-      // If we can't get account data, redirect to home page
-      return NextResponse.redirect(new URL('/', request.url));
+    } catch {
+      return response;
     }
   }
 
   return response;
+}
+
+/**
+ * Initialize API client for initial account setup
+ * This bypasses the normal checks since we don't have account data yet
+ */
+async function initializeSetupAPI(supabase: any) {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+
+  if (!session?.access_token) {
+    throw new Error('No access token available');
+  }
+
+  const api = new CypheraAPIClient();
+  api.setRequestData({
+    access_token: session.access_token,
+    id: session.user.id,
+    aud: session.user.aud,
+    created_at: session.user.created_at,
+    app_metadata: session.user.app_metadata,
+    user_metadata: session.user.user_metadata,
+  });
+
+  return api;
 }
 
 /**

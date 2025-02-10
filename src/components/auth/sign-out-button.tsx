@@ -1,11 +1,27 @@
 'use client';
 
-import { Button } from '@/components/ui/button';
+import { useRouter } from 'next/navigation';
 
 export function SignOutButton() {
+  const router = useRouter();
+
+  const handleSignOut = async () => {
+    try {
+      const response = await fetch('/api/auth/logout');
+      if (response.ok) {
+        router.push('/');
+      }
+    } catch (error) {
+      console.error('Failed to sign out:', error);
+    }
+  };
+
   return (
-    <Button variant="outline" onClick={() => (window.location.href = '/api/auth/logout')} size="sm">
+    <button
+      onClick={handleSignOut}
+      className="text-neutral-700 dark:text-neutral-200 text-sm hover:translate-x-1 transition duration-150"
+    >
       Sign Out
-    </Button>
+    </button>
   );
 }

@@ -2,6 +2,8 @@ import { redirect } from 'next/navigation';
 import { getServerSession } from '@/lib/session';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { MainSidebar } from '@/components/layout/main-sidebar';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { AlertCircle } from 'lucide-react';
 
 export default async function DashboardPage() {
   const session = await getServerSession();
@@ -10,13 +12,26 @@ export default async function DashboardPage() {
     redirect('/');
   }
 
-  const accountName = session.user.account_data?.account?.business_name || 'User';
+  const accountName =
+    session.user.account_data?.account?.business_name || session.user.email || 'User';
+  const hasAccountData = !!session.user.account_data;
 
   return (
     <div className="flex h-screen bg-white dark:bg-neutral-900">
       <MainSidebar />
       <main className="flex-1 overflow-y-auto">
         <div className="container mx-auto p-8 space-y-6">
+          {!hasAccountData && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Account Setup Required</AlertTitle>
+              <AlertDescription>
+                We were unable to complete your account setup. Please try refreshing the page. If
+                the problem persists, please contact support.
+              </AlertDescription>
+            </Alert>
+          )}
+
           <Card className="w-full max-w-4xl mx-auto">
             <CardHeader>
               <CardTitle className="text-3xl font-bold">Dashboard</CardTitle>
@@ -41,10 +56,17 @@ export default async function DashboardPage() {
                       user: {
                         id: session.user.id,
                         email: session.user.email,
-                        user_id: session.user.account_data.user.id,
-                        account_id: session.user.account_data.account.id,
-                        workspace_id: session.user.account_data.workspaces[0].id,
-                        account_data: session.user.account_data,
+                        ...(hasAccountData
+                          ? {
+                              user_id: session.user.account_data.user.id,
+                              account_id: session.user.account_data.account.id,
+                              workspace_id: session.user.account_data.workspaces[0].id,
+                              account_data: session.user.account_data,
+                            }
+                          : {
+                              account_data: null,
+                              status: 'Account setup incomplete',
+                            }),
                       },
                     },
                     null,

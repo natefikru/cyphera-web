@@ -8,8 +8,9 @@ import { Menu, X } from 'lucide-react';
 
 interface Links {
   label: string;
-  href: string;
+  href?: string;
   icon: React.JSX.Element | React.ReactNode;
+  component?: React.ReactNode;
 }
 
 interface SidebarContextProps {
@@ -156,9 +157,31 @@ export const SidebarLink = ({
   props?: LinkProps;
 }) => {
   const { open, animate } = useSidebar();
+
+  // If a custom component is provided, render it with the icon
+  if (link.component) {
+    return (
+      <div
+        className={cn('flex items-center justify-start gap-2 group/sidebar py-2 px-3', className)}
+      >
+        {link.icon}
+        <motion.div
+          animate={{
+            display: animate ? (open ? 'block' : 'none') : 'block',
+            opacity: animate ? (open ? 1 : 0) : 1,
+          }}
+          className="text-neutral-700 dark:text-neutral-200 text-sm whitespace-pre"
+        >
+          {link.component}
+        </motion.div>
+      </div>
+    );
+  }
+
+  // Otherwise, render as a link
   return (
     <Link
-      href={link.href}
+      href={link.href || '#'}
       className={cn('flex items-center justify-start gap-2 group/sidebar py-2', className)}
       {...props}
     >

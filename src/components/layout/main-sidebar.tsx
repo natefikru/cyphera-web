@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
+import { SignOutButton } from '@/components/auth/sign-out-button';
 
 export function MainSidebar() {
   const navigationLinks = [
@@ -58,8 +59,8 @@ export function MainSidebar() {
 
   const signOutLink = {
     label: 'Sign Out',
-    href: '/api/auth/logout',
     icon: <LogOut className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />,
+    component: <SignOutButton />,
   };
 
   const [open, setOpen] = useState(false);
