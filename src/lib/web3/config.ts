@@ -1,5 +1,6 @@
-import { defaultWagmiConfig } from '@web3modal/wagmi/react';
+import { createConfig, http } from 'wagmi';
 import { polygon } from 'viem/chains';
+import { walletConnect } from 'wagmi/connectors';
 
 const projectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID!;
 
@@ -14,11 +15,16 @@ const metadata = {
   icons: ['https://cypherapay.com/logo.png'],
 };
 
-export const config = defaultWagmiConfig({
+export const config = createConfig({
   chains: [polygon],
-  projectId,
-  metadata,
-  enableWalletConnect: true, // Enable WalletConnect
-  enableInjected: true, // Enable Injected (Metamask, Coinbase Wallet, etc)
-  enableEIP6963: true, // Enable EIP-6963 (Wallet Detection)
+  transports: {
+    [polygon.id]: http(),
+  },
+  connectors: [
+    walletConnect({
+      projectId,
+      metadata,
+      showQrModal: false,
+    }),
+  ],
 });

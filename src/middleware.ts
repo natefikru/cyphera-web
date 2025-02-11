@@ -107,22 +107,32 @@ export async function middleware(request: NextRequest) {
  * This bypasses the normal checks since we don't have account data yet
  */
 async function signInOrRegister(supabase: any): Promise<FullAccountResponse> {
+  // First get the authenticated user data
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user) {
+    throw new Error('No authenticated user found');
+  }
+
+  // Then get the session only for the access token
   const {
     data: { session },
+    error: sessionError,
   } = await supabase.auth.getSession();
 
-  if (!session?.access_token) {
+  if (sessionError || !session?.access_token) {
     throw new Error('No access token available');
   }
 
-  const user = session.user;
-
   const account = await getPublicAPI().signInOrRegister({
-    name: user?.email || '',
+    name: user.email || '',
     account_type: AccountType.MERCHANT,
     metadata: {
-      ownerSupabaseId: user?.id,
-      email: user?.email,
+      ownerSupabaseId: user.id,
+      email: user.email,
     },
   });
 

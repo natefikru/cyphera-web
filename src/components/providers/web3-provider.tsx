@@ -10,7 +10,11 @@ import type { ReactNode } from 'react';
 createWeb3Modal({
   wagmiConfig: config,
   projectId: process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID!,
-  enableAnalytics: true, // Optional - defaults to false
+  defaultChain: config.chains[0],
+  themeMode: 'dark',
+  themeVariables: {
+    '--w3m-font-family': 'inherit',
+  },
 });
 
 // Create query client
