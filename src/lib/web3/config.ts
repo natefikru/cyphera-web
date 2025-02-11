@@ -1,5 +1,6 @@
 import { createConfig, http } from 'wagmi';
-import { polygon } from 'viem/chains';
+import { polygon, base } from 'viem/chains';
+import type { Chain } from 'viem';
 import { walletConnect } from 'wagmi/connectors';
 
 const projectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID!;
@@ -15,10 +16,21 @@ const metadata = {
   icons: ['https://cypherapay.com/logo.png'],
 };
 
+// Define supported chain IDs
+export const SUPPORTED_CHAIN_IDS = [polygon.id, base.id] as const;
+export type SupportedChainId = (typeof SUPPORTED_CHAIN_IDS)[number];
+
+// Map of chain IDs to their respective chains
+export const supportedChains: Record<SupportedChainId, Chain> = {
+  [polygon.id]: polygon,
+  [base.id]: base,
+};
+
 export const config = createConfig({
-  chains: [polygon],
+  chains: [polygon, base],
   transports: {
     [polygon.id]: http(),
+    [base.id]: http(),
   },
   connectors: [
     walletConnect({

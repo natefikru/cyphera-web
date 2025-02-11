@@ -18,6 +18,7 @@ import { formatProductInterval, formatProductType } from '@/lib/utils/products';
 import { getActiveNetworkOptions } from '@/lib/utils/networks';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { ProductsPagination } from '@/components/products/products-pagination';
+import { ProductsRefreshHandler } from '@/components/products/products-refresh-handler';
 
 export const dynamic = 'force-dynamic'; // Opt out of static rendering
 
@@ -69,6 +70,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
 
   return (
     <div className="flex h-screen bg-white dark:bg-neutral-900">
+      <ProductsRefreshHandler />
       <MainSidebar />
       <main className="flex-1 overflow-y-auto">
         <div className="container mx-auto p-8 space-y-6">

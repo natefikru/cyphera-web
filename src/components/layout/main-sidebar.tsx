@@ -48,11 +48,16 @@ export function MainSidebar() {
       label: 'Products',
       href: '/products',
       icon: <Package className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />,
+      onClick: () => {
+        router.push('/products');
+        router.refresh();
+      },
     },
     {
       label: 'Subscriptions',
       href: '/subscriptions',
       icon: <CreditCard className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />,
+      onClick: () => router.push('/subscriptions'),
     },
     {
       label: 'Transactions',

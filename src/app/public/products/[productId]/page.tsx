@@ -28,9 +28,15 @@ export default async function ProductPage({ params }: { params: { productId: str
         <div>
           <h1 className="text-4xl font-bold mb-2">{product.name}</h1>
           <p className="text-lg text-muted-foreground">{product.description}</p>
-          {product.image_url && (
+          {product.image_url && product.image_url.trim() !== '' && (
             <div className="mt-4 relative w-full h-48 rounded-lg overflow-hidden">
-              <Image src={product.image_url} alt={product.name} fill className="object-cover" />
+              <Image
+                src={product.image_url}
+                alt={product.name}
+                fill
+                className="object-cover"
+                priority
+              />
             </div>
           )}
         </div>

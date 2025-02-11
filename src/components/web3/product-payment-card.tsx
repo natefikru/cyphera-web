@@ -2,12 +2,14 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatProductType } from '@/lib/utils/products';
-import { useAccount } from 'wagmi';
+import { useAccount, useChainId, useConnect } from 'wagmi';
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
-import { Coins } from 'lucide-react';
+import { Coins, Loader2 } from 'lucide-react';
+import { useToast } from '@/components/ui/use-toast';
+import { SUPPORTED_CHAIN_IDS, config } from '@/lib/web3/config';
 
 interface PaymentOption {
   id: string;
@@ -41,10 +43,14 @@ interface ProductPaymentCardProps {
 
 export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
   const { isConnected } = useAccount();
+  const chainId = useChainId();
+  const { connect } = useConnect();
+  const { toast } = useToast();
   const [selectedPaymentOption, setSelectedPaymentOption] = useState<string | undefined>(
     product.paymentOptions[0]?.id
   );
   const [failedImages, setFailedImages] = useState<Set<string>>(new Set());
+  const [isSwitchingNetwork, setIsSwitchingNetwork] = useState(false);
 
   const handleImageError = (tokenId: string) => {
     setFailedImages((prev) => new Set(prev).add(tokenId));
@@ -65,6 +71,44 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
     }
 
     return ` • ${count}-month subscription`;
+  };
+
+  const handlePaymentOptionSelect = async (optionId: string) => {
+    const option = product.paymentOptions.find((opt) => opt.id === optionId);
+    if (!option) return;
+
+    setSelectedPaymentOption(optionId);
+
+    if (!isConnected) return;
+
+    try {
+      // Check if the chain ID is supported
+      if (!SUPPORTED_CHAIN_IDS.includes(option.network.chainId as any)) {
+        toast({
+          title: 'Unsupported Network',
+          description: `The network ${option.network.name} is not supported.`,
+          variant: 'destructive',
+        });
+        return;
+      }
+
+      if (chainId !== option.network.chainId) {
+        setIsSwitchingNetwork(true);
+        await connect({
+          chainId: option.network.chainId,
+          connector: config.connectors[0],
+        });
+      }
+    } catch (error) {
+      console.error('Failed to switch network:', error);
+      toast({
+        title: 'Network Switch Failed',
+        description: 'Failed to switch to the selected network. Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSwitchingNetwork(false);
+    }
   };
 
   return (
@@ -97,16 +141,17 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                 {product.paymentOptions.map((option) => (
                   <button
                     key={option.id}
-                    onClick={() => setSelectedPaymentOption(option.id)}
+                    onClick={() => handlePaymentOptionSelect(option.id)}
                     className={cn(
                       'w-full flex items-center gap-2 px-4 py-3 rounded-lg border transition-colors',
                       selectedPaymentOption === option.id
                         ? 'border-primary bg-primary/5'
                         : 'border-border hover:border-primary/50'
                     )}
+                    disabled={isSwitchingNetwork}
                   >
                     <div className="relative w-6 h-6 flex items-center justify-center">
-                      {!failedImages.has(option.token.id) ? (
+                      {option.token.image_url && !failedImages.has(option.token.id) ? (
                         <Image
                           src={option.token.image_url}
                           alt={option.token.name}
@@ -121,6 +166,9 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                     <span className="flex-1 text-left">
                       Pay with {option.token.symbol} on {option.network.name}
                     </span>
+                    {isSwitchingNetwork && selectedPaymentOption === option.id && (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    )}
                   </button>
                 ))}
               </div>
@@ -129,13 +177,20 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
 
           <Button
             className="w-full"
-            disabled={!isConnected || !selectedPaymentOption}
+            disabled={!isConnected || !selectedPaymentOption || isSwitchingNetwork}
             onClick={() => {
               // TODO: Handle subscription with selected payment option
               console.log('Selected payment option:', selectedPaymentOption);
             }}
           >
-            Subscribe Now
+            {isSwitchingNetwork ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Switching Network...
+              </>
+            ) : (
+              'Subscribe Now'
+            )}
           </Button>
         </div>
       </CardContent>
