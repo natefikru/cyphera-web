@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
-import { AccountType } from '@/types/api';
+import { AccountType, FullAccountResponse } from '@/types/api';
 import { CypheraAPIClient } from '@/services/cyphera-api';
+import { getPublicAPI } from './lib/public-api-instance';
 
 // Next.js system paths that should be public
 const systemPaths = [
@@ -76,28 +77,15 @@ export async function middleware(request: NextRequest) {
   if (!metadata.account_data && request.nextUrl.pathname !== '/') {
     try {
       // Use setup API for initial account creation
-      const api = await initializeSetupAPI(supabase).catch(() => null);
-
-      if (!api) {
-        return response;
-      }
-
-      const accountData = await api.accounts.signIn({
-        name: user?.email || '',
-        account_type: AccountType.MERCHANT,
-        metadata: {
-          ownerSupabaseId: user?.id,
-          email: user?.email,
-        },
-      });
+      const accountData = await signInOrRegister(supabase).catch(() => null);
 
       // Update user metadata with account data
       const { error: updateError } = await supabase.auth.updateUser({
         data: {
           account_data: accountData,
-          user_id: accountData.user.id,
-          account_id: accountData.account.id,
-          workspace_id: accountData.workspaces[0]?.id,
+          user_id: accountData?.user?.id,
+          account_id: accountData?.account?.id,
+          workspace_id: accountData?.workspaces[0]?.id,
         },
       });
 
@@ -118,7 +106,7 @@ export async function middleware(request: NextRequest) {
  * Initialize API client for initial account setup
  * This bypasses the normal checks since we don't have account data yet
  */
-async function initializeSetupAPI(supabase: any) {
+async function signInOrRegister(supabase: any): Promise<FullAccountResponse> {
   const {
     data: { session },
   } = await supabase.auth.getSession();
@@ -127,17 +115,32 @@ async function initializeSetupAPI(supabase: any) {
     throw new Error('No access token available');
   }
 
-  const api = new CypheraAPIClient();
-  api.setRequestData({
-    access_token: session.access_token,
-    id: session.user.id,
-    aud: session.user.aud,
-    created_at: session.user.created_at,
-    app_metadata: session.user.app_metadata,
-    user_metadata: session.user.user_metadata,
+  const user = session.user;
+
+  const account = await getPublicAPI().signInOrRegister({
+    name: user?.email || '',
+    account_type: AccountType.MERCHANT,
+    metadata: {
+      ownerSupabaseId: user?.id,
+      email: user?.email,
+    },
   });
 
-  return api;
+  const api = new CypheraAPIClient();
+  api.setRequestData({
+    ...user,
+    access_token: session.access_token,
+    account_id: account.account.id,
+    workspace_id: account.workspaces[0]?.id,
+    user_id: account.user.id,
+    id: user.id,
+    app_metadata: user.app_metadata,
+    user_metadata: user.user_metadata,
+    aud: user.aud,
+    created_at: user.created_at,
+  });
+
+  return account;
 }
 
 /**

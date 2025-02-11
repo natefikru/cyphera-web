@@ -5,18 +5,32 @@ import { Sidebar, SidebarBody, SidebarLink } from '@/components/ui/sidebar';
 import {
   LayoutDashboard,
   Settings,
-  LogOut,
   Package,
   CreditCard,
   Users2,
   Receipt,
   Wallet,
+  LogOut,
 } from 'lucide-react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { SignOutButton } from '@/components/auth/sign-out-button';
+import { useRouter } from 'next/navigation';
 
 export function MainSidebar() {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+
+  const handleSignOut = async () => {
+    try {
+      const response = await fetch('/api/auth/logout');
+      if (response.ok) {
+        router.push('/');
+      }
+    } catch (error) {
+      console.error('Failed to sign out:', error);
+    }
+  };
+
   const navigationLinks = [
     {
       label: 'Dashboard',
@@ -60,10 +74,9 @@ export function MainSidebar() {
   const signOutLink = {
     label: 'Sign Out',
     icon: <LogOut className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />,
-    component: <SignOutButton />,
+    href: '#',
+    onClick: handleSignOut,
   };
-
-  const [open, setOpen] = useState(false);
 
   return (
     <Sidebar open={open} setOpen={setOpen}>
