@@ -30,9 +30,15 @@ import { NetworkType } from '@/types/api';
 
 // Form validation schema
 const addWalletSchema = z.object({
-  wallet_address: z.string().min(1, 'Wallet address is required'),
+  wallet_address: z
+    .string()
+    .min(1, 'Wallet address is required')
+    .regex(/^0x[a-fA-F0-9]{40}$/, {
+      message:
+        'Invalid Ethereum address format. Must start with 0x followed by 40 hexadecimal characters.',
+    })
+    .transform((val) => val.toLowerCase()),
   nickname: z.string().optional(),
-  ens: z.string().optional(),
 });
 
 type AddWalletFormData = z.infer<typeof addWalletSchema>;
@@ -50,7 +56,6 @@ export function AddWalletDialog({ onWalletCreated }: AddWalletDialogProps) {
     defaultValues: {
       wallet_address: '',
       nickname: '',
-      ens: '',
     },
   });
 
@@ -135,21 +140,6 @@ export function AddWalletDialog({ onWalletCreated }: AddWalletDialogProps) {
                     <Input placeholder="My Main Wallet" {...field} />
                   </FormControl>
                   <FormDescription>A friendly name for this wallet</FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="ens"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>ENS Name (Optional)</FormLabel>
-                  <FormControl>
-                    <Input placeholder="example.eth" {...field} />
-                  </FormControl>
-                  <FormDescription>Your ENS domain name if you have one</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
