@@ -8,7 +8,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
 import { getServerSession } from '@/lib/session';
 import { getAPI } from '@/lib/api-instance';
 import { CreateProductDialog } from '@/components/products/create-product-dialog';
@@ -83,13 +82,6 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
             />
           </div>
 
-          <div className="flex items-center gap-4">
-            <div className="flex-1">
-              <Input placeholder="Search products..." className="max-w-sm" />
-            </div>
-            <Button variant="outline">Filter</Button>
-          </div>
-
           {products.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 border rounded-lg bg-white dark:bg-neutral-900">
               <Package className="h-12 w-12 text-muted-foreground mb-4" />
@@ -106,7 +98,10 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
             <>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {products.map((product) => (
-                  <Card key={product.id} className="flex flex-col">
+                  <Card
+                    key={product.id}
+                    className="flex flex-col h-full transition-all duration-200 hover:shadow-lg hover:scale-[1.02] hover:border-blue-200 dark:hover:border-blue-800"
+                  >
                     <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
                       <div className="space-y-1">
                         <h3 className="font-semibold text-lg">{product.name}</h3>
@@ -139,7 +134,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                             {formatProductInterval(product)}
                           </p>
                         </div>
-                        <p className="text-lg font-semibold">${product.price.toLocaleString()}</p>
+                        <p className="text-lg font-semibold">
+                          ${(product.price_in_pennies / 100).toFixed(2)}
+                        </p>
                       </div>
                       <div className="space-y-2">
                         <span
@@ -152,8 +149,6 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                           {product.active ? 'Active' : 'Inactive'}
                         </span>
                       </div>
-                    </CardContent>
-                    <CardFooter>
                       <div className="flex flex-wrap gap-1">
                         {product.product_tokens
                           ?.filter(
@@ -175,6 +170,18 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                             );
                           })}
                       </div>
+                    </CardContent>
+                    <CardFooter className="mt-auto pt-6">
+                      {product.active && (
+                        <a
+                          href={`/public/products/${product.id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="hover:underline text-blue-600 dark:text-blue-400 text-sm"
+                        >
+                          Subscription Link →
+                        </a>
+                      )}
                     </CardFooter>
                   </Card>
                 ))}

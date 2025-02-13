@@ -64,7 +64,18 @@ const productFormSchema = z
       ])
       .optional(),
     term_length: z.number().optional(),
-    price_in_pennies: z.number().min(0, 'Price must be greater than or equal to 0'),
+    price_in_pennies: z
+      .number()
+      .min(0, 'Price must be greater than or equal to 0')
+      .refine(
+        (val) => {
+          const decimals = val.toString().split('.')[1]?.length || 0;
+          return decimals <= 2;
+        },
+        {
+          message: 'Price cannot have more than 2 decimal places',
+        }
+      ),
     product_tokens: z.array(z.string()),
     active: z.boolean(),
     merchant_paid_gas: z.boolean().optional(),
@@ -102,7 +113,7 @@ export function EditProductDialog({ product, networks, wallets }: EditProductDia
       product_type: product.product_type || PRODUCT_TYPES.RECURRING,
       interval_type: product.interval_type || INTERVAL_TYPES.MONTHLY,
       term_length: product.term_length || 1,
-      price_in_pennies: product.price_in_pennies,
+      price_in_pennies: product.price_in_pennies / 100,
       product_tokens: existingTokens,
       active: product.active,
       merchant_paid_gas: product.merchant_paid_gas,
@@ -163,15 +174,24 @@ export function EditProductDialog({ product, networks, wallets }: EditProductDia
     }
   }
 
+  const handleOpenChange = (newOpen: boolean) => {
+    setOpen(newOpen);
+    if (!newOpen) {
+      form.reset(); // Reset form when dialog closes
+    }
+  };
+
   return (
-    <DropdownMenuItem
-      onSelect={(e) => {
-        e.preventDefault();
-        setOpen(true);
-      }}
-    >
-      Edit Product
-      <Dialog open={open} onOpenChange={setOpen}>
+    <>
+      <DropdownMenuItem
+        onSelect={(e) => {
+          e.preventDefault();
+          handleOpenChange(true);
+        }}
+      >
+        Edit Product
+      </DropdownMenuItem>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent className="sm:max-w-[600px]">
           <DialogHeader>
             <DialogTitle>Edit Product</DialogTitle>
@@ -275,11 +295,21 @@ export function EditProductDialog({ product, networks, wallets }: EditProductDia
                         <Input
                           type="number"
                           step="0.01"
+                          min="0"
                           placeholder="0.00"
                           {...field}
-                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          onChange={(e) => {
+                            const value = e.target.value;
+                            // Only allow numbers with up to 2 decimal places
+                            if (/^\d*\.?\d{0,2}$/.test(value)) {
+                              field.onChange(parseFloat(value) || 0);
+                            }
+                          }}
                         />
                       </FormControl>
+                      <FormDescription>
+                        Enter price with up to 2 decimal places (e.g., 10.99)
+                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -381,12 +411,15 @@ export function EditProductDialog({ product, networks, wallets }: EditProductDia
               />
 
               <DialogFooter>
+                <Button variant="outline" type="button" onClick={() => handleOpenChange(false)}>
+                  Cancel
+                </Button>
                 <Button type="submit">Update Product</Button>
               </DialogFooter>
             </form>
           </Form>
         </DialogContent>
       </Dialog>
-    </DropdownMenuItem>
+    </>
   );
 }

@@ -23,7 +23,7 @@ export function PaginationControls({
   return (
     <div className="flex items-center justify-between">
       <p className="text-sm text-muted-foreground">
-        Showing {startItem} to {endItem} of {total} customers
+        Showing {startItem} to {endItem} of {total}
       </p>
       <div className="flex items-center gap-2">
         <Button
