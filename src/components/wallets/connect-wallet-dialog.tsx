@@ -25,8 +25,14 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/use-toast';
-import { Plus } from 'lucide-react';
+import { Plus, AlertCircle } from 'lucide-react';
 import { NetworkType } from '@/types/api';
+import { cn } from '@/lib/utils';
+
+// Helper function to validate Ethereum address
+const isValidEthereumAddress = (address: string): boolean => {
+  return /^0x[a-fA-F0-9]{40}$/.test(address);
+};
 
 // Form validation schema
 const addWalletSchema = z.object({
@@ -34,8 +40,7 @@ const addWalletSchema = z.object({
     .string()
     .min(1, 'Wallet address is required')
     .regex(/^0x[a-fA-F0-9]{40}$/, {
-      message:
-        'Invalid Ethereum address format. Must start with 0x followed by 40 hexadecimal characters.',
+      message: '',
     })
     .transform((val) => val.toLowerCase()),
   nickname: z.string().optional(),
@@ -50,6 +55,7 @@ interface AddWalletDialogProps {
 export function AddWalletDialog({ onWalletCreated }: AddWalletDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const { toast } = useToast();
+  const [isValidating, setIsValidating] = useState(false);
 
   const form = useForm<AddWalletFormData>({
     resolver: zodResolver(addWalletSchema),
@@ -57,10 +63,25 @@ export function AddWalletDialog({ onWalletCreated }: AddWalletDialogProps) {
       wallet_address: '',
       nickname: '',
     },
+    mode: 'onChange', // Enable real-time validation
   });
+
+  const watchedAddress = form.watch('wallet_address');
+  const isAddressValid = isValidEthereumAddress(watchedAddress);
 
   const onSubmit = async (data: AddWalletFormData) => {
     try {
+      setIsValidating(true);
+
+      if (!isValidEthereumAddress(data.wallet_address)) {
+        toast({
+          title: 'Invalid Address',
+          description: 'Please enter a valid Ethereum address.',
+          variant: 'destructive',
+        });
+        return;
+      }
+
       // Add default values for removed fields
       const fullData = {
         ...data,
@@ -97,6 +118,8 @@ export function AddWalletDialog({ onWalletCreated }: AddWalletDialogProps) {
         description: message,
         variant: 'destructive',
       });
+    } finally {
+      setIsValidating(false);
     }
   };
 
@@ -122,9 +145,28 @@ export function AddWalletDialog({ onWalletCreated }: AddWalletDialogProps) {
                 <FormItem>
                   <FormLabel>Wallet Address</FormLabel>
                   <FormControl>
-                    <Input placeholder="0x..." {...field} />
+                    <div className="relative">
+                      <Input
+                        placeholder="0x..."
+                        {...field}
+                        className={cn(
+                          'font-mono',
+                          watchedAddress &&
+                            !isAddressValid &&
+                            'border-red-500 focus-visible:ring-red-500',
+                          watchedAddress &&
+                            isAddressValid &&
+                            'border-green-500 focus-visible:ring-green-500'
+                        )}
+                      />
+                      {watchedAddress && !isAddressValid && (
+                        <AlertCircle className="h-4 w-4 text-red-500 absolute right-3 top-3" />
+                      )}
+                    </div>
                   </FormControl>
-                  <FormDescription>Enter your Ethereum wallet address</FormDescription>
+                  <FormDescription>
+                    Enter your Ethereum wallet address (0x followed by 40 characters)
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -146,7 +188,9 @@ export function AddWalletDialog({ onWalletCreated }: AddWalletDialogProps) {
             />
 
             <DialogFooter>
-              <Button type="submit">Connect Wallet</Button>
+              <Button type="submit" disabled={!isAddressValid || isValidating}>
+                Connect Wallet
+              </Button>
             </DialogFooter>
           </form>
         </Form>
