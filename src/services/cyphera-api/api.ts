@@ -46,6 +46,15 @@ export class CypheraAPI {
     return headers;
   }
 
+  protected getPublicHeaders(): Record<string, string> {
+    const headers: Record<string, string> = {
+      'X-API-Key': this.apiKey,
+      'Content-Type': 'application/json',
+    };
+
+    return headers;
+  }
+
   /**
    * Sets the request data from the Supabase user
    */

@@ -2,7 +2,6 @@ import type { PublicProductResponse } from '@/types/api';
 import { ProductType } from '@/lib/constants/products';
 import { CypheraAPI } from './api';
 import type { AccountRequest, FullAccountResponse } from '@/types/api';
-
 interface PaymentOption {
   id: string;
   network: {
@@ -37,6 +36,18 @@ interface PublicProduct {
   paymentOptions: PaymentOption[];
 }
 
+export interface ActaLinkAuthRequest {
+  address: string;
+  message: string;
+  signature: string;
+  nonce: string;
+}
+
+export interface ActaLinkAuthResponse {
+  message: string;
+  cookie: string;
+}
+
 export class PublicAPI extends CypheraAPI {
   /**
    * Get a public product by ID
@@ -46,14 +57,9 @@ export class PublicAPI extends CypheraAPI {
    */
   async getPublicProduct(productId: string): Promise<PublicProduct> {
     try {
-      const headers = {
-        'Content-Type': 'application/json',
-        'X-API-Key': this.apiKey || '',
-      };
-
       const response = await fetch(`${this.baseUrl}/admin/public/products/${productId}`, {
         method: 'GET',
-        headers,
+        headers: this.getPublicHeaders(),
         cache: 'no-store',
       });
 
@@ -124,5 +130,84 @@ export class PublicAPI extends CypheraAPI {
           interval_count: data.term_length,
         })) || [],
     };
+  }
+
+  /**
+   * Fetches a nonce from ActaLink for SIWE authentication
+   * @returns Promise<string> The nonce string
+   * @throws Error if the API call fails
+   */
+  async getActaLinkNonce(): Promise<string> {
+    try {
+      const response = await fetch(`${this.baseUrl}/actalink/nonce`, {
+        method: 'GET',
+        headers: this.getPublicHeaders(),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+      return data.nonce;
+    } catch (error) {
+      console.error('Failed to fetch ActaLink nonce:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Checks if a user exists in ActaLink
+   * @param address - The Ethereum address to check
+   * @returns Promise<boolean> Whether the user exists
+   * @throws Error if the API call fails
+   */
+  async checkActaLinkUserExists(address: string): Promise<boolean> {
+    try {
+      const response = await fetch(`${this.baseUrl}/actalink/isuseravailable?address=${address}`, {
+        method: 'GET',
+        headers: this.getPublicHeaders(),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+      return data.exists;
+    } catch (error) {
+      console.error('Failed to check user existence:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Authenticates a user with ActaLink (login or register)
+   * @param data - The authentication request data
+   * @param isLogin - Whether this is a login or register request
+   * @returns Promise<ActaLinkAuthResponse> The authentication response
+   * @throws Error if the API call fails
+   */
+  async authenticateWithActaLink(
+    data: ActaLinkAuthRequest,
+    isLogin: boolean
+  ): Promise<ActaLinkAuthResponse> {
+    try {
+      const endpoint = isLogin ? 'login' : 'register';
+      const response = await fetch(`${this.baseUrl}/actalink/${endpoint}`, {
+        method: 'POST',
+        headers: this.getPublicHeaders(),
+        body: JSON.stringify(data),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return response.json();
+    } catch (error) {
+      console.error('Failed to authenticate with ActaLink:', error);
+      throw error;
+    }
   }
 }

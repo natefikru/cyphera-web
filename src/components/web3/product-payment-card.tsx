@@ -10,6 +10,8 @@ import { cn } from '@/lib/utils';
 import { Coins, Loader2 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { SUPPORTED_CHAIN_IDS, config } from '@/lib/web3/config';
+import { useSubscription } from '@/hooks/use-subscription';
+import { formatPrice } from '@/lib/utils/format';
 
 interface PaymentOption {
   id: string;
@@ -33,6 +35,7 @@ interface PaymentOption {
 
 interface ProductPaymentCardProps {
   product: {
+    id: string;
     product_type: string;
     interval?: string;
     interval_count?: number;
@@ -51,6 +54,22 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
   );
   const [failedImages, setFailedImages] = useState<Set<string>>(new Set());
   const [isSwitchingNetwork, setIsSwitchingNetwork] = useState(false);
+
+  const { handleLogin, isAuthenticating } = useSubscription({
+    onSuccess: () => {
+      toast({
+        title: 'Success',
+        description: 'Successfully authenticated with ActaLink.',
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: 'Error',
+        description: error.message,
+        variant: 'destructive',
+      });
+    },
+  });
 
   const handleImageError = (tokenId: string) => {
     setFailedImages((prev) => new Set(prev).add(tokenId));
@@ -116,11 +135,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
       <CardHeader>
         <div className="flex items-center justify-between">
           <CardTitle>Choose Your Payment Option</CardTitle>
-          {price && (
-            <div className="text-2xl font-bold">
-              {price} {currency}
-            </div>
-          )}
+          {price && <div className="text-2xl font-bold">{formatPrice(price, currency)}</div>}
         </div>
       </CardHeader>
       <CardContent className="space-y-8">
@@ -148,7 +163,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                         ? 'border-primary bg-primary/5'
                         : 'border-border hover:border-primary/50'
                     )}
-                    disabled={isSwitchingNetwork}
+                    disabled={isSwitchingNetwork || isAuthenticating}
                   >
                     <div className="relative w-6 h-6 flex items-center justify-center">
                       {option.token.image_url && !failedImages.has(option.token.id) ? (
@@ -177,19 +192,21 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
 
           <Button
             className="w-full"
-            disabled={!isConnected || !selectedPaymentOption || isSwitchingNetwork}
-            onClick={() => {
-              // TODO: Handle subscription with selected payment option
-              console.log('Selected payment option:', selectedPaymentOption);
-            }}
+            disabled={!isConnected || isSwitchingNetwork || isAuthenticating}
+            onClick={handleLogin}
           >
             {isSwitchingNetwork ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 Switching Network...
               </>
+            ) : isAuthenticating ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Authenticating...
+              </>
             ) : (
-              'Subscribe Now'
+              'Login'
             )}
           </Button>
         </div>

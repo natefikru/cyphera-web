@@ -23,7 +23,7 @@ export function ConnectWalletButton() {
 
   if (isConnecting) {
     return (
-      <Button variant="outline" disabled>
+      <Button variant="outline" onClick={() => disconnect()}>
         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
         Connecting...
       </Button>

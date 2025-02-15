@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useAccount, useSignMessage } from 'wagmi';
 import { SiweMessage } from 'siwe';
-import { createActaLinkClient } from '@/services/actalink/api';
 import { useToast } from '@/components/ui/use-toast';
+import { getNonce, checkUserExists, actaLinkAuthenticate } from '@/app/actions/actalink';
 
 interface UseActaLinkAuthProps {
   chainId: number;
-  onSuccess?: (message: string) => void;
+  onSuccess?: (response: { data: any; cookie: string | null }) => void;
   onError?: (error: Error) => void;
 }
 
@@ -15,8 +15,6 @@ export function useActaLinkAuth({ chainId, onSuccess, onError }: UseActaLinkAuth
   const { signMessageAsync } = useSignMessage();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-
-  const actaLink = createActaLinkClient();
 
   const createSiweMessage = (address: string, nonce: string) => {
     const message = new SiweMessage({
@@ -32,7 +30,7 @@ export function useActaLinkAuth({ chainId, onSuccess, onError }: UseActaLinkAuth
     return message.prepareMessage();
   };
 
-  const handleAuth = async (type: 'register' | 'login') => {
+  const handleAuth = async () => {
     if (!address) {
       toast({
         title: 'Wallet Not Connected',
@@ -54,29 +52,30 @@ export function useActaLinkAuth({ chainId, onSuccess, onError }: UseActaLinkAuth
     setIsLoading(true);
 
     try {
-      // Get nonce
-      const nonce = await actaLink.getNonce();
+      // Step 1: Get nonce from server
+      const nonce = await getNonce();
 
-      // Create and sign SIWE message
+      // Step 2: Check if user exists through server
+      const exists = await checkUserExists(address);
+
+      // Step 3: Create and sign SIWE message (client-side)
       const message = createSiweMessage(address, nonce);
+
       const signature = await signMessageAsync({ message });
 
-      // Send to ActaLink
-      const authMethod = type === 'register' ? actaLink.register : actaLink.login;
-      const response = await authMethod({
-        address,
-        message,
-        signature,
-        nonce,
-      });
-
-      onSuccess?.(response.message);
-      toast({
-        title: 'Success',
-        description: response.message,
-      });
+      // Step 4: Send to server for authentication
+      const response = await actaLinkAuthenticate(
+        {
+          address,
+          message,
+          signature,
+          nonce,
+        },
+        exists
+      );
+      onSuccess?.({ data: response.message, cookie: response.cookie });
     } catch (error) {
-      console.error(`ActaLink ${type} failed:`, error);
+      console.error('ActaLink auth failed:', error);
       const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred';
       onError?.(error as Error);
       toast({
@@ -90,8 +89,7 @@ export function useActaLinkAuth({ chainId, onSuccess, onError }: UseActaLinkAuth
   };
 
   return {
-    register: () => handleAuth('register'),
-    login: () => handleAuth('login'),
+    handleAuth,
     isLoading,
   };
 }
