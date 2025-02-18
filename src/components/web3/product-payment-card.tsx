@@ -10,7 +10,6 @@ import { cn } from '@/lib/utils';
 import { Coins, Loader2 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { SUPPORTED_CHAIN_IDS, config } from '@/lib/web3/config';
-import { useSubscription } from '@/hooks/use-subscription';
 import { formatPrice } from '@/lib/utils/format';
 
 interface PaymentOption {
@@ -36,16 +35,20 @@ interface PaymentOption {
 interface ProductPaymentCardProps {
   product: {
     id: string;
+    name: string;
+    description?: string;
     product_type: string;
     interval?: string;
     interval_count?: number;
+    price: number;
     merchant_paid_gas: boolean;
+    wallet_address: string;
     paymentOptions: PaymentOption[];
   };
 }
 
 export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
-  const { isConnected } = useAccount();
+  const { isConnected, address } = useAccount();
   const chainId = useChainId();
   const { connect } = useConnect();
   const { toast } = useToast();
@@ -55,21 +58,52 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
   const [failedImages, setFailedImages] = useState<Set<string>>(new Set());
   const [isSwitchingNetwork, setIsSwitchingNetwork] = useState(false);
 
-  const { handleLogin, isAuthenticating } = useSubscription({
-    onSuccess: () => {
+  // const selectedOption = product.paymentOptions.find((opt) => opt.id === selectedPaymentOption);
+  // const defaultOption = product.paymentOptions[0];
+
+  // const subscriptionData = {
+  //   title: `${product.name.replace(/\s+/g, '_')}${product.description ? `_${product.description.replace(/\s+/g, '_')}` : ''}`,
+  //   token: selectedOption?.token.address || defaultOption.token.address,
+  //   plan: {
+  //     name: `${product.id}_subscription`,
+  //     frequency: product.interval || 'month',
+  //     volume: product.interval_count || 1,
+  //     price: Number(product.price.toFixed(2)),
+  //   },
+  //   receiver: {
+  //     address: product.wallet_address,
+  //     networkId: selectedOption?.network.chainId || defaultOption.network.chainId,
+  //   },
+  // };
+
+  // const { handleLogin, isAuthenticating } = useSubscription({
+  //   subscriptionData,
+  //   onSuccess: () => {
+  //     toast({
+  //       title: 'Success',
+  //       description: 'Successfully authenticated with ActaLink.',
+  //     });
+  //   },
+  //   onError: (error) => {
+  //     toast({
+  //       title: 'Error',
+  //       description: error.message,
+  //       variant: 'destructive',
+  //     });
+  //   },
+  // });
+
+  const handleSubscribe = () => {
+    if (!isConnected || !address) {
       toast({
-        title: 'Success',
-        description: 'Successfully authenticated with ActaLink.',
-      });
-    },
-    onError: (error) => {
-      toast({
-        title: 'Error',
-        description: error.message,
+        title: 'Wallet Not Connected',
+        description: 'Please connect your wallet first.',
         variant: 'destructive',
       });
-    },
-  });
+      return;
+    }
+    console.log('Connected wallet address:', address);
+  };
 
   const handleImageError = (tokenId: string) => {
     setFailedImages((prev) => new Set(prev).add(tokenId));
@@ -163,7 +197,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                         ? 'border-primary bg-primary/5'
                         : 'border-border hover:border-primary/50'
                     )}
-                    disabled={isSwitchingNetwork || isAuthenticating}
+                    disabled={isSwitchingNetwork}
                   >
                     <div className="relative w-6 h-6 flex items-center justify-center">
                       {option.token.image_url && !failedImages.has(option.token.id) ? (
@@ -191,6 +225,14 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
           )}
 
           <Button
+            disabled={!isConnected || isSwitchingNetwork}
+            className="w-full"
+            onClick={handleSubscribe}
+          >
+            Subscribe
+          </Button>
+
+          {/* <Button
             className="w-full"
             disabled={!isConnected || isSwitchingNetwork || isAuthenticating}
             onClick={handleLogin}
@@ -208,7 +250,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
             ) : (
               'Login'
             )}
-          </Button>
+          </Button> */}
         </div>
       </CardContent>
     </Card>

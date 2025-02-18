@@ -1,7 +1,12 @@
 'use server';
 
 import { getPublicAPI } from '@/lib/public-api-instance';
-import type { ActaLinkAuthRequest, ActaLinkAuthResponse } from '@/services/cyphera-api/public';
+import type {
+  ActaLinkAuthRequest,
+  ActaLinkAuthResponse,
+  ActaLinkSubscriptionRequest,
+  ActaLinkSubscriptionResponse,
+} from '@/services/cyphera-api/public';
 
 /**
  * Gets a nonce from ActaLink for SIWE authentication
@@ -28,4 +33,15 @@ export async function actaLinkAuthenticate(
 ): Promise<ActaLinkAuthResponse> {
   const api = getPublicAPI();
   return api.authenticateWithActaLink(data, isLogin);
+}
+
+/**
+ * Create a new Subscription
+ */
+export async function createSubscription(
+  data: ActaLinkSubscriptionRequest,
+  cookie: string
+): Promise<ActaLinkSubscriptionResponse> {
+  const api = getPublicAPI();
+  return api.createSubscriptionWithActaLink(data, cookie);
 }

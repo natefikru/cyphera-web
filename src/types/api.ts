@@ -379,6 +379,7 @@ export interface PublicProductTokenResponse {
   network_id: string;
   network_name: string;
   network_chain_id: string;
+  token_address: string;
   token_id: string;
   token_name: string;
   token_symbol: string;

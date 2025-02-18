@@ -4,11 +4,11 @@ export const PRODUCT_TYPES = {
 } as const;
 
 export const INTERVAL_TYPES = {
-  FIVE_MINUTES: '5minutes',
-  DAILY: 'Daily',
-  WEEKLY: 'Weekly',
-  MONTHLY: 'Monthly',
-  YEARLY: 'Yearly',
+  FIVE_MINUTES: '5mins',
+  DAILY: 'daily',
+  WEEKLY: 'week',
+  MONTHLY: 'month',
+  YEARLY: 'year',
 } as const;
 
 export type ProductType = (typeof PRODUCT_TYPES)[keyof typeof PRODUCT_TYPES];

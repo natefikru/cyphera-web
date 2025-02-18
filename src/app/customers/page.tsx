@@ -52,8 +52,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: { 
   return (
     <div className="flex h-screen bg-white dark:bg-neutral-900">
       <MainSidebar />
-      <main className="flex-1 overflow-y-auto">
-        <div className="container mx-auto p-8 space-y-6">
+      <main className="flex-1 flex flex-col min-h-screen">
+        <div className="flex-1 container mx-auto p-8 space-y-6">
           <div className="flex justify-between items-center">
             <h1 className="text-3xl font-bold">Customers</h1>
             <CreateCustomerButton />
@@ -126,14 +126,25 @@ export default async function CustomersPage({ searchParams }: { searchParams: { 
               <CreateCustomerButton />
             </div>
           ) : (
-            <CustomersPagination
-              currentPage={currentPage}
-              hasMore={hasMore}
-              startItem={startItem}
-              endItem={endItem}
-              total={total}
-            />
+            <div className="space-y-4">
+              <CustomersPagination
+                currentPage={currentPage}
+                hasMore={hasMore}
+                startItem={startItem}
+                endItem={endItem}
+                total={total}
+              />
+            </div>
           )}
+        </div>
+        <div className="container mx-auto px-8 pb-8">
+          <CustomersPagination
+            currentPage={currentPage}
+            hasMore={hasMore}
+            startItem={startItem}
+            endItem={endItem}
+            total={total}
+          />
         </div>
       </main>
     </div>

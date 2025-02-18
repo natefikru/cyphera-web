@@ -19,6 +19,17 @@ interface ProductPaginationParams {
 }
 
 /**
+ * Publish product response
+ */
+interface PublishProductResponse {
+  message: string;
+  cyphera_product_id: string;
+  cyphera_product_token_id: string;
+  actalink_payment_link_id: string;
+  actalink_subscription_id: string;
+}
+
+/**
  * Products API class for handling product-related API requests
  * Extends the base CypheraAPI class
  */
@@ -287,6 +298,38 @@ export class ProductsAPI extends CypheraAPI {
         const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
       }
+      // Don't try to parse the response for DELETE operations
+    } catch (error) {
+      console.error('Product token deletion failed:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Publishes a product
+   * @param productId - The ID of the product to publish
+   * @returns Promise with the published product response
+   * @throws Error if the request fails
+   */
+
+  async publishProduct(productId: string): Promise<PublishProductResponse[]> {
+    if (!this.access_token) {
+      throw new Error('No access token provided');
+    }
+    console.log('URI', `${this.baseUrl}/products/${productId}/publish`);
+
+    try {
+      const response = await fetch(`${this.baseUrl}/products/${productId}/publish`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+      }
+
+      return await this.handleResponse<PublishProductResponse[]>(response);
       // Don't try to parse the response for DELETE operations
     } catch (error) {
       console.error('Product token deletion failed:', error);

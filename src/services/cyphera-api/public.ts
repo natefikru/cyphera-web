@@ -48,6 +48,26 @@ export interface ActaLinkAuthResponse {
   cookie: string;
 }
 
+export interface ActaLinkSubscriptionRequest {
+  title: string;
+  token: string;
+  plan: {
+    name: string;
+    frequency: string;
+    volume: number;
+    price: number;
+  };
+  receiver: {
+    address: string;
+    networkId: number; // chainId
+  };
+  trialDays?: number;
+}
+
+export interface ActaLinkSubscriptionResponse {
+  message: string;
+}
+
 export class PublicAPI extends CypheraAPI {
   /**
    * Get a public product by ID
@@ -119,7 +139,7 @@ export class PublicAPI extends CypheraAPI {
           },
           token: {
             id: token.token_id,
-            address: '', // This will need to be added to the API response
+            address: token.token_address,
             symbol: token.token_symbol,
             name: token.token_name,
             image_url: token.token_image_url,
@@ -207,6 +227,36 @@ export class PublicAPI extends CypheraAPI {
       return response.json();
     } catch (error) {
       console.error('Failed to authenticate with ActaLink:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Creates a new subscription with ActaLink
+   * @param data - The subscription request data
+   * @returns Promise<ActaLinkSubscriptionResponse> The subscription response
+   * @throws Error if the API call fails
+   */
+  async createSubscriptionWithActaLink(
+    data: ActaLinkSubscriptionRequest,
+    cookie: string
+  ): Promise<ActaLinkSubscriptionResponse> {
+    const headers = this.getPublicHeaders();
+    headers['Cookie'] = cookie;
+    try {
+      const response = await fetch(`${this.baseUrl}/actalink/subscriptions`, {
+        method: 'POST',
+        headers: headers,
+        body: JSON.stringify(data),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return response.json();
+    } catch (error) {
+      console.error('Failed to create subscription with ActaLink:', error);
       throw error;
     }
   }

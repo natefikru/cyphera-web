@@ -38,7 +38,6 @@ import { ProductRequest } from '@/types/api';
 import { PRODUCT_TYPES, INTERVAL_TYPES } from '@/lib/constants/products';
 import { NetworkTokenSelector } from './network-token-selector';
 import { NetworkOption } from '@/lib/utils/networks';
-import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import type { WalletResponse } from '@/types/api';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -59,7 +58,7 @@ const productFormSchema = z
       .optional()
       .refine(
         (val) => {
-          if (!val) return true; // Allow empty if not using new wallet
+          if (!val) return true;
           return /^0x[a-fA-F0-9]{40}$/.test(val);
         },
         {
@@ -84,7 +83,6 @@ const productFormSchema = z
     image_url: z.string().optional(),
     url: z.string().optional(),
     merchant_paid_gas: z.boolean(),
-    active: z.boolean(),
     metadata: z.record(z.unknown()).optional(),
     product_tokens: z.array(z.string()),
   })
@@ -129,7 +127,6 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
       term_length: 1,
       price_in_pennies: 0,
       product_tokens: [],
-      active: true,
       wallet_id: '',
       merchant_paid_gas: false,
       new_wallet_address: '',
@@ -193,7 +190,7 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
         term_length: data.term_length,
         price_in_pennies: Math.round(data.price_in_pennies * 100),
         merchant_paid_gas: data.merchant_paid_gas,
-        active: data.active,
+        active: false, // Products start as inactive and must be published
         wallet_id: finalWalletId,
         product_tokens: productTokens,
         ...(data.product_type === PRODUCT_TYPES.RECURRING && {
@@ -464,30 +461,6 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
                     Select the networks and tokens that can be used for payment.
                   </FormDescription>
                   <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            {/* Active Status - Full Width */}
-            <FormField
-              control={form.control}
-              name="active"
-              render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-                  <div className="space-y-0.5">
-                    <FormLabel className="text-base">Active Status</FormLabel>
-                    <FormDescription>Enable or disable this product</FormDescription>
-                  </div>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                      className={cn(
-                        'data-[state=checked]:bg-green-500 data-[state=checked]:hover:bg-green-600',
-                        'data-[state=unchecked]:bg-red-500 data-[state=unchecked]:hover:bg-red-600'
-                      )}
-                    />
-                  </FormControl>
                 </FormItem>
               )}
             />

@@ -13,6 +13,7 @@ import { getAPI } from '@/lib/api-instance';
 import { CreateProductDialog } from '@/components/products/create-product-dialog';
 import { EditProductDialog } from '@/components/products/edit-product-dialog';
 import { DeleteProductButton } from '@/components/products/delete-product-button';
+import { PublishProductDialog } from '@/components/products/publish-product-dialog';
 import { formatProductInterval, formatProductType } from '@/lib/utils/products';
 import { getActiveNetworkOptions } from '@/lib/utils/networks';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
@@ -71,8 +72,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
     <div className="flex h-screen bg-white dark:bg-neutral-900">
       <ProductsRefreshHandler />
       <MainSidebar />
-      <main className="flex-1 overflow-y-auto">
-        <div className="container mx-auto p-8 space-y-6">
+      <main className="flex-1 flex flex-col min-h-screen">
+        <div className="flex-1 container mx-auto p-8 space-y-6">
           <div className="flex justify-between items-center">
             <h1 className="text-3xl font-bold">Products</h1>
             <CreateProductDialog
@@ -114,13 +115,17 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem>View Details</DropdownMenuItem>
-                          <EditProductDialog
-                            product={product}
-                            networks={activeNetworks}
-                            wallets={wallets}
-                          />
-                          <DeleteProductButton productId={product.id} />
+                          {product.active && <DropdownMenuItem>View Details</DropdownMenuItem>}
+                          {!product.active && (
+                            <>
+                              <EditProductDialog
+                                product={product}
+                                networks={activeNetworks}
+                                wallets={wallets}
+                              />
+                              <DeleteProductButton productId={product.id} />
+                            </>
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </CardHeader>
@@ -146,7 +151,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                               : 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100'
                           }`}
                         >
-                          {product.active ? 'Active' : 'Inactive'}
+                          {product.active ? 'Published' : 'Unpublished'}
                         </span>
                       </div>
                       <div className="flex flex-wrap gap-1">
@@ -171,7 +176,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                           })}
                       </div>
                     </CardContent>
-                    <CardFooter className="mt-auto pt-6">
+                    <CardFooter className="mt-auto pt-6 flex justify-between">
+                      {!product.active && <PublishProductDialog productId={product.id} />}
                       {product.active && (
                         <a
                           href={`/public/products/${product.id}`}
@@ -186,15 +192,17 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                   </Card>
                 ))}
               </div>
-              <ProductsPagination
-                currentPage={currentPage}
-                hasMore={hasMore}
-                startItem={startItem}
-                endItem={endItem}
-                total={total}
-              />
             </>
           )}
+        </div>
+        <div className="container mx-auto px-8 pb-8">
+          <ProductsPagination
+            currentPage={currentPage}
+            hasMore={hasMore}
+            startItem={startItem}
+            endItem={endItem}
+            total={total}
+          />
         </div>
       </main>
     </div>

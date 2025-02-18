@@ -21,15 +21,17 @@ export function ProductsPagination({
   const router = useRouter();
 
   return (
-    <PaginationControls
-      currentPage={currentPage}
-      hasMore={hasMore}
-      startItem={startItem}
-      endItem={endItem}
-      total={total}
-      onPageChange={(page) => {
-        router.push(`/products?page=${page}`);
-      }}
-    />
+    <div className="mt-auto pt-6 border-t">
+      <PaginationControls
+        currentPage={currentPage}
+        hasMore={hasMore}
+        startItem={startItem}
+        endItem={endItem}
+        total={total}
+        onPageChange={(page) => {
+          router.push(`/products?page=${page}`);
+        }}
+      />
+    </div>
   );
 }

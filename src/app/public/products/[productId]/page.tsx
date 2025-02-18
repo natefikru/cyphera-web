@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import Image from 'next/image';
+import Link from 'next/link';
 import { getPublicAPI } from '@/lib/public-api-instance';
 import { ProductPaymentCard } from '@/components/web3/product-payment-card';
 import { ConnectWalletButton } from '@/components/web3/connect-wallet-button';
@@ -17,10 +18,10 @@ export default async function ProductPage({ params }: { params: { productId: str
   return (
     <div>
       <div className="flex items-center justify-between p-4 border-b">
-        <div className="flex items-center gap-2">
+        <Link href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
           <div className="h-5 w-6 bg-black dark:bg-white rounded-br-lg rounded-tr-sm rounded-tl-lg rounded-bl-sm flex-shrink-0" />
           <span className="font-medium">Cyphera</span>
-        </div>
+        </Link>
         <ConnectWalletButton />
       </div>
 
