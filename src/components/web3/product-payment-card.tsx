@@ -1,16 +1,49 @@
 'use client';
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { formatProductType } from '@/lib/utils/products';
 import { useAccount, useChainId, useConnect } from 'wagmi';
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
-import { Coins, Loader2 } from 'lucide-react';
+import { Coins, Loader2, AlertTriangle, Copy, Check, ExternalLink, RefreshCw } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { SUPPORTED_CHAIN_IDS, config } from '@/lib/web3/config';
 import { formatPrice } from '@/lib/utils/format';
+import { DelegationButton } from '@/components/web3/delegation-button';
+import { useSmartAccount } from '@/lib/web3/hooks/useSmartAccount';
+import { useTokenBalance } from '@/lib/web3/hooks/useTokenBalance';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import dynamic from 'next/dynamic';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
+import { Product } from '@/types/product';
+import { formatEther } from 'viem';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { useUSDCBalance } from '@/lib/web3/hooks/useUSDCBalance';
+import { formatDistanceToNow } from 'date-fns';
+
+// Dynamically import the ConnectWalletButton with SSR disabled
+const ConnectWalletButton = dynamic(
+  () => import('@/components/web3/connect-wallet-button').then(mod => mod.ConnectWalletButton),
+  { ssr: false }
+);
+
+// Client-only icon component to prevent hydration mismatches
+function ClientOnlyIcon({ icon: Icon, ...props }: { icon: any, [key: string]: any }) {
+  const [isMounted, setIsMounted] = useState(false);
+  
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+  
+  if (!isMounted) {
+    return <span className={cn("inline-block", props.className)} />;
+  }
+  
+  return <Icon {...props} />;
+}
 
 interface PaymentOption {
   id: string;
@@ -37,222 +70,426 @@ interface ProductPaymentCardProps {
     id: string;
     name: string;
     description?: string;
-    product_type: string;
+    price?: string | number;
+    network?: string;
     interval?: string;
     interval_count?: number;
-    price: number;
-    merchant_paid_gas: boolean;
-    wallet_address: string;
-    paymentOptions: PaymentOption[];
+    paymentOptions?: PaymentOption[];
   };
 }
 
 export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
-  const { isConnected, address } = useAccount();
-  const chainId = useChainId();
-  const { connect } = useConnect();
+  const { isConnected } = useAccount();
+  const { 
+    smartAccountAddress, 
+    isCreatingSmartAccount, 
+    isWalletCompatible, 
+    isMetaMask,
+    createSmartAccount 
+  } = useSmartAccount();
+  const {
+    formattedBalance,
+    isLoading: isLoadingBalance,
+    isRequestingFaucet,
+    requestFaucet,
+    refetch: refetchBalance,
+    canRequestFaucet,
+    lastFaucetRequest,
+    timeUntilNextRequest,
+  } = useUSDCBalance(smartAccountAddress || undefined);
+  
+  // Add token balance hook
+  const {
+    formattedBalance: tokenFormattedBalance,
+    tokenSymbol,
+    tokenName,
+    isLoading: isLoadingTokenBalance,
+    refetch: refetchTokenBalance,
+  } = useTokenBalance(smartAccountAddress || undefined);
+  
+  const [paymentOption, setPaymentOption] = useState<'credit-card' | 'crypto'>('crypto');
+  const [isCopied, setIsCopied] = useState(false);
   const { toast } = useToast();
-  const [selectedPaymentOption, setSelectedPaymentOption] = useState<string | undefined>(
-    product.paymentOptions[0]?.id
-  );
-  const [failedImages, setFailedImages] = useState<Set<string>>(new Set());
-  const [isSwitchingNetwork, setIsSwitchingNetwork] = useState(false);
+  
+  // Add state to handle hydration
+  const [isMounted, setIsMounted] = useState(false);
 
-  // const selectedOption = product.paymentOptions.find((opt) => opt.id === selectedPaymentOption);
-  // const defaultOption = product.paymentOptions[0];
-
-  // const subscriptionData = {
-  //   title: `${product.name.replace(/\s+/g, '_')}${product.description ? `_${product.description.replace(/\s+/g, '_')}` : ''}`,
-  //   token: selectedOption?.token.address || defaultOption.token.address,
-  //   plan: {
-  //     name: `${product.id}_subscription`,
-  //     frequency: product.interval || 'month',
-  //     volume: product.interval_count || 1,
-  //     price: Number(product.price.toFixed(2)),
-  //   },
-  //   receiver: {
-  //     address: product.wallet_address,
-  //     networkId: selectedOption?.network.chainId || defaultOption.network.chainId,
-  //   },
-  // };
-
-  // const { handleLogin, isAuthenticating } = useSubscription({
-  //   subscriptionData,
-  //   onSuccess: () => {
-  //     toast({
-  //       title: 'Success',
-  //       description: 'Successfully authenticated with ActaLink.',
-  //     });
-  //   },
-  //   onError: (error) => {
-  //     toast({
-  //       title: 'Error',
-  //       description: error.message,
-  //       variant: 'destructive',
-  //     });
-  //   },
-  // });
-
-  const handleSubscribe = () => {
-    if (!isConnected || !address) {
-      toast({
-        title: 'Wallet Not Connected',
-        description: 'Please connect your wallet first.',
-        variant: 'destructive',
-      });
-      return;
-    }
-    console.log('Connected wallet address:', address);
-  };
+  // Set isMounted to true once component mounts
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   const handleImageError = (tokenId: string) => {
-    setFailedImages((prev) => new Set(prev).add(tokenId));
+    // Implementation of handleImageError function
   };
 
-  // Get the price from the first payment option since they're all the same
-  const price = product.paymentOptions[0]?.price;
-  const currency = product.paymentOptions[0]?.currency;
+  const price = product.paymentOptions?.[0]?.price || 0;
+  const currency = product.paymentOptions?.[0]?.currency || 'ETH';
+
+  const formatPrice = () => {
+    if (typeof product.price === 'string') {
+      try {
+        return `${formatEther(BigInt(product.price))} ETH`;
+      } catch (error) {
+        console.error('Error formatting price as BigInt:', error);
+        return `${product.price} ETH`;
+      }
+    } else {
+      return `${product.price} ${currency}`;
+    }
+  };
 
   const formatInterval = () => {
-    if (!product.interval) return '';
+    // First check product.interval
+    const interval = product.interval || product.paymentOptions?.[0]?.interval;
+    const count = product.interval_count || product.paymentOptions?.[0]?.interval_count || 1;
+    
+    if (!interval) return 'One-time payment';
 
-    const interval = product.interval.toLowerCase();
-    const count = product.interval_count || 1;
-
+    // Format the interval in a user-friendly way
+    const intervalLower = interval.toLowerCase();
+    
+    // Special case for 5mins interval
+    if (intervalLower === '5mins') {
+      if (count === 1) {
+        return 'Every 5 minutes';
+      } else {
+        return `${count} billing periods (5 min each)`;
+      }
+    }
+    
+    // Handle other interval types
     if (count === 1) {
-      return ` • Billed ${interval}`;
+      // For single interval periods
+      if (intervalLower === 'day' || intervalLower === 'daily') return 'Daily';
+      if (intervalLower === 'week' || intervalLower === 'weekly') return 'Weekly';
+      if (intervalLower === 'month' || intervalLower === 'monthly') return 'Monthly';
+      if (intervalLower === 'year' || intervalLower === 'yearly') return 'Yearly';
+      return intervalLower;
+    } else {
+      // For multiple interval periods
+      if (intervalLower === 'day' || intervalLower === 'daily') 
+        return `${count} days`;
+      if (intervalLower === 'week' || intervalLower === 'weekly') 
+        return `${count} weeks`;
+      if (intervalLower === 'month' || intervalLower === 'monthly') 
+        return `${count} months`;
+      if (intervalLower === 'year' || intervalLower === 'yearly') 
+        return `${count} years`;
+      return `${count} ${intervalLower} periods`;
     }
-
-    return ` • ${count}-month subscription`;
   };
 
-  const handlePaymentOptionSelect = async (optionId: string) => {
-    const option = product.paymentOptions.find((opt) => opt.id === optionId);
-    if (!option) return;
-
-    setSelectedPaymentOption(optionId);
-
-    if (!isConnected) return;
-
-    try {
-      // Check if the chain ID is supported
-      if (!SUPPORTED_CHAIN_IDS.includes(option.network.chainId as any)) {
+  const copyToClipboard = (text: string) => {
+    if (!text) return;
+    
+    navigator.clipboard.writeText(text)
+      .then(() => {
+        setIsCopied(true);
         toast({
-          title: 'Unsupported Network',
-          description: `The network ${option.network.name} is not supported.`,
-          variant: 'destructive',
+          title: "Address Copied",
+          description: "Smart account address copied to clipboard",
         });
-        return;
-      }
-
-      if (chainId !== option.network.chainId) {
-        setIsSwitchingNetwork(true);
-        await connect({
-          chainId: option.network.chainId,
-          connector: config.connectors[0],
+        setTimeout(() => setIsCopied(false), 2000);
+      })
+      .catch(err => {
+        console.error('Failed to copy: ', err);
+        toast({
+          title: "Copy Failed",
+          description: "Could not copy address to clipboard",
+          variant: "destructive",
         });
-      }
-    } catch (error) {
-      console.error('Failed to switch network:', error);
-      toast({
-        title: 'Network Switch Failed',
-        description: 'Failed to switch to the selected network. Please try again.',
-        variant: 'destructive',
       });
-    } finally {
-      setIsSwitchingNetwork(false);
-    }
   };
+
+  const formatAddressForDisplay = (address: string | null) => {
+    if (!address) return '';
+    return `${address.substring(0, 6)}...${address.substring(address.length - 4)}`;
+  };
+
+  const getExplorerUrl = (address: string | null) => {
+    if (!address) return '';
+    // Using Sepolia explorer as default
+    return `https://sepolia.etherscan.io/address/${address}`;
+  };
+
+  // Format time until next request
+  const formatTimeRemaining = () => {
+    if (!timeUntilNextRequest) return null;
+    
+    const minutes = Math.floor(timeUntilNextRequest / (60 * 1000));
+    const seconds = Math.floor((timeUntilNextRequest % (60 * 1000)) / 1000);
+    
+    return `${minutes}m ${seconds}s`;
+  };
+
+  const handleRequestFaucet = async () => {
+    if (!smartAccountAddress) return;
+    await requestFaucet(smartAccountAddress);
+  };
+
+  // Get network name from product
+  const getNetworkName = () => {
+    // Always return Ethereum Sepolia for clarity
+    return "Ethereum Sepolia";
+  };
+
+  // If not mounted yet, render a simplified version for SSR
+  if (!isMounted) {
+    return (
+      <Card className="w-full max-w-md mx-auto">
+        <CardHeader>
+          <CardTitle>Complete your purchase</CardTitle>
+          <CardDescription>Choose your preferred payment method</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4 py-4">
+            <div className="flex items-center justify-between">
+              <div className="font-medium">Product</div>
+              <div className="font-medium">{product.name}</div>
+            </div>
+            <div className="flex items-center justify-between">
+              <div className="font-medium">Price</div>
+              <div className="font-medium">{formatPrice()}</div>
+            </div>
+            {(product.interval || (product.paymentOptions && product.paymentOptions[0]?.interval)) ? (
+              <div className="flex items-center justify-between">
+                <div className="font-medium">Subscription</div>
+                <Badge variant="secondary" className="font-normal px-3 py-1">
+                  {formatInterval()}
+                </Badge>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between">
+                <div className="font-medium">Payment Type</div>
+                <Badge variant="outline" className="font-normal px-3 py-1">
+                  One-time payment
+                </Badge>
+              </div>
+            )}
+            <div className="flex items-center justify-between">
+              <div className="font-medium">Network</div>
+              <Badge variant="outline" className="font-normal bg-muted/50">
+                {getNetworkName()}
+              </Badge>
+            </div>
+            
+            <Separator className="my-4" />
+            
+            <div className="space-y-4">
+              <div className="text-sm text-muted-foreground">
+                Connect your wallet to continue with the purchase.
+              </div>
+            </div>
+          </div>
+        </CardContent>
+        <CardFooter className="flex justify-center">
+          {/* No buttons in SSR version */}
+        </CardFooter>
+      </Card>
+    );
+  }
 
   return (
-    <Card>
+    <Card className="w-full max-w-md mx-auto">
       <CardHeader>
-        <div className="flex items-center justify-between">
-          <CardTitle>Choose Your Payment Option</CardTitle>
-          {price && <div className="text-2xl font-bold">{formatPrice(price, currency)}</div>}
-        </div>
+        <CardTitle>Complete your purchase</CardTitle>
+        <CardDescription>Choose your preferred payment method</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-8">
-        <div>
-          <h3 className="text-lg font-medium mb-2">Product Details</h3>
-          <p className="text-sm text-muted-foreground mb-4">
-            {formatProductType(product.product_type)}
-            {formatInterval()}
-          </p>
-          <p className="text-sm text-muted-foreground mb-6">
-            {product.merchant_paid_gas ? 'Gas fees covered by merchant' : 'Gas fees not included'}
-          </p>
-
-          {product.paymentOptions.length > 0 && (
-            <div className="space-y-4 mb-6">
-              <h4 className="text-sm font-medium">Select Payment Token</h4>
-              <div className="space-y-2">
-                {product.paymentOptions.map((option) => (
-                  <button
-                    key={option.id}
-                    onClick={() => handlePaymentOptionSelect(option.id)}
-                    className={cn(
-                      'w-full flex items-center gap-2 px-4 py-3 rounded-lg border transition-colors',
-                      selectedPaymentOption === option.id
-                        ? 'border-primary bg-primary/5'
-                        : 'border-border hover:border-primary/50'
-                    )}
-                    disabled={isSwitchingNetwork}
-                  >
-                    <div className="relative w-6 h-6 flex items-center justify-center">
-                      {option.token.image_url && !failedImages.has(option.token.id) ? (
-                        <Image
-                          src={option.token.image_url}
-                          alt={option.token.name}
-                          fill
-                          className="rounded-full"
-                          onError={() => handleImageError(option.token.id)}
-                        />
+      <CardContent>
+        <div className="space-y-4 py-4">
+          <div className="flex items-center justify-between">
+            <div className="font-medium">Product</div>
+            <div className="font-medium">{product.name}</div>
+          </div>
+          <div className="flex items-center justify-between">
+            <div className="font-medium">Price</div>
+            <div className="font-medium">{formatPrice()}</div>
+          </div>
+          {(product.interval || (product.paymentOptions && product.paymentOptions[0]?.interval)) ? (
+            <div className="flex items-center justify-between">
+              <div className="font-medium">Subscription</div>
+              <Badge variant="secondary" className="font-normal px-3 py-1">
+                {formatInterval()}
+              </Badge>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between">
+              <div className="font-medium">Payment Type</div>
+              <Badge variant="outline" className="font-normal px-3 py-1">
+                One-time payment
+              </Badge>
+            </div>
+          )}
+          <div className="flex items-center justify-between">
+            <div className="font-medium">Network</div>
+            <Badge variant="outline" className="font-normal bg-muted/50">
+              {getNetworkName()}
+            </Badge>
+          </div>
+          
+          <Separator className="my-4" />
+          
+          {!isConnected ? (
+            <div className="space-y-4">
+              <div className="w-full">
+                <ConnectWalletButton />
+              </div>
+            </div>
+          ) : !isMetaMask ? (
+            <div className="flex items-center space-x-2 rounded-md border p-4">
+              <ClientOnlyIcon icon={AlertTriangle} className="h-5 w-5 text-amber-500" />
+              <div className="text-sm">
+                <p>MetaMask is required for smart account creation and delegation.</p>
+                <p>Please connect with MetaMask to continue.</p>
+              </div>
+            </div>
+          ) : !isWalletCompatible ? (
+            <div className="flex items-center space-x-2 rounded-md border p-4">
+              <ClientOnlyIcon icon={AlertTriangle} className="h-5 w-5 text-amber-500" />
+              <div className="text-sm">
+                <p>Your wallet does not support message signing, which is required for smart account creation and delegation.</p>
+                <p>This may happen with hardware wallets or certain wallet types.</p>
+              </div>
+            </div>
+          ) : !smartAccountAddress && !isCreatingSmartAccount ? (
+            <div className="space-y-4">
+              <div className="text-sm text-muted-foreground">
+                A smart account is required to use delegation features.
+              </div>
+              <Button 
+                onClick={createSmartAccount}
+                className="w-full py-6 text-base"
+              >
+                Connect Smart Account
+              </Button>
+            </div>
+          ) : isCreatingSmartAccount ? (
+            <div className="flex items-center justify-center space-x-2 py-2">
+              <ClientOnlyIcon icon={Loader2} className="h-4 w-4 animate-spin" />
+              <div className="text-sm">Creating smart account...</div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="text-sm text-muted-foreground">
+                Your smart account has been created. You can now delegate payment to someone else or proceed with the purchase.
+              </div>
+              
+              <div className="rounded-md border bg-muted/50 p-4">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="text-sm font-medium">Smart Account:</div>
+                  <div className="flex items-center space-x-2">
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      className="h-6 w-6" 
+                      onClick={() => copyToClipboard(smartAccountAddress || '')}
+                    >
+                      {isCopied ? (
+                        <ClientOnlyIcon icon={Check} className="h-3 w-3 text-green-500" />
                       ) : (
-                        <Coins className="h-5 w-5 text-muted-foreground" />
+                        <ClientOnlyIcon icon={Copy} className="h-3 w-3" />
+                      )}
+                    </Button>
+                    
+                    <a 
+                      href={getExplorerUrl(smartAccountAddress)} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="inline-flex"
+                    >
+                      <Button variant="ghost" size="icon" className="h-6 w-6">
+                        <ClientOnlyIcon icon={ExternalLink} className="h-3 w-3" />
+                      </Button>
+                    </a>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between">
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <span className="font-mono text-sm truncate max-w-[200px]" suppressHydrationWarning>
+                          {smartAccountAddress}
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <p suppressHydrationWarning>{smartAccountAddress}</p>
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                </div>
+              </div>
+              
+              {/* Single Balance Card */}
+              <div className="rounded-md border bg-muted/50 p-4">
+                {/* USDC Balance */}
+                <div className="mb-4">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="text-sm font-medium">USDC Balance:</div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6"
+                      onClick={() => refetchBalance()}
+                      disabled={isLoadingBalance}
+                      title="Refresh USDC balance"
+                    >
+                      <ClientOnlyIcon 
+                        icon={RefreshCw} 
+                        className={`h-3 w-3 ${isLoadingBalance ? 'animate-spin' : ''}`} 
+                      />
+                    </Button>
+                  </div>
+                  <div className="text-xl font-bold" suppressHydrationWarning>{formattedBalance} USDC</div>
+                </div>
+                
+                <Separator className="my-4" />
+                
+                {/* Faucet Request Button */}
+                <div>
+                  {isRequestingFaucet ? (
+                    <Button
+                      size="sm"
+                      className="w-full"
+                      disabled={true}
+                    >
+                      <ClientOnlyIcon icon={Loader2} className="mr-2 h-3 w-3 animate-spin" />
+                      Requesting USDC...
+                    </Button>
+                  ) : canRequestFaucet ? (
+                    <Button
+                      size="sm"
+                      className="w-full"
+                      onClick={handleRequestFaucet}
+                      disabled={!smartAccountAddress}
+                    >
+                      Request USDC from Faucet
+                    </Button>
+                  ) : null}
+                  
+                  {lastFaucetRequest && (
+                    <div className="text-xs text-muted-foreground text-center mt-2" suppressHydrationWarning>
+                      {!canRequestFaucet && timeUntilNextRequest ? (
+                        <>Available again in <span suppressHydrationWarning>{formatTimeRemaining()}</span></>
+                      ) : (
+                        <>Last request: {formatDistanceToNow(lastFaucetRequest, { addSuffix: true })}</>
                       )}
                     </div>
-                    <span className="flex-1 text-left">
-                      Pay with {option.token.symbol} on {option.network.name}
-                    </span>
-                    {isSwitchingNetwork && selectedPaymentOption === option.id && (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    )}
-                  </button>
-                ))}
+                  )}
+                </div>
               </div>
             </div>
           )}
-
-          <Button
-            disabled={!isConnected || isSwitchingNetwork}
-            className="w-full"
-            onClick={handleSubscribe}
-          >
-            Subscribe
-          </Button>
-
-          {/* <Button
-            className="w-full"
-            disabled={!isConnected || isSwitchingNetwork || isAuthenticating}
-            onClick={handleLogin}
-          >
-            {isSwitchingNetwork ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Switching Network...
-              </>
-            ) : isAuthenticating ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Authenticating...
-              </>
-            ) : (
-              'Login'
-            )}
-          </Button> */}
         </div>
       </CardContent>
+      <CardFooter className="flex justify-center">
+        {isConnected && smartAccountAddress && (
+          <DelegationButton 
+            disabled={!isConnected || !smartAccountAddress || !isWalletCompatible || !isMetaMask} 
+            productId={product.id} 
+          />
+        )}
+      </CardFooter>
     </Card>
   );
 }

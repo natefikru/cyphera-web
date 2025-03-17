@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    console.log('[Auth0 Debug]', body.message, body.data);
+    // Parse request body but don't need to use it
+    await request.json();
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Debug log error:', error);

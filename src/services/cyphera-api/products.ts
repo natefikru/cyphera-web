@@ -316,8 +316,6 @@ export class ProductsAPI extends CypheraAPI {
     if (!this.access_token) {
       throw new Error('No access token provided');
     }
-    console.log('URI', `${this.baseUrl}/products/${productId}/publish`);
-
     try {
       const response = await fetch(`${this.baseUrl}/products/${productId}/publish`, {
         method: 'POST',

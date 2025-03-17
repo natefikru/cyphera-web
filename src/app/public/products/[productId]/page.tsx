@@ -3,7 +3,13 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { getPublicAPI } from '@/lib/public-api-instance';
 import { ProductPaymentCard } from '@/components/web3/product-payment-card';
-import { ConnectWalletButton } from '@/components/web3/connect-wallet-button';
+import dynamic from 'next/dynamic';
+
+// Dynamically import the ConnectWalletButton with SSR disabled
+const ConnectWalletButton = dynamic(
+  () => import('@/components/web3/connect-wallet-button').then(mod => mod.ConnectWalletButton),
+  { ssr: false }
+);
 
 // Add caching for the page
 export const revalidate = 3600; // Revalidate every hour
@@ -22,7 +28,9 @@ export default async function ProductPage({ params }: { params: { productId: str
           <div className="h-5 w-6 bg-black dark:bg-white rounded-br-lg rounded-tr-sm rounded-tl-lg rounded-bl-sm flex-shrink-0" />
           <span className="font-medium">Cyphera</span>
         </Link>
-        <ConnectWalletButton />
+        <div className="inline-block w-48">
+          <ConnectWalletButton />
+        </div>
       </div>
 
       <div className="max-w-4xl mx-auto p-8 space-y-8">
@@ -42,7 +50,11 @@ export default async function ProductPage({ params }: { params: { productId: str
           )}
         </div>
 
-        <ProductPaymentCard product={product} />
+        <div className="flex justify-center">
+          <div className="w-full max-w-md">
+            <ProductPaymentCard product={product} />
+          </div>
+        </div>
       </div>
     </div>
   );

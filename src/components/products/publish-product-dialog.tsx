@@ -53,7 +53,6 @@ export function PublishProductDialog({ productId }: PublishProductDialogProps) {
           'Content-Type': 'application/json',
         },
       });
-      console.log('publishResponse', publishResponse);
 
       if (!publishResponse.ok) {
         throw new Error('Failed to initiate publish flow');
