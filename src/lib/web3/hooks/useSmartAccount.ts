@@ -2,10 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useAccount, useWalletClient } from 'wagmi';
 import { type Address, type SignableMessage } from 'viem';
 import { useToast } from '@/components/ui/use-toast';
-import { 
-  toMetaMaskSmartAccount, 
-  Implementation 
-} from '@metamask-private/delegator-core-viem';
+import { toMetaMaskSmartAccount, Implementation } from '@metamask-private/delegator-core-viem';
 import { createPublicClient, http } from 'viem';
 import { sepolia } from 'viem/chains';
 
@@ -46,30 +43,35 @@ export function useSmartAccount(): UseSmartAccountReturn {
 
     try {
       // Check if the wallet is MetaMask
-      const checkIsMetaMask = typeof window !== 'undefined' && 
-        typeof window.ethereum !== 'undefined' && 
+      const checkIsMetaMask =
+        typeof window !== 'undefined' &&
+        typeof window.ethereum !== 'undefined' &&
         window.ethereum.isMetaMask;
-      
+
       setIsMetaMask(checkIsMetaMask);
-      
+
       // Check if the wallet client has the required signing methods
       const hasSignMessage = typeof walletClient.signMessage === 'function';
       const hasSignTypedData = typeof walletClient.signTypedData === 'function';
-      
+
       setIsWalletCompatible(hasSignMessage && hasSignTypedData && checkIsMetaMask);
-      
+
       if (!checkIsMetaMask) {
         console.warn('Connected wallet is not MetaMask. Smart account creation requires MetaMask.');
         toast({
           title: 'MetaMask Required',
-          description: 'Please connect with MetaMask to create a smart account and use delegation features.',
+          description:
+            'Please connect with MetaMask to create a smart account and use delegation features.',
           variant: 'destructive',
         });
       } else if (!hasSignMessage || !hasSignTypedData) {
-        console.warn('MetaMask does not support required signing methods for smart account creation');
+        console.warn(
+          'MetaMask does not support required signing methods for smart account creation'
+        );
         toast({
           title: 'MetaMask Configuration Issue',
-          description: 'Your wallet does not support required signing methods. This may happen with hardware wallets or certain wallet types.',
+          description:
+            'Your wallet does not support required signing methods. This may happen with hardware wallets or certain wallet types.',
           variant: 'destructive',
         });
       }
@@ -81,8 +83,16 @@ export function useSmartAccount(): UseSmartAccountReturn {
 
   // Function to manually create a smart account
   const createSmartAccount = async () => {
-    if (!isConnected || !address || !isWalletCompatible || !isMetaMask || 
-        smartAccountAddress || isCreatingSmartAccount || pendingRequestRef.current || !walletClient) {
+    if (
+      !isConnected ||
+      !address ||
+      !isWalletCompatible ||
+      !isMetaMask ||
+      smartAccountAddress ||
+      isCreatingSmartAccount ||
+      pendingRequestRef.current ||
+      !walletClient
+    ) {
       return;
     }
 
@@ -90,7 +100,7 @@ export function useSmartAccount(): UseSmartAccountReturn {
       pendingRequestRef.current = true;
       setIsCreatingSmartAccount(true);
       setError(null);
-            
+
       // Create a custom account adapter that uses the wallet client for signing
       const accountAdapter = {
         address,
@@ -99,46 +109,50 @@ export function useSmartAccount(): UseSmartAccountReturn {
         },
         async signTypedData(params: any) {
           return walletClient.signTypedData(params);
-        }
+        },
       };
-      
+
       // Create the smart account using the MetaMask delegation toolkit with our adapter
       const newSmartAccount = await toMetaMaskSmartAccount({
         client: publicClient,
         implementation: Implementation.Hybrid,
         deployParams: [address, [], [], []],
-        deploySalt: "" as `0x${string}`, // Static empty salt as specified
+        deploySalt: '' as `0x${string}`, // Static empty salt as specified
         signatory: { account: accountAdapter },
       });
-      
+
       // Set the smart account address and the smart account object
       setSmartAccountAddress(newSmartAccount.address);
       setSmartAccount(newSmartAccount);
-      
-      console.log('MetaMask Smart Account created with full address:', newSmartAccount.address);
-      console.log('Smart Account details:', newSmartAccount);
+
       pendingRequestRef.current = false;
     } catch (err) {
       console.error('Error creating smart account:', err);
       const error = err instanceof Error ? err : new Error('Failed to create smart account');
       setError(error);
-      
+
       // Check if the error is related to user rejection or pending request
       const errorMessage = error.message;
-      const isUserRejection = errorMessage.toLowerCase().includes('reject') || 
-                             errorMessage.toLowerCase().includes('denied') ||
-                             errorMessage.toLowerCase().includes('cancelled');
+      const isUserRejection =
+        errorMessage.toLowerCase().includes('reject') ||
+        errorMessage.toLowerCase().includes('denied') ||
+        errorMessage.toLowerCase().includes('cancelled');
       const isPendingRequest = errorMessage.toLowerCase().includes('already pending');
-      const isSignMessageError = errorMessage.toLowerCase().includes('does not support signmessage');
-      const isSignTypedDataError = errorMessage.toLowerCase().includes('does not support signtypeddata');
-      
+      const isSignMessageError = errorMessage
+        .toLowerCase()
+        .includes('does not support signmessage');
+      const isSignTypedDataError = errorMessage
+        .toLowerCase()
+        .includes('does not support signtypeddata');
+
       if (isPendingRequest) {
         toast({
           title: 'Request Already Pending',
-          description: 'A MetaMask request is already pending. Please check your MetaMask extension and respond to the existing request.',
+          description:
+            'A MetaMask request is already pending. Please check your MetaMask extension and respond to the existing request.',
           variant: 'destructive',
         });
-        
+
         // Wait a bit and try again
         setTimeout(() => {
           pendingRequestRef.current = false;
@@ -146,15 +160,16 @@ export function useSmartAccount(): UseSmartAccountReturn {
       } else if (isSignMessageError || isSignTypedDataError) {
         toast({
           title: 'Wallet Not Compatible',
-          description: 'Your wallet does not support required signing methods. This may happen with hardware wallets or certain wallet types.',
+          description:
+            'Your wallet does not support required signing methods. This may happen with hardware wallets or certain wallet types.',
           variant: 'destructive',
         });
         setIsWalletCompatible(false);
       } else {
         toast({
           title: isUserRejection ? 'Request Rejected' : 'Smart Account Creation Failed',
-          description: isUserRejection 
-            ? 'You rejected the signature request. Please approve the request to create a smart account.' 
+          description: isUserRejection
+            ? 'You rejected the signature request. Please approve the request to create a smart account.'
             : errorMessage,
           variant: 'destructive',
         });
@@ -180,9 +195,8 @@ export function useSmartAccount(): UseSmartAccountReturn {
 
     // Don't auto-create smart account anymore - wait for explicit user action
     // This prevents the automatic signMessage request that was causing errors
-    
   }, [isConnected]);
-  
+
   return {
     smartAccountAddress,
     isCreatingSmartAccount,
@@ -193,4 +207,4 @@ export function useSmartAccount(): UseSmartAccountReturn {
     createSmartAccount,
     shouldCreateSmartAccount,
   };
-} 
+}
