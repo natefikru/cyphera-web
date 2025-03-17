@@ -46,7 +46,11 @@ export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
   const [timeUntilNextRequest, setTimeUntilNextRequest] = useState<number | null>(null);
 
   // Read USDC balance
-  const { data: balanceData, isLoading, refetch } = useReadContract({
+  const {
+    data: balanceData,
+    isLoading,
+    refetch,
+  } = useReadContract({
     address: USDC_CONTRACT_ADDRESS as Address,
     abi: USDC_ABI,
     functionName: 'balanceOf',
@@ -61,13 +65,11 @@ export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
   const balance = balanceData as bigint | undefined;
 
   // Format balance with 6 decimals (USDC has 6 decimals)
-  const formattedBalance = balance 
-    ? formatUnits(balance, 6)
-    : '0.00';
+  const formattedBalance = balance ? formatUnits(balance, 6) : '0.00';
 
   // Check if user can request from faucet
-  const canRequestFaucet = !lastFaucetRequest || 
-    (Date.now() - lastFaucetRequest.getTime() >= FAUCET_RATE_LIMIT_MS);
+  const canRequestFaucet =
+    !lastFaucetRequest || Date.now() - lastFaucetRequest.getTime() >= FAUCET_RATE_LIMIT_MS;
 
   // Update countdown timer
   useEffect(() => {
@@ -79,7 +81,7 @@ export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
     const interval = setInterval(() => {
       const timeLeft = FAUCET_RATE_LIMIT_MS - (Date.now() - lastFaucetRequest.getTime());
       setTimeUntilNextRequest(timeLeft > 0 ? timeLeft : null);
-      
+
       if (timeLeft <= 0) {
         clearInterval(interval);
       }
@@ -100,10 +102,12 @@ export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
     }
 
     if (!canRequestFaucet) {
-      const timeLeft = lastFaucetRequest 
-        ? Math.ceil((FAUCET_RATE_LIMIT_MS - (Date.now() - lastFaucetRequest.getTime())) / (60 * 1000))
+      const timeLeft = lastFaucetRequest
+        ? Math.ceil(
+            (FAUCET_RATE_LIMIT_MS - (Date.now() - lastFaucetRequest.getTime())) / (60 * 1000)
+          )
         : 0;
-      
+
       toast({
         title: 'Rate Limited',
         description: `You can request USDC again in ${timeLeft} minutes`,
@@ -114,7 +118,7 @@ export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
 
     try {
       setIsRequestingFaucet(true);
-      
+
       // Call our API endpoint which will then call Circle's faucet API
       const response = await fetch('/api/faucet', {
         method: 'POST',
@@ -124,6 +128,7 @@ export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
         body: JSON.stringify({
           address,
           blockchain: 'ETH-SEPOLIA',
+          usdc: true,
         }),
       });
 
@@ -140,7 +145,8 @@ export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
 
       toast({
         title: 'Success',
-        description: 'USDC tokens requested successfully. They should arrive in your wallet shortly.',
+        description:
+          'USDC tokens requested successfully. They should arrive in your wallet shortly.',
       });
 
       // Refetch balance after a short delay to allow the transaction to be processed
@@ -170,4 +176,4 @@ export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
     canRequestFaucet,
     timeUntilNextRequest,
   };
-} 
+}

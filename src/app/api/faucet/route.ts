@@ -1,100 +1,107 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-export async function POST(req: NextRequest) {
+export async function POST(request: NextRequest) {
   try {
-    const { address, blockchain } = await req.json();
+    // Parse the request body
+    const body = await request.json();
+    const { address, blockchain, usdc = true } = body;
 
+    // Validate required fields
     if (!address) {
-      return NextResponse.json(
-        { message: 'Address is required' },
-        { status: 400 }
-      );
+      return NextResponse.json({ success: false, message: 'Address is required' }, { status: 400 });
     }
 
     if (!blockchain) {
       return NextResponse.json(
-        { message: 'Blockchain is required' },
+        { success: false, message: 'Blockchain is required' },
         { status: 400 }
       );
     }
 
-    // Log the API key (masked for security)
-    const apiKey = process.env.CIRCLE_API_KEY || '';
-    
+    // Get Circle API key from environment variables
+    const apiKey = process.env.CIRCLE_API_KEY;
     if (!apiKey) {
-      console.error('CIRCLE_API_KEY is not set in environment variables');
+      console.error('CIRCLE_API_KEY is not defined in environment variables');
       return NextResponse.json(
-        { message: 'API key configuration error' },
+        { success: false, message: 'Server configuration error' },
         { status: 500 }
       );
     }
 
     // Make request to Circle API
-    const url = 'https://api.circle.com/v1/faucet/drips';
     const options = {
       method: 'POST',
       headers: {
+        Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
-        // Circle API expects Bearer format
-        'Authorization': `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
+        usdc,
         blockchain,
         address,
-        usdc: true,
       }),
     };
-    
-    try {
-      const response = await fetch(url, options);
-        
+
+    const response = await fetch('https://api.circle.com/v1/faucet/drips', options);
+
+    // Handle different response types
+    if (response.ok) {
+      let responseData;
+
+      // Check if there's a response body
       const responseText = await response.text();
-      
-      // Handle 204 No Content response (success with no body)
-      if (response.status === 204) {
-        console.log('Faucet request successful (204 No Content)');
-        return NextResponse.json({
-          success: true,
-          message: 'USDC tokens requested successfully',
-          data: {
-            address,
-            blockchain,
-          }
-        });
+      if (responseText) {
+        try {
+          responseData = JSON.parse(responseText);
+        } catch {
+          // If response is not JSON but status is OK, it's still a success
+          console.log('Response is not JSON but status is OK:', responseText);
+        }
       }
-      
-      let data;
+
+      return NextResponse.json({
+        success: true,
+        message: 'Tokens requested successfully',
+        data: responseData,
+      });
+    } else {
+      // Handle error responses
+      let errorMessage = 'Failed to request tokens from Circle API';
+      let errorData;
+
       try {
-        data = JSON.parse(responseText);
-      } catch (e) {
-        console.error('Failed to parse response as JSON:', e);
-        return NextResponse.json(
-          { message: 'Invalid response from Circle API' },
-          { status: 500 }
-        );
+        const errorResponse = await response.text();
+        if (errorResponse) {
+          try {
+            errorData = JSON.parse(errorResponse);
+            errorMessage = errorData.message || errorMessage;
+          } catch (error) {
+            console.error('Error parsing error response:', error);
+          }
+        }
+      } catch (error) {
+        console.error('Error reading error response:', error);
       }
 
-      if (!response.ok) {
-        console.error('Circle API error:', data);
-        return NextResponse.json(
-          { message: data.message || 'Failed to request from faucet' },
-          { status: response.status }
-        );
-      }
+      console.error(`Circle API error (${response.status}):`, errorMessage, errorData);
 
-      return NextResponse.json(data);
-    } catch (fetchError) {
-      console.error('Fetch error:', fetchError);
       return NextResponse.json(
-        { message: 'Error connecting to Circle API' },
-        { status: 500 }
+        {
+          success: false,
+          message: errorMessage,
+          data: errorData,
+        },
+        { status: response.status }
       );
     }
   } catch (error) {
-    console.error('Error in faucet API route:', error);
+    console.error('Unexpected error in faucet API:', error);
     return NextResponse.json(
-      { message: 'Internal server error' },
+      {
+        success: false,
+        message: error instanceof Error ? error.message : 'An unexpected error occurred',
+      },
       { status: 500 }
     );
   }
-} 
+}
