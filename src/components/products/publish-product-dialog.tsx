@@ -19,8 +19,6 @@ interface PublishProductResponse {
   message: string;
   cyphera_product_id: string;
   cyphera_product_token_id: string;
-  actalink_payment_link_id: string;
-  actalink_subscription_id: string;
 }
 
 interface PublishProductDialogProps {
