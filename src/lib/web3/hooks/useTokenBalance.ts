@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Address, formatUnits } from 'viem';
 import { useReadContract, useAccount } from 'wagmi';
-import { useToast } from '@/components/ui/use-toast';
 
 // The specific token contract address we want to check
 const TOKEN_CONTRACT_ADDRESS = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238';
@@ -59,7 +58,11 @@ export function useTokenBalance(address?: Address): UseTokenBalanceReturn {
   const [decimals, setDecimals] = useState<number>(18); // Default to 18 decimals
 
   // Read token balance
-  const { data: balanceData, isLoading: isLoadingBalance, refetch: refetchBalance } = useReadContract({
+  const {
+    data: balanceData,
+    isLoading: isLoadingBalance,
+    refetch: refetchBalance,
+  } = useReadContract({
     address: TOKEN_CONTRACT_ADDRESS as Address,
     abi: TOKEN_ABI,
     functionName: 'balanceOf',
@@ -117,9 +120,7 @@ export function useTokenBalance(address?: Address): UseTokenBalanceReturn {
   const balance = balanceData as bigint | undefined;
 
   // Format balance with the correct number of decimals
-  const formattedBalance = balance 
-    ? formatUnits(balance, decimals)
-    : '0.00';
+  const formattedBalance = balance ? formatUnits(balance, decimals) : '0.00';
 
   const isLoading = isLoadingBalance || isLoadingDecimals || isLoadingSymbol || isLoadingName;
 
@@ -131,4 +132,4 @@ export function useTokenBalance(address?: Address): UseTokenBalanceReturn {
     isLoading,
     refetch: refetchBalance,
   };
-} 
+}

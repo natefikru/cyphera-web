@@ -27,7 +27,6 @@ export async function POST(request: NextRequest) {
         { status: 500 }
       );
     }
-
     // Make request to Circle API
     const options = {
       method: 'POST',

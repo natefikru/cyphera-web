@@ -37,6 +37,37 @@ export function useSmartAccount(): UseSmartAccountReturn {
   const creationAttemptRef = useRef(false);
   const pendingRequestRef = useRef(false);
 
+  // Function to save smart account address to local storage
+  const saveSmartAccountAddress = (address: Address) => {
+    try {
+      if (typeof window !== 'undefined' && address) {
+        console.log('💾 Saving smart account address to local storage:', address);
+        window.localStorage.setItem('cyphera-smart-account-address', address);
+        window.localStorage.setItem('cyphera-wallet-address', address as string);
+      }
+    } catch (err) {
+      console.error('Failed to save smart account address to local storage:', err);
+    }
+  };
+
+  // Initialize smart account address from local storage if available
+  useEffect(() => {
+    if (!isConnected || smartAccountAddress) return;
+
+    try {
+      if (typeof window !== 'undefined') {
+        const savedAddress = window.localStorage.getItem('cyphera-smart-account-address');
+
+        if (savedAddress && savedAddress.startsWith('0x')) {
+          console.log('🔄 SMART ACCOUNT: Restored address from local storage:', savedAddress);
+          setSmartAccountAddress(savedAddress as Address);
+        }
+      }
+    } catch (err) {
+      console.error('Failed to restore smart account address from local storage:', err);
+    }
+  }, [isConnected, smartAccountAddress]);
+
   // Check if the wallet is MetaMask and supports required signing methods
   useEffect(() => {
     if (!isConnected || !walletClient) return;
@@ -61,7 +92,7 @@ export function useSmartAccount(): UseSmartAccountReturn {
         toast({
           title: 'MetaMask Required',
           description:
-            'Please connect with MetaMask to create a smart account and use delegation features.',
+            'Please connect with MetaMask to create a smart account and subscribe to the product.',
           variant: 'destructive',
         });
       } else if (!hasSignMessage || !hasSignTypedData) {
@@ -124,6 +155,24 @@ export function useSmartAccount(): UseSmartAccountReturn {
       // Set the smart account address and the smart account object
       setSmartAccountAddress(newSmartAccount.address);
       setSmartAccount(newSmartAccount);
+
+      // Save the smart account address to local storage
+      saveSmartAccountAddress(newSmartAccount.address);
+
+      console.log('✅ SMART ACCOUNT: Created Successfully:', {
+        address: newSmartAccount.address,
+        smartAccountType: typeof newSmartAccount,
+        isSmartAccountValid: !!newSmartAccount,
+      });
+
+      // Simulate delayed validation to ensure the smart account state propagates correctly
+      setTimeout(() => {
+        console.log('🔄 SMART ACCOUNT: Validation Check:', {
+          address: smartAccountAddress,
+          newAddressSet: newSmartAccount.address === smartAccountAddress,
+          hasSmartAccount: !!smartAccount,
+        });
+      }, 500);
 
       pendingRequestRef.current = false;
     } catch (err) {
@@ -196,6 +245,15 @@ export function useSmartAccount(): UseSmartAccountReturn {
     // Don't auto-create smart account anymore - wait for explicit user action
     // This prevents the automatic signMessage request that was causing errors
   }, [isConnected]);
+
+  // Add debugging log to track smart account state
+  useEffect(() => {
+    console.log('🔄 SMART ACCOUNT: State Updated:', {
+      address: smartAccountAddress,
+      hasSmartAccount: !!smartAccount,
+      smartAccountType: smartAccount ? typeof smartAccount : 'undefined',
+    });
+  }, [smartAccountAddress, smartAccount]);
 
   return {
     smartAccountAddress,

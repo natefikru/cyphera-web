@@ -1,32 +1,34 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { useAccount } from 'wagmi';
 import { Loader2 } from 'lucide-react';
-import { createAndSignDelegation, formatDelegation } from '@/lib/web3/delegation/delegation-service';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/use-toast';
 import { useSmartAccount } from '@/lib/web3/hooks/useSmartAccount';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+import { createAndSignDelegation, formatDelegation } from '@/lib/web3/delegation/utils';
+import { submitSubscription } from '@/services/cyphera-api/subscribe';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 // Client-only icon component to prevent hydration mismatches
-function ClientOnlyIcon({ icon: Icon, ...props }: { icon: any, [key: string]: any }) {
+function ClientOnlyIcon({ icon: Icon, ...props }: { icon: any; [key: string]: any }) {
   const [isMounted, setIsMounted] = useState(false);
-  
+
   useEffect(() => {
     setIsMounted(true);
   }, []);
-  
+
   if (!isMounted) {
-    return <span className={props.className || ""} />;
+    return <span className={props.className || ''} />;
   }
-  
+
   return <Icon {...props} />;
 }
 
@@ -35,141 +37,216 @@ interface DelegationButtonProps {
   disabled?: boolean;
 }
 
-// This is a mock function to get the merchant address from a product ID
-// In a real application, this would fetch the data from an API or database
-async function getMerchantAddressFromProductId(productId: string): Promise<`0x${string}`> {
-  // Mock implementation - replace with actual implementation
-  console.log(`Getting merchant address for product ID: ${productId}`);
-  // Return a mock address for now
-  return '0x1234567890123456789012345678901234567890' as `0x${string}`;
+// Function to get the Cyphera delegate address from environment variables or API
+async function getCypheraDelegateAddress(): Promise<`0x${string}`> {
+  try {
+    // Try to get the address from environment variable first
+    const delegateAddress = process.env.NEXT_PUBLIC_CYPHERA_DELEGATE_ADDRESS;
+
+    if (delegateAddress && delegateAddress.startsWith('0x')) {
+      return delegateAddress as `0x${string}`;
+    }
+
+    // If not available in environment, fetch from API
+    const response = await fetch('/api/config/delegate-address');
+    const data = await response.json();
+
+    if (!data.success || !data.address) {
+      throw new Error('Failed to get delegate address');
+    }
+
+    return data.address as `0x${string}`;
+  } catch (error) {
+    console.error('Error getting delegate address:', error);
+    // No fallback - throw an error if the delegate address is not configured
+    throw new Error('Cyphera delegate address is not configured. Please contact support.');
+  }
 }
 
-export function DelegationButton({ productId, disabled }: DelegationButtonProps) {
-  const { address, isConnected } = useAccount();
+export function DelegationButton({ productId, disabled = false }: DelegationButtonProps) {
+  const { isConnected, address } = useAccount();
   const { smartAccount, smartAccountAddress, isWalletCompatible, isMetaMask } = useSmartAccount();
-  const [isCreatingDelegation, setIsCreatingDelegation] = useState(false);
-  const [signedDelegation, setSignedDelegation] = useState<string | null>(null);
   const [showDelegationDialog, setShowDelegationDialog] = useState(false);
-  const [signingStage, setSigningStage] = useState<'idle' | 'creating' | 'signing' | 'complete'>('idle');
-  const { toast } = useToast();
-  const pendingRequestRef = useRef(false);
+  const [signedDelegation, setSignedDelegation] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
+  const [subscriptionSuccessful, setSubscriptionSuccessful] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
+  const [currentStatus, setCurrentStatus] = useState<
+    'idle' | 'creating' | 'signing' | 'subscribing' | 'complete'
+  >('idle');
+  const { toast } = useToast();
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  // Monitor smart account changes
+  useEffect(() => {
+    console.log('👀 DELEGATION: Smart Account State:', {
+      smartAccountAddress,
+      hasSmartAccount: !!smartAccount,
+      smartAccountType: smartAccount ? typeof smartAccount : 'undefined',
+    });
+  }, [smartAccount, smartAccountAddress]);
+
   async function handleCreateDelegation() {
-    if (pendingRequestRef.current) {
+    console.log('🔍 DELEGATION: Button Clicked - Debug Info:', {
+      isConnected,
+      address,
+      isWalletCompatible,
+      smartAccountAddress,
+      smartAccount: smartAccount ? 'Present' : 'Not Present',
+      smartAccountType: smartAccount ? typeof smartAccount : 'undefined',
+    });
+
+    // Check if request is already pending
+    if (isBusy) {
       toast({
-        title: 'Request Already Pending',
-        description: 'A MetaMask request is already pending. Please check your MetaMask extension.',
+        title: 'Please wait',
+        description: 'A request is already being processed.',
         variant: 'destructive',
       });
       return;
     }
 
+    // Check if wallet is connected
     if (!isConnected || !address) {
       toast({
-        title: 'Wallet Not Connected',
-        description: 'Please connect your wallet first.',
+        title: 'Wallet not connected',
+        description: 'Please connect your wallet to subscribe to this product.',
         variant: 'destructive',
       });
       return;
     }
 
-    if (!isMetaMask) {
-      toast({
-        title: 'MetaMask Required',
-        description: 'Please connect with MetaMask to use delegation features.',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    if (!isWalletCompatible) {
-      toast({
-        title: 'Wallet Not Compatible',
-        description: 'Your wallet does not support message signing. This may happen with hardware wallets or certain wallet types.',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    if (!smartAccountAddress && isWalletCompatible) {
-      toast({
-        title: 'Smart Account Not Ready',
-        description: 'Please wait for your MetaMask smart account to be created.',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    let error: Error | null = null;
-    
     try {
-      pendingRequestRef.current = true;
-      setIsCreatingDelegation(true);
-      setSigningStage('creating');
-      
-      // Get the merchant address from the product ID
-      const targetAddress = await getMerchantAddressFromProductId(productId);
-      
-      // Create the delegation with the correct parameters
-      const delegation = await createAndSignDelegation(
-        { address },
-        targetAddress,
-        smartAccount
-      );
-      
-      if (!delegation) {
-        throw new Error('Failed to create delegation');
-      }
-      
-      // Format the delegation for display
-      const formattedDelegation = formatDelegation(delegation);
-      setSignedDelegation(formattedDelegation);
-      
-      // Show the delegation dialog
-      setShowDelegationDialog(true);
-      setSigningStage('complete');
-      
-      toast({
-        title: 'Delegation Created',
-        description: 'Your delegation has been created successfully.',
-      });
-    } catch (err) {
-      console.error('Error creating delegation:', err);
-      error = err instanceof Error ? err : new Error('Failed to create delegation');
-      
-      // Check if the error is related to user rejection or pending request
-      const errorMessage = error.message.toLowerCase();
-      const isUserRejection = errorMessage.includes('reject') || 
-                             errorMessage.includes('denied') ||
-                             errorMessage.includes('cancelled');
-      const isPendingRequest = errorMessage.includes('already pending');
-      
-      if (isPendingRequest) {
+      setIsBusy(true);
+      setCurrentStatus('creating');
+
+      // Check for smart account address
+      if (!smartAccountAddress) {
+        console.error('❌ DELEGATION: Smart account address not available');
         toast({
-          title: 'Request Already Pending',
-          description: 'A MetaMask request is already pending. Please check your MetaMask extension and respond to the existing request.',
+          title: 'Smart Account Not Ready',
+          description: 'Please wait for your smart account to be created or try again later.',
           variant: 'destructive',
+        });
+        setIsBusy(false);
+        setCurrentStatus('idle');
+        return;
+      }
+
+      // Handle case where address exists but smartAccount object is missing
+      if (!smartAccount) {
+        console.warn(
+          '⚠️ DELEGATION: Smart account object not available, but address is present. Using simplified subscription without delegation.'
+        );
+        await handleSimplifiedSubscription();
+        return;
+      }
+
+      // Proceed with delegation if we have the full smart account
+      const delegateAddress = await getCypheraDelegateAddress();
+      console.log(`📝 DELEGATION: Creating delegation to ${delegateAddress}`);
+
+      const delegation = await createAndSignDelegation(smartAccount, delegateAddress);
+
+      setSignedDelegation(formatDelegation(delegation));
+      console.log('✅ DELEGATION: Created delegation successfully:', delegation);
+
+      // Now submit the subscription with delegation
+      setCurrentStatus('subscribing');
+      console.log('📤 DELEGATION: Submitting subscription with delegation');
+
+      const subscriptionResult = await submitSubscription(
+        productId,
+        delegation,
+        smartAccountAddress
+      );
+
+      console.log('📥 DELEGATION: Subscription result:', subscriptionResult);
+
+      if (subscriptionResult.success) {
+        setCurrentStatus('complete');
+        setShowDelegationDialog(true);
+        setSubscriptionSuccessful(true);
+        toast({
+          title: 'Subscription created!',
+          description: 'You have successfully subscribed to this product.',
         });
       } else {
-        toast({
-          title: isUserRejection ? 'Request Rejected' : 'Delegation Failed',
-          description: isUserRejection 
-            ? 'You rejected the signature request. Please approve the request to create a delegation.' 
-            : error.message,
-          variant: 'destructive',
-        });
+        throw new Error(subscriptionResult.message || 'Failed to create subscription');
       }
+    } catch (error) {
+      console.error('❌ DELEGATION: Error in delegation process:', error);
+      toast({
+        title: 'Subscription failed',
+        description: error instanceof Error ? error.message : 'An unexpected error occurred',
+        variant: 'destructive',
+      });
     } finally {
-      setIsCreatingDelegation(false);
-      // Only reset pending request if it's not a "request already pending" error
-      if (!error || !error.message.toLowerCase().includes('already pending')) {
-        pendingRequestRef.current = false;
+      setIsBusy(false);
+    }
+  }
+
+  // Handle subscription without delegation when smartAccount is not available
+  async function handleSimplifiedSubscription() {
+    try {
+      setCurrentStatus('subscribing');
+      console.log('🧩 DELEGATION: Attempting simplified subscription without delegation object');
+
+      // Create a product token ID
+      const productTokenId = `${productId}-token-default`;
+
+      // Create a simplified subscription request
+      const subscriptionPayload = {
+        subscriber_address: smartAccountAddress,
+        product_token_id: productTokenId,
+        // No delegation field provided
+      };
+
+      console.log('📤 DELEGATION: Sending simplified subscription request:', subscriptionPayload);
+
+      // Call the regular subscription endpoint
+      const response = await fetch(`/api/public/products/${productId}/subscribe`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(subscriptionPayload),
+      });
+
+      if (!response.ok) {
+        console.error('❌ DELEGATION: Subscription request failed with status:', response.status);
+        const errorText = await response.text();
+        console.error('Error response:', errorText);
+        throw new Error(`Subscription request failed with status ${response.status}`);
       }
+
+      const subscriptionResult = await response.json();
+      console.log('📥 DELEGATION: Received subscription response:', subscriptionResult);
+
+      if (subscriptionResult.success) {
+        setCurrentStatus('complete');
+        setShowDelegationDialog(true);
+        setSubscriptionSuccessful(true);
+        toast({
+          title: 'Subscription created!',
+          description: 'You have successfully subscribed to this product.',
+        });
+      } else {
+        throw new Error(subscriptionResult.message || 'Failed to create subscription');
+      }
+    } catch (error) {
+      console.error('❌ DELEGATION: Error creating simplified subscription:', error);
+      toast({
+        title: 'Subscription failed',
+        description: error instanceof Error ? error.message : 'An unexpected error occurred',
+        variant: 'destructive',
+      });
+      setCurrentStatus('idle');
+    } finally {
+      setIsBusy(false);
     }
   }
 
@@ -181,32 +258,37 @@ export function DelegationButton({ productId, disabled }: DelegationButtonProps)
             <div>
               <Button
                 onClick={handleCreateDelegation}
-                disabled={disabled || isCreatingDelegation || (!smartAccountAddress && isWalletCompatible) || !isConnected || !isWalletCompatible || !isMetaMask || pendingRequestRef.current}
-                variant="secondary"
+                disabled={disabled || isBusy}
+                variant="default"
+                className="w-full py-6 text-base"
                 suppressHydrationWarning
               >
-                {isCreatingDelegation ? (
+                {isBusy ? (
                   <>
-                    {mounted && <ClientOnlyIcon icon={Loader2} className="mr-2 h-4 w-4 animate-spin" />}
+                    {mounted && (
+                      <ClientOnlyIcon icon={Loader2} className="mr-2 h-4 w-4 animate-spin" />
+                    )}
                     <span suppressHydrationWarning>
-                      {signingStage === 'creating'
+                      {currentStatus === 'creating'
                         ? 'Creating Delegation...'
-                        : signingStage === 'signing'
-                        ? 'Waiting for MetaMask...'
-                        : 'Processing...'}
+                        : currentStatus === 'signing'
+                          ? 'Waiting for MetaMask...'
+                          : currentStatus === 'subscribing'
+                            ? 'Creating Subscription...'
+                            : 'Processing...'}
                     </span>
                   </>
                 ) : (
                   <span suppressHydrationWarning>
                     {!isConnected
-                      ? 'Connect Wallet to Delegate'
+                      ? 'Connect Wallet to Subscribe'
                       : !isMetaMask
-                      ? 'MetaMask Required'
-                      : !isWalletCompatible
-                      ? 'Wallet Not Compatible'
-                      : !smartAccountAddress
-                      ? 'Delegate Payment'
-                      : 'Delegate Payment'}
+                        ? 'MetaMask Required'
+                        : !isWalletCompatible
+                          ? 'Wallet Not Compatible'
+                          : !smartAccountAddress
+                            ? 'Subscribe'
+                            : 'Subscribe'}
                   </span>
                 )}
               </Button>
@@ -215,16 +297,16 @@ export function DelegationButton({ productId, disabled }: DelegationButtonProps)
           <TooltipContent>
             <p>
               {!isConnected
-                ? 'Connect your wallet to delegate payment'
+                ? 'Connect your wallet to subscribe to the product'
                 : !isMetaMask
-                ? 'MetaMask is required for delegation'
-                : !isWalletCompatible
-                ? 'Your wallet does not support message signing'
-                : !smartAccountAddress
-                ? 'Create a smart account first'
-                : isCreatingDelegation
-                ? 'Creating delegation...'
-                : 'Delegate payment to someone else'}
+                  ? 'MetaMask is required for delegation'
+                  : !isWalletCompatible
+                    ? 'Your wallet does not support message signing'
+                    : !smartAccountAddress
+                      ? 'Create a smart account first'
+                      : isBusy
+                        ? 'Subscribing to product...'
+                        : 'Subscribe to product'}
             </p>
           </TooltipContent>
         </Tooltip>
@@ -234,9 +316,13 @@ export function DelegationButton({ productId, disabled }: DelegationButtonProps)
         <Dialog open={showDelegationDialog} onOpenChange={setShowDelegationDialog}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle>Delegation Created</DialogTitle>
+              <DialogTitle>
+                {subscriptionSuccessful ? 'Subscription Created' : 'Delegation Created'}
+              </DialogTitle>
               <DialogDescription>
-                Share this delegation link with someone else to let them pay for this product.
+                {subscriptionSuccessful
+                  ? 'Your subscription has been created successfully. You can share this delegation link if you want someone else to pay for this product.'
+                  : 'Share this delegation link with someone else to let them pay for this product.'}
               </DialogDescription>
             </DialogHeader>
             <div className="flex flex-col space-y-4">
@@ -260,4 +346,4 @@ export function DelegationButton({ productId, disabled }: DelegationButtonProps)
       )}
     </>
   );
-} 
+}

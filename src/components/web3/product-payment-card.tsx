@@ -1,24 +1,25 @@
 'use client';
 
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { formatProductType } from '@/lib/utils/products';
-import { useAccount, useChainId, useConnect } from 'wagmi';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardFooter,
+} from '@/components/ui/card';
+import { useAccount } from 'wagmi';
 import { Button } from '@/components/ui/button';
-import Image from 'next/image';
 import { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
-import { Coins, Loader2, AlertTriangle, Copy, Check, ExternalLink, RefreshCw } from 'lucide-react';
+import { Loader2, AlertTriangle, Copy, Check, ExternalLink, RefreshCw } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
-import { SUPPORTED_CHAIN_IDS, config } from '@/lib/web3/config';
-import { formatPrice } from '@/lib/utils/format';
 import { DelegationButton } from '@/components/web3/delegation-button';
 import { useSmartAccount } from '@/lib/web3/hooks/useSmartAccount';
 import { useTokenBalance } from '@/lib/web3/hooks/useTokenBalance';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import dynamic from 'next/dynamic';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { Product } from '@/types/product';
 import { formatEther } from 'viem';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useUSDCBalance } from '@/lib/web3/hooks/useUSDCBalance';
@@ -26,22 +27,22 @@ import { formatDistanceToNow } from 'date-fns';
 
 // Dynamically import the ConnectWalletButton with SSR disabled
 const ConnectWalletButton = dynamic(
-  () => import('@/components/web3/connect-wallet-button').then(mod => mod.ConnectWalletButton),
+  () => import('@/components/web3/connect-wallet-button').then((mod) => mod.ConnectWalletButton),
   { ssr: false }
 );
 
 // Client-only icon component to prevent hydration mismatches
-function ClientOnlyIcon({ icon: Icon, ...props }: { icon: any, [key: string]: any }) {
+function ClientOnlyIcon({ icon: Icon, ...props }: { icon: any; [key: string]: any }) {
   const [isMounted, setIsMounted] = useState(false);
-  
+
   useEffect(() => {
     setIsMounted(true);
   }, []);
-  
+
   if (!isMounted) {
-    return <span className={cn("inline-block", props.className)} />;
+    return <span className={cn('inline-block', props.className)} />;
   }
-  
+
   return <Icon {...props} />;
 }
 
@@ -80,12 +81,12 @@ interface ProductPaymentCardProps {
 
 export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
   const { isConnected } = useAccount();
-  const { 
-    smartAccountAddress, 
-    isCreatingSmartAccount, 
-    isWalletCompatible, 
+  const {
+    smartAccountAddress,
+    isCreatingSmartAccount,
+    isWalletCompatible,
     isMetaMask,
-    createSmartAccount 
+    createSmartAccount,
   } = useSmartAccount();
   const {
     formattedBalance,
@@ -97,20 +98,13 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
     lastFaucetRequest,
     timeUntilNextRequest,
   } = useUSDCBalance(smartAccountAddress || undefined);
-  
-  // Add token balance hook
-  const {
-    formattedBalance: tokenFormattedBalance,
-    tokenSymbol,
-    tokenName,
-    isLoading: isLoadingTokenBalance,
-    refetch: refetchTokenBalance,
-  } = useTokenBalance(smartAccountAddress || undefined);
-  
-  const [paymentOption, setPaymentOption] = useState<'credit-card' | 'crypto'>('crypto');
+
+  // We keep the hook call but don't use its return values
+  useTokenBalance(smartAccountAddress || undefined);
+
   const [isCopied, setIsCopied] = useState(false);
   const { toast } = useToast();
-  
+
   // Add state to handle hydration
   const [isMounted, setIsMounted] = useState(false);
 
@@ -119,11 +113,17 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
     setIsMounted(true);
   }, []);
 
-  const handleImageError = (tokenId: string) => {
-    // Implementation of handleImageError function
-  };
+  // Debug logs for the card state
+  useEffect(() => {
+    console.log('🧾 Product Payment Card - Smart Account State:', {
+      isConnected,
+      smartAccountAddress,
+      isCreatingSmartAccount,
+      isWalletCompatible,
+      isMetaMask,
+    });
+  }, [isConnected, smartAccountAddress, isCreatingSmartAccount, isWalletCompatible, isMetaMask]);
 
-  const price = product.paymentOptions?.[0]?.price || 0;
   const currency = product.paymentOptions?.[0]?.currency || 'ETH';
 
   const formatPrice = () => {
@@ -143,12 +143,12 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
     // First check product.interval
     const interval = product.interval || product.paymentOptions?.[0]?.interval;
     const count = product.interval_count || product.paymentOptions?.[0]?.interval_count || 1;
-    
+
     if (!interval) return 'One-time payment';
 
     // Format the interval in a user-friendly way
     const intervalLower = interval.toLowerCase();
-    
+
     // Special case for 5mins interval
     if (intervalLower === '5mins') {
       if (count === 1) {
@@ -157,7 +157,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
         return `${count} billing periods (5 min each)`;
       }
     }
-    
+
     // Handle other interval types
     if (count === 1) {
       // For single interval periods
@@ -168,43 +168,35 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
       return intervalLower;
     } else {
       // For multiple interval periods
-      if (intervalLower === 'day' || intervalLower === 'daily') 
-        return `${count} days`;
-      if (intervalLower === 'week' || intervalLower === 'weekly') 
-        return `${count} weeks`;
-      if (intervalLower === 'month' || intervalLower === 'monthly') 
-        return `${count} months`;
-      if (intervalLower === 'year' || intervalLower === 'yearly') 
-        return `${count} years`;
+      if (intervalLower === 'day' || intervalLower === 'daily') return `${count} days`;
+      if (intervalLower === 'week' || intervalLower === 'weekly') return `${count} weeks`;
+      if (intervalLower === 'month' || intervalLower === 'monthly') return `${count} months`;
+      if (intervalLower === 'year' || intervalLower === 'yearly') return `${count} years`;
       return `${count} ${intervalLower} periods`;
     }
   };
 
   const copyToClipboard = (text: string) => {
     if (!text) return;
-    
-    navigator.clipboard.writeText(text)
+
+    navigator.clipboard
+      .writeText(text)
       .then(() => {
         setIsCopied(true);
         toast({
-          title: "Address Copied",
-          description: "Smart account address copied to clipboard",
+          title: 'Address Copied',
+          description: 'Smart account address copied to clipboard',
         });
         setTimeout(() => setIsCopied(false), 2000);
       })
-      .catch(err => {
+      .catch((err) => {
         console.error('Failed to copy: ', err);
         toast({
-          title: "Copy Failed",
-          description: "Could not copy address to clipboard",
-          variant: "destructive",
+          title: 'Copy Failed',
+          description: 'Could not copy address to clipboard',
+          variant: 'destructive',
         });
       });
-  };
-
-  const formatAddressForDisplay = (address: string | null) => {
-    if (!address) return '';
-    return `${address.substring(0, 6)}...${address.substring(address.length - 4)}`;
   };
 
   const getExplorerUrl = (address: string | null) => {
@@ -216,10 +208,10 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
   // Format time until next request
   const formatTimeRemaining = () => {
     if (!timeUntilNextRequest) return null;
-    
+
     const minutes = Math.floor(timeUntilNextRequest / (60 * 1000));
     const seconds = Math.floor((timeUntilNextRequest % (60 * 1000)) / 1000);
-    
+
     return `${minutes}m ${seconds}s`;
   };
 
@@ -231,7 +223,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
   // Get network name from product
   const getNetworkName = () => {
     // Always return Ethereum Sepolia for clarity
-    return "Ethereum Sepolia";
+    return 'Ethereum Sepolia';
   };
 
   // If not mounted yet, render a simplified version for SSR
@@ -252,7 +244,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
               <div className="font-medium">Price</div>
               <div className="font-medium">{formatPrice()}</div>
             </div>
-            {(product.interval || (product.paymentOptions && product.paymentOptions[0]?.interval)) ? (
+            {product.interval || (product.paymentOptions && product.paymentOptions[0]?.interval) ? (
               <div className="flex items-center justify-between">
                 <div className="font-medium">Subscription</div>
                 <Badge variant="secondary" className="font-normal px-3 py-1">
@@ -273,9 +265,9 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                 {getNetworkName()}
               </Badge>
             </div>
-            
+
             <Separator className="my-4" />
-            
+
             <div className="space-y-4">
               <div className="text-sm text-muted-foreground">
                 Connect your wallet to continue with the purchase.
@@ -283,9 +275,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
             </div>
           </div>
         </CardContent>
-        <CardFooter className="flex justify-center">
-          {/* No buttons in SSR version */}
-        </CardFooter>
+        <CardFooter className="flex justify-center">{/* No buttons in SSR version */}</CardFooter>
       </Card>
     );
   }
@@ -294,7 +284,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
     <Card className="w-full max-w-md mx-auto">
       <CardHeader>
         <CardTitle>Complete your purchase</CardTitle>
-        <CardDescription>Choose your preferred payment method</CardDescription>
+        <CardDescription></CardDescription>
       </CardHeader>
       <CardContent>
         <div className="space-y-4 py-4">
@@ -306,7 +296,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
             <div className="font-medium">Price</div>
             <div className="font-medium">{formatPrice()}</div>
           </div>
-          {(product.interval || (product.paymentOptions && product.paymentOptions[0]?.interval)) ? (
+          {product.interval || (product.paymentOptions && product.paymentOptions[0]?.interval) ? (
             <div className="flex items-center justify-between">
               <div className="font-medium">Subscription</div>
               <Badge variant="secondary" className="font-normal px-3 py-1">
@@ -327,9 +317,9 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
               {getNetworkName()}
             </Badge>
           </div>
-          
+
           <Separator className="my-4" />
-          
+
           {!isConnected ? (
             <div className="space-y-4">
               <div className="w-full">
@@ -348,41 +338,43 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
             <div className="flex items-center space-x-2 rounded-md border p-4">
               <ClientOnlyIcon icon={AlertTriangle} className="h-5 w-5 text-amber-500" />
               <div className="text-sm">
-                <p>Your wallet does not support message signing, which is required for smart account creation and delegation.</p>
+                <p>
+                  Your wallet does not support message signing, which is required for smart account
+                  creation and delegation.
+                </p>
                 <p>This may happen with hardware wallets or certain wallet types.</p>
               </div>
             </div>
           ) : !smartAccountAddress && !isCreatingSmartAccount ? (
             <div className="space-y-4">
               <div className="text-sm text-muted-foreground">
-                A smart account is required to use delegation features.
+                A smart account is required to subscribe to the product.
               </div>
-              <Button 
-                onClick={createSmartAccount}
-                className="w-full py-6 text-base"
-              >
+              <Button onClick={createSmartAccount} className="w-full py-6 text-base">
                 Connect Smart Account
               </Button>
             </div>
           ) : isCreatingSmartAccount ? (
             <div className="flex items-center justify-center space-x-2 py-2">
-              <ClientOnlyIcon icon={Loader2} className="h-4 w-4 animate-spin" />
-              <div className="text-sm">Creating smart account...</div>
+              <span className="mr-2 h-4 w-4">
+                {isMounted && <ClientOnlyIcon icon={Loader2} className="animate-spin" />}
+              </span>
+              Creating Smart Account...
             </div>
           ) : (
             <div className="space-y-4">
               <div className="text-sm text-muted-foreground">
-                Your smart account has been created. You can now delegate payment to someone else or proceed with the purchase.
+                Your smart account has been created. You can now Subscribe to the product.
               </div>
-              
+
               <div className="rounded-md border bg-muted/50 p-4">
                 <div className="flex items-center justify-between mb-2">
                   <div className="text-sm font-medium">Smart Account:</div>
                   <div className="flex items-center space-x-2">
-                    <Button 
-                      variant="ghost" 
-                      size="icon" 
-                      className="h-6 w-6" 
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6"
                       onClick={() => copyToClipboard(smartAccountAddress || '')}
                     >
                       {isCopied ? (
@@ -391,10 +383,10 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                         <ClientOnlyIcon icon={Copy} className="h-3 w-3" />
                       )}
                     </Button>
-                    
-                    <a 
-                      href={getExplorerUrl(smartAccountAddress)} 
-                      target="_blank" 
+
+                    <a
+                      href={getExplorerUrl(smartAccountAddress)}
+                      target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex"
                     >
@@ -408,7 +400,10 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                   <TooltipProvider>
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <span className="font-mono text-sm truncate max-w-[200px]" suppressHydrationWarning>
+                        <span
+                          className="font-mono text-sm truncate max-w-[200px]"
+                          suppressHydrationWarning
+                        >
                           {smartAccountAddress}
                         </span>
                       </TooltipTrigger>
@@ -419,7 +414,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                   </TooltipProvider>
                 </div>
               </div>
-              
+
               {/* Single Balance Card */}
               <div className="rounded-md border bg-muted/50 p-4">
                 {/* USDC Balance */}
@@ -434,25 +429,23 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                       disabled={isLoadingBalance}
                       title="Refresh USDC balance"
                     >
-                      <ClientOnlyIcon 
-                        icon={RefreshCw} 
-                        className={`h-3 w-3 ${isLoadingBalance ? 'animate-spin' : ''}`} 
+                      <ClientOnlyIcon
+                        icon={RefreshCw}
+                        className={`h-3 w-3 ${isLoadingBalance ? 'animate-spin' : ''}`}
                       />
                     </Button>
                   </div>
-                  <div className="text-xl font-bold" suppressHydrationWarning>{formattedBalance} USDC</div>
+                  <div className="text-xl font-bold" suppressHydrationWarning>
+                    {formattedBalance} USDC
+                  </div>
                 </div>
-                
+
                 <Separator className="my-4" />
-                
+
                 {/* Faucet Request Button */}
                 <div>
                   {isRequestingFaucet ? (
-                    <Button
-                      size="sm"
-                      className="w-full"
-                      disabled={true}
-                    >
+                    <Button size="sm" className="w-full" disabled={true}>
                       <ClientOnlyIcon icon={Loader2} className="mr-2 h-3 w-3 animate-spin" />
                       Requesting USDC...
                     </Button>
@@ -466,13 +459,22 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                       Request USDC from Faucet
                     </Button>
                   ) : null}
-                  
+
                   {lastFaucetRequest && (
-                    <div className="text-xs text-muted-foreground text-center mt-2" suppressHydrationWarning>
+                    <div
+                      className="text-xs text-muted-foreground text-center mt-2"
+                      suppressHydrationWarning
+                    >
                       {!canRequestFaucet && timeUntilNextRequest ? (
-                        <>Available again in <span suppressHydrationWarning>{formatTimeRemaining()}</span></>
+                        <>
+                          Available again in{' '}
+                          <span suppressHydrationWarning>{formatTimeRemaining()}</span>
+                        </>
                       ) : (
-                        <>Last request: {formatDistanceToNow(lastFaucetRequest, { addSuffix: true })}</>
+                        <>
+                          Last request:{' '}
+                          {formatDistanceToNow(lastFaucetRequest, { addSuffix: true })}
+                        </>
                       )}
                     </div>
                   )}
@@ -482,12 +484,23 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
           )}
         </div>
       </CardContent>
-      <CardFooter className="flex justify-center">
+      <CardFooter className="w-full">
         {isConnected && smartAccountAddress && (
-          <DelegationButton 
-            disabled={!isConnected || !smartAccountAddress || !isWalletCompatible || !isMetaMask} 
-            productId={product.id} 
-          />
+          <div className="w-full">
+            <DelegationButton disabled={isCreatingSmartAccount} productId={product.id} />
+          </div>
+        )}
+
+        {isConnected && !smartAccountAddress && !isCreatingSmartAccount && (
+          <div className="w-full">
+            <Button
+              onClick={createSmartAccount}
+              className="w-full py-6 text-base"
+              disabled={!isWalletCompatible || !isMetaMask}
+            >
+              Connect Smart Account
+            </Button>
+          </div>
         )}
       </CardFooter>
     </Card>
