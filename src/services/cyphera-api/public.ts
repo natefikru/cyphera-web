@@ -1,6 +1,7 @@
 import type { PublicProductResponse } from '@/types/api';
 import { ProductType } from '@/lib/constants/products';
 import { CypheraAPI } from './api';
+
 interface PaymentOption {
   id: string;
   network: {

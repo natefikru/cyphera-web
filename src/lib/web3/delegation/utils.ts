@@ -1,5 +1,4 @@
 import { type Hex, toHex, type Address } from 'viem';
-import { randomBytes } from 'crypto';
 import {
   createRootDelegation,
   MetaMaskSmartAccount,
@@ -12,7 +11,26 @@ import {
  * @returns A hex string
  */
 export function createSalt(): Hex {
-  return toHex(randomBytes(8));
+  // Check if window is defined (browser environment)
+  if (typeof window !== 'undefined' && window.crypto) {
+    // Use browser's native crypto API
+    const array = new Uint8Array(8);
+    window.crypto.getRandomValues(array);
+    return toHex(array);
+  } else {
+    // Fallback for non-browser environments or when crypto API is unavailable
+    // Generate a deterministic but random-looking value based on current time
+    const timestamp = Date.now().toString();
+    // Create a simple hash of the timestamp
+    let hash = 0;
+    for (let i = 0; i < timestamp.length; i++) {
+      hash = (hash << 5) - hash + timestamp.charCodeAt(i);
+      hash = hash & hash; // Convert to 32bit integer
+    }
+    // Convert to hex string of appropriate length
+    const hexHash = Math.abs(hash).toString(16).padStart(16, '0');
+    return `0x${hexHash}` as Hex;
+  }
 }
 
 /**
@@ -72,14 +90,15 @@ export async function createAndSignDelegation(
  * @returns A formatted string representation of the delegation
  */
 export function formatDelegation(delegation: MetaMaskDelegationStruct): string {
-  return JSON.stringify(
-    {
-      ...delegation,
-      salt: delegation.salt.toString(),
-    },
-    null,
-    2
-  );
+  // Custom replacer function to handle BigInt serialization
+  const replacer = (key: string, value: any) => {
+    if (typeof value === 'bigint') {
+      return value.toString();
+    }
+    return value;
+  };
+
+  return JSON.stringify(delegation, replacer, 2);
 }
 
 /**

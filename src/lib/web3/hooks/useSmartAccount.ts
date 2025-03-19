@@ -36,12 +36,12 @@ export function useSmartAccount(): UseSmartAccountReturn {
   const { toast } = useToast();
   const creationAttemptRef = useRef(false);
   const pendingRequestRef = useRef(false);
+  const recoveryAttemptedRef = useRef(false);
 
   // Function to save smart account address to local storage
   const saveSmartAccountAddress = (address: Address) => {
     try {
       if (typeof window !== 'undefined' && address) {
-        console.log('💾 Saving smart account address to local storage:', address);
         window.localStorage.setItem('cyphera-smart-account-address', address);
         window.localStorage.setItem('cyphera-wallet-address', address as string);
       }
@@ -50,23 +50,82 @@ export function useSmartAccount(): UseSmartAccountReturn {
     }
   };
 
+  // Helper function to create account adapter
+  const createAccountAdapter = (walletAddress: Address, client: any) => {
+    if (!client) return null;
+
+    return {
+      address: walletAddress,
+      async signMessage(params: { message: SignableMessage }) {
+        return client.signMessage(params);
+      },
+      async signTypedData(params: any) {
+        return client.signTypedData(params);
+      },
+    };
+  };
+
+  // Function to recover smart account from address
+  const recoverSmartAccount = async (savedAddress: Address) => {
+    if (
+      !isConnected ||
+      !address ||
+      !walletClient ||
+      !savedAddress ||
+      recoveryAttemptedRef.current
+    ) {
+      return null;
+    }
+
+    recoveryAttemptedRef.current = true;
+
+    try {
+      // Create a custom account adapter for the current wallet
+      const accountAdapter = createAccountAdapter(address, walletClient);
+
+      if (!accountAdapter) {
+        return null;
+      }
+
+      // Create the smart account using the MetaMask delegation toolkit with our adapter
+      const recoveredSmartAccount = await toMetaMaskSmartAccount({
+        client: publicClient,
+        implementation: Implementation.Hybrid,
+        deployParams: [address, [], [], []],
+        deploySalt: '' as `0x${string}`, // Static empty salt as specified
+        signatory: { account: accountAdapter },
+      });
+
+      return recoveredSmartAccount;
+    } catch (err) {
+      console.error('Failed to recover smart account:', err);
+      return null;
+    }
+  };
+
   // Initialize smart account address from local storage if available
   useEffect(() => {
-    if (!isConnected || smartAccountAddress) return;
+    if (!isConnected || smartAccountAddress || !walletClient) return;
 
     try {
       if (typeof window !== 'undefined') {
         const savedAddress = window.localStorage.getItem('cyphera-smart-account-address');
 
         if (savedAddress && savedAddress.startsWith('0x')) {
-          console.log('🔄 SMART ACCOUNT: Restored address from local storage:', savedAddress);
           setSmartAccountAddress(savedAddress as Address);
+
+          // Also attempt to recover the smart account object
+          recoverSmartAccount(savedAddress as Address).then((recoveredAccount) => {
+            if (recoveredAccount) {
+              setSmartAccount(recoveredAccount);
+            }
+          });
         }
       }
     } catch (err) {
       console.error('Failed to restore smart account address from local storage:', err);
     }
-  }, [isConnected, smartAccountAddress]);
+  }, [isConnected, smartAccountAddress, walletClient]);
 
   // Check if the wallet is MetaMask and supports required signing methods
   useEffect(() => {
@@ -133,15 +192,11 @@ export function useSmartAccount(): UseSmartAccountReturn {
       setError(null);
 
       // Create a custom account adapter that uses the wallet client for signing
-      const accountAdapter = {
-        address,
-        async signMessage(params: { message: SignableMessage }) {
-          return walletClient.signMessage(params);
-        },
-        async signTypedData(params: any) {
-          return walletClient.signTypedData(params);
-        },
-      };
+      const accountAdapter = createAccountAdapter(address, walletClient);
+
+      if (!accountAdapter) {
+        throw new Error('Failed to create account adapter');
+      }
 
       // Create the smart account using the MetaMask delegation toolkit with our adapter
       const newSmartAccount = await toMetaMaskSmartAccount({
@@ -158,21 +213,6 @@ export function useSmartAccount(): UseSmartAccountReturn {
 
       // Save the smart account address to local storage
       saveSmartAccountAddress(newSmartAccount.address);
-
-      console.log('✅ SMART ACCOUNT: Created Successfully:', {
-        address: newSmartAccount.address,
-        smartAccountType: typeof newSmartAccount,
-        isSmartAccountValid: !!newSmartAccount,
-      });
-
-      // Simulate delayed validation to ensure the smart account state propagates correctly
-      setTimeout(() => {
-        console.log('🔄 SMART ACCOUNT: Validation Check:', {
-          address: smartAccountAddress,
-          newAddressSet: newSmartAccount.address === smartAccountAddress,
-          hasSmartAccount: !!smartAccount,
-        });
-      }, 500);
 
       pendingRequestRef.current = false;
     } catch (err) {
@@ -238,6 +278,7 @@ export function useSmartAccount(): UseSmartAccountReturn {
       setIsMetaMask(false); // Reset MetaMask check when disconnected
       creationAttemptRef.current = false;
       pendingRequestRef.current = false;
+      recoveryAttemptedRef.current = false;
       setShouldCreateSmartAccount(false);
       return;
     }
@@ -245,15 +286,6 @@ export function useSmartAccount(): UseSmartAccountReturn {
     // Don't auto-create smart account anymore - wait for explicit user action
     // This prevents the automatic signMessage request that was causing errors
   }, [isConnected]);
-
-  // Add debugging log to track smart account state
-  useEffect(() => {
-    console.log('🔄 SMART ACCOUNT: State Updated:', {
-      address: smartAccountAddress,
-      hasSmartAccount: !!smartAccount,
-      smartAccountType: smartAccount ? typeof smartAccount : 'undefined',
-    });
-  }, [smartAccountAddress, smartAccount]);
 
   return {
     smartAccountAddress,

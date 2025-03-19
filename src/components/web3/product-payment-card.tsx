@@ -113,17 +113,6 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
     setIsMounted(true);
   }, []);
 
-  // Debug logs for the card state
-  useEffect(() => {
-    console.log('🧾 Product Payment Card - Smart Account State:', {
-      isConnected,
-      smartAccountAddress,
-      isCreatingSmartAccount,
-      isWalletCompatible,
-      isMetaMask,
-    });
-  }, [isConnected, smartAccountAddress, isCreatingSmartAccount, isWalletCompatible, isMetaMask]);
-
   const currency = product.paymentOptions?.[0]?.currency || 'ETH';
 
   const formatPrice = () => {

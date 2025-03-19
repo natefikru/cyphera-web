@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, NextRequest } from 'next/server';
 import type { PublicProductResponse } from '@/types/api';
 
 interface RouteParams {
@@ -69,5 +69,67 @@ export async function GET(_request: Request, { params }: RouteParams) {
   } catch (error) {
     console.error('Error fetching product:', error);
     return NextResponse.json({ error: 'Failed to fetch product information' }, { status: 500 });
+  }
+}
+
+/**
+ * POST handler for public product subscription
+ * Forwards subscription requests to the backend API
+ */
+export async function POST(request: NextRequest, { params }: RouteParams) {
+  console.log('🔄 PUBLIC API ROUTE: Processing subscription for productId:', params.productId);
+
+  try {
+    const { productId } = params;
+
+    if (!productId) {
+      return NextResponse.json({ success: false, message: 'Missing product ID' }, { status: 400 });
+    }
+
+    // Parse request body
+    let body;
+    try {
+      body = await request.json();
+      console.log('📦 PUBLIC API ROUTE: Request body keys:', Object.keys(body));
+    } catch (error) {
+      console.error('❌ PUBLIC API ROUTE: Invalid JSON in request body', error);
+      return NextResponse.json(
+        { success: false, message: 'Invalid request body' },
+        { status: 400 }
+      );
+    }
+
+    // Forward to the private API route
+    const internalApi = `/api/products/${productId}/subscribe`;
+    console.log(`🔄 PUBLIC API ROUTE: Forwarding to internal API: ${internalApi}`);
+
+    try {
+      // Create a new request to forward to the internal API
+      const internalResponse = await fetch(`${request.nextUrl.origin}${internalApi}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      });
+
+      // Get the response from the internal API
+      const internalData = await internalResponse.json();
+
+      // Return the response from the internal API
+      return NextResponse.json(internalData, { status: internalResponse.status });
+    } catch (error) {
+      console.error('❌ PUBLIC API ROUTE: Error forwarding to internal API', error);
+      return NextResponse.json(
+        { success: false, message: 'Error processing subscription' },
+        { status: 500 }
+      );
+    }
+  } catch (error) {
+    console.error('❌ PUBLIC API ROUTE: Unexpected error:', error);
+    return NextResponse.json(
+      { success: false, message: 'An unexpected error occurred' },
+      { status: 500 }
+    );
   }
 }
