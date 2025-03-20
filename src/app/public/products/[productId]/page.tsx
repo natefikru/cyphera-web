@@ -2,12 +2,12 @@ import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { getPublicAPI } from '@/lib/public-api-instance';
-import { ProductPaymentCard } from '@/components/web3/product-payment-card';
+import { ProductPaymentCard } from '@/components/public/product-payment-card';
 import dynamic from 'next/dynamic';
 
 // Dynamically import the ConnectWalletButton with SSR disabled
 const ConnectWalletButton = dynamic(
-  () => import('@/components/web3/connect-wallet-button').then(mod => mod.ConnectWalletButton),
+  () => import('@/components/public/connect-wallet-button').then((mod) => mod.ConnectWalletButton),
   { ssr: false }
 );
 

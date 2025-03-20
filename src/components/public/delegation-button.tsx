@@ -32,6 +32,7 @@ function ClientOnlyIcon({ icon: Icon, ...props }: { icon: any; [key: string]: an
 
 interface DelegationButtonProps {
   productId: string;
+  productTokenId?: string;
   disabled?: boolean;
 }
 
@@ -61,7 +62,12 @@ async function getCypheraDelegateAddress(): Promise<`0x${string}`> {
   }
 }
 
-export function DelegationButton({ productId, disabled = false }: DelegationButtonProps) {
+export function DelegationButton({
+  productId,
+  productTokenId,
+  disabled = false,
+}: DelegationButtonProps) {
+  // Removed console.log that was causing re-renders
   const { isConnected, address } = useAccount();
   const { smartAccount, smartAccountAddress, isWalletCompatible, isMetaMask, createSmartAccount } =
     useSmartAccount();
@@ -156,6 +162,10 @@ export function DelegationButton({ productId, disabled = false }: DelegationButt
         }
       }
 
+      if (!productTokenId) {
+        throw new Error('ProductToken ID is required');
+      }
+
       // Proceed with delegation creation
       const delegateAddress = await getCypheraDelegateAddress();
 
@@ -172,7 +182,7 @@ export function DelegationButton({ productId, disabled = false }: DelegationButt
       // Prepare the subscription request
       const subscribeRequest = {
         subscriber_address: smartAccountAddress,
-        product_token_id: `${productId}-token-default`,
+        product_token_id: productTokenId,
         delegation: delegation,
       };
 
@@ -185,13 +195,11 @@ export function DelegationButton({ productId, disabled = false }: DelegationButt
       };
 
       // Submit the subscription request using a direct API call to Next.js route
-      const apiUrl = `/api/public/products/${productId}/subscribe`;
-
       try {
         // Safely stringify the request payload
         const requestBody = JSON.stringify(subscribeRequest, replacer);
 
-        const response = await fetch(apiUrl, {
+        const response = await fetch(`/api/public/products/${productId}/subscribe`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

@@ -116,16 +116,12 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           {product.active && <DropdownMenuItem>View Details</DropdownMenuItem>}
-                          {!product.active && (
-                            <>
-                              <EditProductDialog
-                                product={product}
-                                networks={activeNetworks}
-                                wallets={wallets}
-                              />
-                              <DeleteProductButton productId={product.id} />
-                            </>
-                          )}
+                          <EditProductDialog
+                            product={product}
+                            networks={activeNetworks}
+                            wallets={wallets}
+                          />
+                          <DeleteProductButton productId={product.id} />
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </CardHeader>

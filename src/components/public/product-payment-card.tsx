@@ -14,7 +14,7 @@ import { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { Loader2, AlertTriangle, Copy, Check, ExternalLink, RefreshCw } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
-import { DelegationButton } from '@/components/web3/delegation-button';
+import { DelegationButton } from '@/components/public/delegation-button';
 import { useSmartAccount } from '@/lib/web3/hooks/useSmartAccount';
 import { useTokenBalance } from '@/lib/web3/hooks/useTokenBalance';
 import dynamic from 'next/dynamic';
@@ -27,7 +27,7 @@ import { formatDistanceToNow } from 'date-fns';
 
 // Dynamically import the ConnectWalletButton with SSR disabled
 const ConnectWalletButton = dynamic(
-  () => import('@/components/web3/connect-wallet-button').then((mod) => mod.ConnectWalletButton),
+  () => import('@/components/public/connect-wallet-button').then((mod) => mod.ConnectWalletButton),
   { ssr: false }
 );
 
@@ -118,13 +118,16 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
   const formatPrice = () => {
     if (typeof product.price === 'string') {
       try {
-        return `${formatEther(BigInt(product.price))} ETH`;
+        const etherValue = formatEther(BigInt(product.price));
+        return `${parseFloat(etherValue).toFixed(2)} ETH`;
       } catch (error) {
         console.error('Error formatting price as BigInt:', error);
         return `${product.price} ETH`;
       }
     } else {
-      return `${product.price} ${currency}`;
+      const priceValue =
+        typeof product.price === 'number' ? product.price.toFixed(2) : product.price;
+      return `${priceValue} ${currency}`;
     }
   };
 
@@ -215,6 +218,12 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
     return 'Ethereum Sepolia';
   };
 
+  // Get token symbol from product
+  const getTokenSymbol = () => {
+    // Return the token symbol from the first payment option if available
+    return product.paymentOptions?.[0]?.token?.symbol || 'USDC';
+  };
+
   // If not mounted yet, render a simplified version for SSR
   if (!isMounted) {
     return (
@@ -252,6 +261,12 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
               <div className="font-medium">Network</div>
               <Badge variant="outline" className="font-normal bg-muted/50">
                 {getNetworkName()}
+              </Badge>
+            </div>
+            <div className="flex items-center justify-between">
+              <div className="font-medium">Token</div>
+              <Badge variant="outline" className="font-normal bg-muted/50">
+                {getTokenSymbol()}
               </Badge>
             </div>
 
@@ -304,6 +319,12 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
             <div className="font-medium">Network</div>
             <Badge variant="outline" className="font-normal bg-muted/50">
               {getNetworkName()}
+            </Badge>
+          </div>
+          <div className="flex items-center justify-between">
+            <div className="font-medium">Token</div>
+            <Badge variant="outline" className="font-normal bg-muted/50">
+              {getTokenSymbol()}
             </Badge>
           </div>
 
@@ -476,7 +497,11 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
       <CardFooter className="w-full">
         {isConnected && smartAccountAddress && (
           <div className="w-full">
-            <DelegationButton disabled={isCreatingSmartAccount} productId={product.id} />
+            <DelegationButton
+              disabled={isCreatingSmartAccount}
+              productId={product.id}
+              productTokenId={product.paymentOptions?.[0]?.id}
+            />
           </div>
         )}
 

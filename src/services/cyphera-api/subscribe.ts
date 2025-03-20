@@ -1,5 +1,4 @@
 import { DelegationStruct as MetaMaskDelegationStruct } from '@metamask-private/delegator-core-viem';
-import { getProductTokenId } from '@/lib/web3/delegation/utils';
 import { type SubscribeRequest } from '@/lib/web3/delegation/types';
 import { CypheraAPI } from './api';
 /**
@@ -31,6 +30,7 @@ export class SubscribeAPI extends CypheraAPI {
    */
   async submitSubscription(
     productId: string,
+    productTokenId: string,
     delegation: MetaMaskDelegationStruct,
     smartAccountAddress: string
   ): Promise<{ success: boolean; message: string; data?: any }> {
@@ -47,10 +47,6 @@ export class SubscribeAPI extends CypheraAPI {
       if (!productId) {
         throw new Error('Product ID is required for subscription');
       }
-
-      // Create a mock product token ID if needed
-      // In a real implementation, this would come from the product data
-      const productTokenId = getProductTokenId(productId);
 
       // Process the delegation to handle BigInt values
       const serializedDelegation = JSON.parse(JSON.stringify(delegation, this.replaceBigInt));

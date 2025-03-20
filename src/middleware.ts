@@ -21,9 +21,9 @@ const systemPaths = [
 
 // Authentication flow paths
 const authFlowPaths = [
-  '/',              // Landing/login page
-  '/verify-email',  // Email verification page
-  '/onboarding',    // Onboarding page
+  '/', // Landing/login page
+  '/verify-email', // Email verification page
+  '/onboarding', // Onboarding page
 ];
 
 // Rate limiting for auth requests
@@ -35,7 +35,7 @@ const MAX_REQUESTS_PER_WINDOW = 10;
  * Middleware to handle authentication and routing flow based on:
  * 1. Email verification (ev)
  * 2. Finished onboarding (fo)
- * 
+ *
  * All paths are protected by default unless explicitly listed in systemPaths or authFlowPaths
  */
 export async function middleware(request: NextRequest) {
@@ -50,7 +50,7 @@ export async function middleware(request: NextRequest) {
   const clientIp = request.ip || 'unknown';
   const now = Date.now();
   const requestKey = `${clientIp}:${now - (now % RATE_LIMIT_WINDOW)}`;
-  
+
   const currentRequests = AUTH_REQUESTS.get(requestKey) || 0;
   if (currentRequests >= MAX_REQUESTS_PER_WINDOW) {
     return NextResponse.json(
@@ -58,13 +58,14 @@ export async function middleware(request: NextRequest) {
       { status: 429 }
     );
   }
-  
+
   AUTH_REQUESTS.set(requestKey, currentRequests + 1);
-  
+
   // Clean up old rate limit entries every 10 minutes
-  if (Math.random() < 0.01) { // Only run cleanup occasionally (1% chance per request)
+  if (Math.random() < 0.01) {
+    // Only run cleanup occasionally (1% chance per request)
     const cutoff = Date.now() - RATE_LIMIT_WINDOW;
-    for (const [key, _] of AUTH_REQUESTS.entries()) {
+    for (const [key] of AUTH_REQUESTS.entries()) {
       const keyTime = parseInt(key.split(':')[1]);
       if (keyTime < cutoff) {
         AUTH_REQUESTS.delete(key);
@@ -77,8 +78,14 @@ export async function middleware(request: NextRequest) {
 
   try {
     // Get session and user
-    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser();
 
     // Handle unauthenticated users
     if (!session || !user || sessionError || userError) {
@@ -91,10 +98,9 @@ export async function middleware(request: NextRequest) {
     }
 
     // Get authentication status
-    const emailVerified  = user.user_metadata?.email_verified || false;
+    const emailVerified = user.user_metadata?.email_verified || false;
     const finishedOnboarding = user.user_metadata?.finished_onboarding || false;
     const hasAccountId = user.user_metadata?.account_id;
-
 
     // Handle email verification required
     if (!emailVerified) {
@@ -134,12 +140,12 @@ export async function middleware(request: NextRequest) {
       if (request.nextUrl.pathname === '/') {
         return NextResponse.redirect(new URL('/dashboard', request.url));
       }
-      
+
       // Allow access to all paths except auth flow paths
       if (!authFlowPaths.includes(request.nextUrl.pathname)) {
         return response;
       }
-      
+
       // Redirect auth flow paths to dashboard
       return NextResponse.redirect(new URL('/dashboard', request.url));
     }
@@ -158,10 +164,16 @@ export async function middleware(request: NextRequest) {
  * Create account for new verified users
  */
 async function signInOrRegister(supabase: any): Promise<FullAccountResponse> {
-  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
   if (userError || !user) throw new Error('No authenticated user found');
 
-  const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+  const {
+    data: { session },
+    error: sessionError,
+  } = await supabase.auth.getSession();
   if (sessionError || !session?.access_token) throw new Error('No access token available');
 
   const account = await getPublicAPI().signInOrRegister({
@@ -191,5 +203,6 @@ async function signInOrRegister(supabase: any): Promise<FullAccountResponse> {
 }
 
 export const config = {
-  matcher: '/((?!_next/static|_next/image|favicon.ico|public/|__nextjs_original-stack-frame|static/|images/|assets/).*)' 
+  matcher:
+    '/((?!_next/static|_next/image|favicon.ico|public/|__nextjs_original-stack-frame|static/|images/|assets/).*)',
 };

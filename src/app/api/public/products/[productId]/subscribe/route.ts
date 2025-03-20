@@ -33,9 +33,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     }
 
     // Extract the required fields from the request body
-    // TODO: Add product_token_id back in
-    // const { subscriber_address, product_token_id, delegation } = body;
-    const { subscriber_address, delegation } = body;
+    const { subscriber_address, product_token_id, delegation } = body;
 
     // Validate required fields
     if (!subscriber_address) {
@@ -45,12 +43,12 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       );
     }
 
-    // if (!product_token_id) {
-    //   return NextResponse.json(
-    //     { success: false, message: 'Missing product_token_id' },
-    //     { status: 400 }
-    //   );
-    // }
+    if (!product_token_id) {
+      return NextResponse.json(
+        { success: false, message: 'Missing product_token_id' },
+        { status: 400 }
+      );
+    }
 
     if (!delegation) {
       return NextResponse.json({ success: false, message: 'Missing delegation' }, { status: 400 });
@@ -74,6 +72,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       // Call the service with the correct parameters and processed delegation
       const subscriptionResult = await api.subscribe.submitSubscription(
         productId,
+        product_token_id,
         processedDelegation,
         subscriber_address
       );

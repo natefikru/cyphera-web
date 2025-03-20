@@ -100,25 +100,3 @@ export function formatDelegation(delegation: MetaMaskDelegationStruct): string {
 
   return JSON.stringify(delegation, replacer, 2);
 }
-
-/**
- * Helper function to get or generate a product token ID
- * @param productId - The product ID
- * @returns A product token ID
- */
-// TODO: actually get the product token ID from the product data
-export function getProductTokenId(productId: string): string {
-  // In a real implementation, this would fetch the token ID from product data
-  // For now, we'll create a deterministic mock ID based on the product ID
-
-  // First check if we have a stored token ID for this product
-  try {
-    // This is just a mock implementation
-    // In real code, this would be retrieved from product metadata
-    return `${productId}-token-default`;
-  } catch (error) {
-    console.warn('Could not retrieve product token ID, using fallback:', error);
-    // Fallback to a mock ID
-    return `${productId}-token-${Date.now()}`;
-  }
-}

@@ -23,10 +23,10 @@ export function USDCBalanceCard() {
   // Format time until next request
   const formatTimeRemaining = () => {
     if (!timeUntilNextRequest) return null;
-    
+
     const minutes = Math.floor(timeUntilNextRequest / (60 * 1000));
     const seconds = Math.floor((timeUntilNextRequest % (60 * 1000)) / 1000);
-    
+
     return `${minutes}m ${seconds}s`;
   };
 
@@ -71,15 +71,11 @@ export function USDCBalanceCard() {
                   MetaMask Smart Account: {smartAccountAddress}
                 </div>
               </div>
-              
+
               <Button
                 className="w-full"
                 onClick={handleRequestFaucet}
-                disabled={
-                  isRequestingFaucet || 
-                  !canRequestFaucet || 
-                  !smartAccountAddress
-                }
+                disabled={isRequestingFaucet || !canRequestFaucet || !smartAccountAddress}
               >
                 {isRequestingFaucet ? (
                   <>
@@ -92,7 +88,7 @@ export function USDCBalanceCard() {
                   'Request USDC from Faucet'
                 )}
               </Button>
-              
+
               {lastFaucetRequest && (
                 <div className="text-xs text-muted-foreground text-center">
                   Last request: {formatDistanceToNow(lastFaucetRequest, { addSuffix: true })}
@@ -104,4 +100,4 @@ export function USDCBalanceCard() {
       </CardContent>
     </Card>
   );
-} 
+}

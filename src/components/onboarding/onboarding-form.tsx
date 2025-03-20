@@ -36,7 +36,8 @@ export function OnboardingForm() {
       setScriptError('Google Maps API key is not configured');
       toast({
         title: 'Configuration Error',
-        description: 'Google Maps is not properly configured. Address autocomplete will not be available.',
+        description:
+          'Google Maps is not properly configured. Address autocomplete will not be available.',
         variant: 'destructive',
       });
     }
@@ -64,22 +65,24 @@ export function OnboardingForm() {
     try {
       const geocoder = new google.maps.Geocoder();
       const result = await new Promise((resolve, reject) => {
-        geocoder.geocode(
-          { placeId: place.value.place_id },
-          (results, status) => {
-            if (status === 'OK') {
-              resolve(results?.[0]);
-            } else {
-              reject(status);
-            }
+        geocoder.geocode({ placeId: place.value.place_id }, (results, status) => {
+          if (status === 'OK') {
+            resolve(results?.[0]);
+          } else {
+            reject(status);
           }
-        );
+        });
       });
 
       if (!result) return;
 
       const addressComponents = (result as google.maps.GeocoderResult).address_components;
-      let streetNumber = '', route = '', city = '', state = '', country = '', postalCode = '';
+      let streetNumber = '',
+        route = '',
+        city = '',
+        state = '',
+        country = '',
+        postalCode = '';
 
       for (const component of addressComponents) {
         const types = component.types;
@@ -87,7 +90,11 @@ export function OnboardingForm() {
           streetNumber = component.long_name;
         } else if (types.includes('route')) {
           route = component.long_name;
-        } else if (types.includes('locality') || types.includes('sublocality') || types.includes('neighborhood')) {
+        } else if (
+          types.includes('locality') ||
+          types.includes('sublocality') ||
+          types.includes('neighborhood')
+        ) {
           if (!city) {
             city = component.long_name;
           }
@@ -101,8 +108,8 @@ export function OnboardingForm() {
       }
 
       if (!city) {
-        const cityComponent = addressComponents.find(component => 
-          component.types.some(type => 
+        const cityComponent = addressComponents.find((component) =>
+          component.types.some((type) =>
             ['sublocality_level_1', 'neighborhood', 'postal_town'].includes(type)
           )
         );
@@ -145,7 +152,7 @@ export function OnboardingForm() {
         ...data,
         finished_onboarding: true,
       };
-      
+
       const response = await fetch('/api/accounts/onboard', {
         method: 'POST',
         headers: {
@@ -159,7 +166,7 @@ export function OnboardingForm() {
         throw new Error('Failed to update account');
       }
 
-      const responseData = await response.json();
+      await response.json();
 
       toast({
         title: 'Success',
@@ -171,43 +178,15 @@ export function OnboardingForm() {
       console.error('Form submission error:', {
         name: error instanceof Error ? error.name : 'Unknown',
         message: error instanceof Error ? error.message : 'Unknown error',
-        stack: error instanceof Error ? error.stack : undefined
+        stack: error instanceof Error ? error.stack : undefined,
       });
-      
+
       toast({
         title: 'Error',
-        description: error instanceof Error ? error.message : 'Failed to update your profile. Please try again.',
-        variant: 'destructive',
-      });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleSkip = async () => {
-    setIsSubmitting(true);
-    try {
-      const response = await fetch('/api/accounts/onboard', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({
-          finished_onboarding: true,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to skip onboarding');
-      }
-
-      router.push('/dashboard');
-    } catch (error) {
-      console.error('Error skipping onboarding:', error);
-      toast({
-        title: 'Error',
-        description: 'Failed to skip onboarding. Please try again.',
+        description:
+          error instanceof Error
+            ? error.message
+            : 'Failed to update your profile. Please try again.',
         variant: 'destructive',
       });
     } finally {
@@ -226,7 +205,8 @@ export function OnboardingForm() {
             setScriptError('Failed to load Google Maps');
             toast({
               title: 'Error',
-              description: 'Failed to load Google Maps. Address autocomplete will not be available.',
+              description:
+                'Failed to load Google Maps. Address autocomplete will not be available.',
               variant: 'destructive',
             });
           }}
@@ -237,15 +217,15 @@ export function OnboardingForm() {
         <CardHeader>
           <CardTitle>Complete Your Profile</CardTitle>
           <CardDescription>
-            You can optionally provide your details now or update them later from your profile settings.
+            Please provide your details to complete the onboarding process.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Form {...form}>
-            <form 
+            <form
               onSubmit={(e) => {
                 form.handleSubmit(onSubmit)(e);
-              }} 
+              }}
               className="space-y-6"
             >
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -286,8 +266,8 @@ export function OnboardingForm() {
                       <GooglePlacesAutocomplete
                         apiKey={GOOGLE_MAPS_API_KEY}
                         selectProps={{
-                          className: "w-full",
-                          placeholder: "Start typing your address...",
+                          className: 'w-full',
+                          placeholder: 'Start typing your address...',
                           onChange: handlePlaceSelect,
                         }}
                       />
@@ -426,18 +406,8 @@ export function OnboardingForm() {
                 }}
               />
 
-              <div className="flex justify-end space-x-4 pt-4">
-                <Button type="button" variant="outline" onClick={handleSkip} disabled={isSubmitting}>
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Skipping...
-                    </>
-                  ) : (
-                    'Skip for Now'
-                  )}
-                </Button>
-                <Button type="submit" disabled={isSubmitting}>
+              <div className="flex justify-center pt-4">
+                <Button type="submit" disabled={isSubmitting} className="w-full md:w-auto">
                   {isSubmitting ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -454,4 +424,4 @@ export function OnboardingForm() {
       </Card>
     </>
   );
-} 
+}

@@ -116,6 +116,7 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
   const router = useRouter();
   const { toast } = useToast();
   const [isCreatingWallet, setIsCreatingWallet] = useState(false);
+  const hasWallets = wallets.length > 0;
 
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productFormSchema),
@@ -124,7 +125,7 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
       description: '',
       product_type: PRODUCT_TYPES.RECURRING,
       interval_type: INTERVAL_TYPES.MONTHLY,
-      term_length: 1,
+      term_length: 12,
       price_in_pennies: 0,
       product_tokens: [],
       wallet_id: '',
@@ -262,77 +263,116 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
                 />
               </div>
               <div>
-                <Tabs defaultValue="existing" className="w-full">
-                  <TabsList className="grid w-full grid-cols-2">
-                    <TabsTrigger value="existing">Existing Wallet</TabsTrigger>
-                    <TabsTrigger value="new">New Wallet</TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="existing">
-                    <FormField
-                      control={form.control}
-                      name="wallet_id"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Select Wallet</FormLabel>
-                          <Select onValueChange={field.onChange} defaultValue={field.value}>
-                            <FormControl>
-                              <SelectTrigger>
-                                <SelectValue placeholder="Select a wallet" />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              {wallets.map((wallet) => (
-                                <SelectItem key={wallet.id} value={wallet.id}>
-                                  {wallet.nickname || wallet.wallet_address}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <FormDescription>Choose an existing wallet</FormDescription>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </TabsContent>
-                  <TabsContent value="new">
-                    <FormField
-                      control={form.control}
-                      name="new_wallet_address"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>New Wallet Address</FormLabel>
-                          <FormControl>
-                            <div className="relative">
-                              <Input
-                                placeholder="0x..."
-                                {...field}
-                                className={cn(
-                                  'font-mono',
-                                  field.value &&
-                                    !/^0x[a-fA-F0-9]{40}$/.test(field.value) &&
-                                    'border-red-500 focus-visible:ring-red-500',
-                                  field.value &&
-                                    /^0x[a-fA-F0-9]{40}$/.test(field.value) &&
-                                    'border-green-500 focus-visible:ring-green-500'
-                                )}
-                              />
-                              {field.value &&
-                                (!/^0x[a-fA-F0-9]{40}$/.test(field.value) ? (
-                                  <AlertCircle className="h-4 w-4 text-red-500 absolute right-3 top-3" />
-                                ) : (
-                                  <Check className="h-4 w-4 text-green-500 absolute right-3 top-3" />
+                {hasWallets ? (
+                  <Tabs defaultValue="existing" className="w-full">
+                    <TabsList className="grid w-full grid-cols-2">
+                      <TabsTrigger value="existing">Existing Wallet</TabsTrigger>
+                      <TabsTrigger value="new">New Wallet</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="existing">
+                      <FormField
+                        control={form.control}
+                        name="wallet_id"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Select Wallet</FormLabel>
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                              <FormControl>
+                                <SelectTrigger>
+                                  <SelectValue placeholder="Select a wallet" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                {wallets.map((wallet) => (
+                                  <SelectItem key={wallet.id} value={wallet.id}>
+                                    {wallet.nickname || wallet.wallet_address}
+                                  </SelectItem>
                                 ))}
-                            </div>
-                          </FormControl>
-                          <FormDescription>
-                            Enter your Ethereum wallet address (0x followed by 40 characters)
-                          </FormDescription>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </TabsContent>
-                </Tabs>
+                              </SelectContent>
+                            </Select>
+                            <FormDescription>Choose an existing wallet</FormDescription>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </TabsContent>
+                    <TabsContent value="new">
+                      <FormField
+                        control={form.control}
+                        name="new_wallet_address"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>New Wallet Address</FormLabel>
+                            <FormControl>
+                              <div className="relative">
+                                <Input
+                                  placeholder="0x..."
+                                  {...field}
+                                  className={cn(
+                                    'font-mono',
+                                    field.value &&
+                                      !/^0x[a-fA-F0-9]{40}$/.test(field.value) &&
+                                      'border-red-500 focus-visible:ring-red-500',
+                                    field.value &&
+                                      /^0x[a-fA-F0-9]{40}$/.test(field.value) &&
+                                      'border-green-500 focus-visible:ring-green-500'
+                                  )}
+                                />
+                                {field.value &&
+                                  (!/^0x[a-fA-F0-9]{40}$/.test(field.value) ? (
+                                    <AlertCircle className="h-4 w-4 text-red-500 absolute right-3 top-3" />
+                                  ) : (
+                                    <Check className="h-4 w-4 text-green-500 absolute right-3 top-3" />
+                                  ))}
+                              </div>
+                            </FormControl>
+                            <FormDescription>
+                              Enter your Ethereum wallet address (0x followed by 40 characters)
+                            </FormDescription>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </TabsContent>
+                  </Tabs>
+                ) : (
+                  <FormField
+                    control={form.control}
+                    name="new_wallet_address"
+                    render={({ field }) => (
+                      <FormItem className="pt-[41px]">
+                        <FormLabel>Wallet Address</FormLabel>
+                        <FormControl>
+                          <div className="relative">
+                            <Input
+                              placeholder="0x..."
+                              {...field}
+                              className={cn(
+                                'font-mono',
+                                field.value &&
+                                  !/^0x[a-fA-F0-9]{40}$/.test(field.value) &&
+                                  'border-red-500 focus-visible:ring-red-500',
+                                field.value &&
+                                  /^0x[a-fA-F0-9]{40}$/.test(field.value) &&
+                                  'border-green-500 focus-visible:ring-green-500'
+                              )}
+                            />
+                            {field.value &&
+                              (!/^0x[a-fA-F0-9]{40}$/.test(field.value) ? (
+                                <AlertCircle className="h-4 w-4 text-red-500 absolute right-3 top-3" />
+                              ) : (
+                                <Check className="h-4 w-4 text-green-500 absolute right-3 top-3" />
+                              ))}
+                          </div>
+                        </FormControl>
+                        <FormDescription>
+                          Enter your Ethereum wallet address (0x followed by 40 characters)
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
               </div>
             </div>
 
@@ -449,7 +489,7 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
               name="product_tokens"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Accepted Payment Methods</FormLabel>
+                  <FormLabel>Accepted Token Options</FormLabel>
                   <FormControl>
                     <NetworkTokenSelector
                       networks={networks}
