@@ -59,7 +59,7 @@ export class SubscribeAPI extends CypheraAPI {
       };
 
       // Log the API endpoint we're calling
-      const apiEndpoint = `/admin/public/products/${productId}/subscribe`;
+      const apiEndpoint = `/admin/products/${productId}/subscribe`;
 
       // Declare response variable outside the try block to ensure it's accessible throughout
       let response;

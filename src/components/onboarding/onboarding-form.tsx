@@ -19,10 +19,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { onboardingFormSchema, type OnboardingFormValues } from '@/lib/schemas/onboarding';
 import { Loader2 } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import GooglePlacesAutocomplete from 'react-google-places-autocomplete';
 import Script from 'next/script';
+import dynamic from 'next/dynamic';
 
 const GOOGLE_MAPS_API_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+
+// Dynamically import the GooglePlacesAutocomplete with no SSR
+const DynamicGooglePlacesAutocomplete = dynamic(() => import('react-google-places-autocomplete'), {
+  ssr: false,
+});
 
 export function OnboardingForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -263,7 +268,7 @@ export function OnboardingForm() {
                   <FormLabel>Search Address</FormLabel>
                   <FormControl>
                     {isGoogleLoaded && GOOGLE_MAPS_API_KEY && (
-                      <GooglePlacesAutocomplete
+                      <DynamicGooglePlacesAutocomplete
                         apiKey={GOOGLE_MAPS_API_KEY}
                         selectProps={{
                           className: 'w-full',
