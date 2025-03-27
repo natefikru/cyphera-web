@@ -4,6 +4,7 @@ export const PRODUCT_TYPES = {
 } as const;
 
 export const INTERVAL_TYPES = {
+  ONE_MINUTE: '1min',
   FIVE_MINUTES: '5mins',
   DAILY: 'daily',
   WEEKLY: 'week',

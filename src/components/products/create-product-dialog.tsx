@@ -456,6 +456,7 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
                           <SelectItem value={INTERVAL_TYPES.WEEKLY}>Weekly</SelectItem>
                           <SelectItem value={INTERVAL_TYPES.DAILY}>Daily</SelectItem>
                           <SelectItem value={INTERVAL_TYPES.FIVE_MINUTES}>5 Minutes</SelectItem>
+                          <SelectItem value={INTERVAL_TYPES.ONE_MINUTE}>1 Minute</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />

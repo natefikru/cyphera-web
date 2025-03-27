@@ -150,6 +150,15 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
       }
     }
 
+    // Special case for 1min interval
+    if (intervalLower === '1min') {
+      if (count === 1) {
+        return 'Every minute';
+      } else {
+        return `${count} billing periods (1 min each)`;
+      }
+    }
+
     // Handle other interval types
     if (count === 1) {
       // For single interval periods

@@ -55,6 +55,7 @@ const productFormSchema = z
     interval_type: z
       .enum([
         INTERVAL_TYPES.FIVE_MINUTES,
+        INTERVAL_TYPES.ONE_MINUTE,
         INTERVAL_TYPES.DAILY,
         INTERVAL_TYPES.WEEKLY,
         INTERVAL_TYPES.MONTHLY,
@@ -333,6 +334,7 @@ export function EditProductDialog({ product, networks, wallets }: EditProductDia
                             <SelectItem value={INTERVAL_TYPES.WEEKLY}>Weekly</SelectItem>
                             <SelectItem value={INTERVAL_TYPES.DAILY}>Daily</SelectItem>
                             <SelectItem value={INTERVAL_TYPES.FIVE_MINUTES}>5 Minutes</SelectItem>
+                            <SelectItem value={INTERVAL_TYPES.ONE_MINUTE}>1 Minute</SelectItem>
                           </SelectContent>
                         </Select>
                         <FormMessage />
