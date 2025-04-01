@@ -10,8 +10,7 @@
     "lint": "next lint",
     "format": "prettier --write .",
     "prepare": "husky",
-    "clean": "rm -rf .next .turbo node_modules",
-    "install": "npm install --legacy-peer-deps"
+    "clean": "rm -rf .next .turbo node_modules"
   },
   "dependencies": {
     "@delegatexyz/sdk": "0.6.0",
