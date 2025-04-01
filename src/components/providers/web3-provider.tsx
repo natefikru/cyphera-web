@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { State, WagmiProvider } from 'wagmi';
 import { config } from '@/lib/web3/config';
 import type { ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 
 // Create query client with specific options to prevent excessive requests
 const queryClient = new QueryClient({
@@ -17,29 +17,29 @@ const queryClient = new QueryClient({
   },
 });
 
+interface MetaMaskError extends Error {
+  code: number;
+}
+
 interface Web3ProviderProps {
   children: ReactNode;
   initialState?: State;
 }
 
 export function Web3Provider({ children, initialState }: Web3ProviderProps) {
-  const [ready, setReady] = useState(false);
-
   useEffect(() => {
-    // Set ready immediately to prevent blocking rendering
-    setReady(true);
-    
     // Check if MetaMask is installed
-    const isMetaMaskInstalled = typeof window !== 'undefined' && 
-      typeof window.ethereum !== 'undefined' && 
+    const isMetaMaskInstalled =
+      typeof window !== 'undefined' &&
+      typeof window.ethereum !== 'undefined' &&
       window.ethereum.isMetaMask;
-    
+
     if (!isMetaMaskInstalled) {
       // Only log once during initialization, not on every render
       console.warn('MetaMask is not installed. Some features may not work correctly.');
       return; // Return early if MetaMask is not installed
     }
-    
+
     // Function to check for pending requests
     const checkForPendingRequests = async () => {
       if (window.ethereum && window.ethereum.isMetaMask) {
@@ -47,10 +47,13 @@ export function Web3Provider({ children, initialState }: Web3ProviderProps) {
           // Try to get accounts - this will fail with code -32002 if there's a pending request
           await window.ethereum.request({ method: 'eth_accounts' });
           // Don't log success - reduce noise
-        } catch (error: any) {
-          if (error.code === -32002) {
-            console.warn('Detected pending MetaMask request. Please check your MetaMask extension.');
-            
+        } catch (error) {
+          const metamaskError = error as MetaMaskError;
+          if (metamaskError.code === -32002) {
+            console.warn(
+              'Detected pending MetaMask request. Please check your MetaMask extension.'
+            );
+
             // Try to clear the cached provider if possible
             try {
               if (window.ethereum._metamask?.clearCachedProvider) {
@@ -64,10 +67,10 @@ export function Web3Provider({ children, initialState }: Web3ProviderProps) {
         }
       }
     };
-    
+
     // Check for pending requests on mount
     checkForPendingRequests();
-    
+
     // Add listeners for MetaMask events only if it's installed
     const handleAccountsChanged = (accounts: string[]) => {
       // Only log if accounts array is empty (disconnected) to reduce noise

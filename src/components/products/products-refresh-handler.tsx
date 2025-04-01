@@ -9,7 +9,7 @@ export function ProductsRefreshHandler() {
   useEffect(() => {
     // Force a refresh when the component mounts
     router.refresh();
-  }, []); // Empty dependency array means this runs once on mount
+  }, [router]); // Add router to dependency array
 
   return null;
 }

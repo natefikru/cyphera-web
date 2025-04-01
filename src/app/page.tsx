@@ -1,6 +1,7 @@
 'use client';
 
 import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
+import { AuthError } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -31,7 +32,7 @@ export default function AuthPage() {
           emailRedirectTo: `${location.origin}/auth/callback`,
           data: {
             email: email,
-          }
+          },
         },
       });
 
@@ -39,13 +40,13 @@ export default function AuthPage() {
 
       if (data?.user) {
         localStorage.setItem('verificationEmail', email);
-        
+
         setShowResend(true);
         toast({
           title: 'Check your email',
           description: 'We sent you a verification link. Please check your email.',
         });
-        
+
         router.push('/verify-email');
       }
     } catch (error) {
@@ -117,7 +118,7 @@ export default function AuthPage() {
 
     setIsLoading(true);
     try {
-      const { data, error } = await supabase.auth.resend({
+      const { error } = await supabase.auth.resend({
         type: 'signup',
         email,
         options: {
@@ -133,17 +134,26 @@ export default function AuthPage() {
         title: 'Email Sent',
         description: 'A new verification link has been sent to your email.',
       });
-    } catch (error: any) {
-      console.error('Detailed error:', {
-        message: error.message,
-        status: error.status,
-        details: error
-      });
-      toast({
-        title: 'Error',
-        description: error.message || 'Failed to resend verification email. Please try again.',
-        variant: 'destructive',
-      });
+    } catch (error) {
+      if (error instanceof AuthError) {
+        console.error('Detailed error:', {
+          message: error.message,
+          status: error.status,
+          details: error,
+        });
+        toast({
+          title: 'Error',
+          description: error.message || 'Failed to resend verification email. Please try again.',
+          variant: 'destructive',
+        });
+      } else {
+        console.error('Unknown error:', error);
+        toast({
+          title: 'Error',
+          description: 'Failed to resend verification email. Please try again.',
+          variant: 'destructive',
+        });
+      }
     } finally {
       setIsLoading(false);
     }
@@ -154,9 +164,7 @@ export default function AuthPage() {
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle>Welcome to Cyphera</CardTitle>
-          <CardDescription>
-            Sign in to your account or create a new one.
-          </CardDescription>
+          <CardDescription>Sign in to your account or create a new one.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
@@ -167,8 +175,20 @@ export default function AuthPage() {
               onClick={handleGoogleSignIn}
               disabled={isLoading}
             >
-              <svg className="mr-2 h-4 w-4" aria-hidden="true" focusable="false" data-prefix="fab" data-icon="google" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 512">
-                <path fill="currentColor" d="M488 261.8C488 403.3 391.1 504 248 504 110.8 504 0 393.2 0 256S110.8 8 248 8c66.8 0 123 24.5 166.3 64.9l-67.5 64.9C258.5 52.6 94.3 116.6 94.3 256c0 86.5 69.1 156.6 153.7 156.6 98.2 0 135-70.4 140.8-106.9H248v-85.3h236.1c2.3 12.7 3.9 24.9 3.9 41.4z"></path>
+              <svg
+                className="mr-2 h-4 w-4"
+                aria-hidden="true"
+                focusable="false"
+                data-prefix="fab"
+                data-icon="google"
+                role="img"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 488 512"
+              >
+                <path
+                  fill="currentColor"
+                  d="M488 261.8C488 403.3 391.1 504 248 504 110.8 504 0 393.2 0 256S110.8 8 248 8c66.8 0 123 24.5 166.3 64.9l-67.5 64.9C258.5 52.6 94.3 116.6 94.3 256c0 86.5 69.1 156.6 153.7 156.6 98.2 0 135-70.4 140.8-106.9H248v-85.3h236.1c2.3 12.7 3.9 24.9 3.9 41.4z"
+                ></path>
               </svg>
               Continue with Google
             </Button>
@@ -178,9 +198,7 @@ export default function AuthPage() {
                 <Separator />
               </div>
               <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-background px-2 text-muted-foreground">
-                  Or continue with
-                </span>
+                <span className="bg-background px-2 text-muted-foreground">Or continue with</span>
               </div>
             </div>
 
@@ -210,11 +228,7 @@ export default function AuthPage() {
               />
             </div>
             <div className="space-y-4">
-              <Button
-                onClick={handleSignIn}
-                className="w-full"
-                disabled={isLoading}
-              >
+              <Button onClick={handleSignIn} className="w-full" disabled={isLoading}>
                 {isLoading ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />

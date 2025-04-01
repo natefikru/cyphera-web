@@ -5,9 +5,16 @@ import { useAccount, useConnect, useDisconnect } from 'wagmi';
 import { Loader2, AlertTriangle } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useToast } from '@/components/ui/use-toast';
+import { LucideIcon } from 'lucide-react';
+
+interface ClientOnlyIconProps {
+  icon: LucideIcon;
+  className?: string;
+  [key: string]: unknown;
+}
 
 // Client-only icon component to prevent hydration mismatches
-function ClientOnlyIcon({ icon: Icon, ...props }: { icon: any; [key: string]: any }) {
+function ClientOnlyIcon({ icon: Icon, ...props }: ClientOnlyIconProps) {
   const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {

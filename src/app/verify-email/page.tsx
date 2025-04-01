@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { AuthError } from '@supabase/supabase-js';
 
 export default function VerifyEmailPage() {
   const [isLoading, setIsLoading] = useState(false);
@@ -27,13 +28,12 @@ export default function VerifyEmailPage() {
         }
 
         if (sessionData?.session) {
-          
           // Check if email is already verified
           if (sessionData.session.user?.user_metadata?.email_verified) {
             router.push('/dashboard');
             return;
           }
-          
+
           // If we have a user in the session, use their email
           if (sessionData.session.user?.email) {
             setEmail(sessionData.session.user.email);
@@ -44,7 +44,7 @@ export default function VerifyEmailPage() {
 
         // Fallback to localStorage if no session email
         const storedEmail = localStorage.getItem('verificationEmail');
-        
+
         if (storedEmail) {
           setEmail(storedEmail);
         } else {
@@ -80,7 +80,7 @@ export default function VerifyEmailPage() {
       router.push('/');
       return;
     }
-    
+
     setIsLoading(true);
     try {
       const { error } = await supabase.auth.resend({
@@ -97,19 +97,27 @@ export default function VerifyEmailPage() {
         title: 'Verification Email Sent',
         description: 'Please check your inbox for the verification link.',
       });
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error resending email:', error);
-      if (error.message === 'Session expired') {
-        toast({
-          title: 'Session Expired',
-          description: 'Your session has expired. Please sign in again.',
-          variant: 'destructive',
-        });
-        router.push('/');
+      if (error instanceof AuthError) {
+        if (error.message === 'Session expired') {
+          toast({
+            title: 'Session Expired',
+            description: 'Your session has expired. Please sign in again.',
+            variant: 'destructive',
+          });
+          router.push('/');
+        } else {
+          toast({
+            title: 'Error',
+            description: error.message || 'Failed to send verification email. Please try again.',
+            variant: 'destructive',
+          });
+        }
       } else {
         toast({
           title: 'Error',
-          description: error.message || 'Failed to send verification email. Please try again.',
+          description: 'Failed to send verification email. Please try again.',
           variant: 'destructive',
         });
       }
@@ -137,7 +145,10 @@ export default function VerifyEmailPage() {
           <CardTitle>Verify Your Email</CardTitle>
           <CardDescription>
             {email ? (
-              <>We&apos;ve sent a verification email to {email}. Please check your inbox and click the verification link to continue.</>
+              <>
+                We&apos;ve sent a verification email to {email}. Please check your inbox and click
+                the verification link to continue.
+              </>
             ) : (
               <>Unable to find your email address. Please try signing in again.</>
             )}
@@ -147,11 +158,7 @@ export default function VerifyEmailPage() {
           <p className="text-sm text-muted-foreground">
             Didn&apos;t receive the email? Check your spam folder or click below to resend.
           </p>
-          <Button
-            onClick={handleResendEmail}
-            disabled={isLoading || !email}
-            className="w-full"
-          >
+          <Button onClick={handleResendEmail} disabled={isLoading || !email} className="w-full">
             {isLoading ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -165,4 +172,4 @@ export default function VerifyEmailPage() {
       </Card>
     </div>
   );
-} 
+}

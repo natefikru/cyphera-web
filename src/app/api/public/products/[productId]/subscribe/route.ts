@@ -59,7 +59,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
       // Process the delegation to handle any BigInt values that might be present
       // Custom serializer to prevent BigInt issues
-      const replaceBigInt = (key: string, value: any): any => {
+      const replaceBigInt = (key: string, value: unknown): string | unknown => {
         if (typeof value === 'bigint') {
           return value.toString();
         }
