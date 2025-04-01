@@ -8,7 +8,7 @@
     "build": "NODE_OPTIONS='--no-deprecation' next build",
     "start": "NODE_OPTIONS='--no-deprecation' next start",
     "lint": "next lint",
-    "format": "prettier --write .",
+    "format": "prettier --write . ",
     "prepare": "husky",
     "clean": "rm -rf .next .turbo node_modules"
   },
