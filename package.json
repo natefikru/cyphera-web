@@ -5,6 +5,7 @@
   "// NOTE": "Use npm instead of pnpm for this project, especially for MetaMask private packages",
   "scripts": {
     "dev": "WATCHPACK_POLLING=true next dev --turbo",
+    "install": "bash ./scripts/install.sh",
     "build": "NODE_OPTIONS='--no-deprecation' next build",
     "start": "NODE_OPTIONS='--no-deprecation' next start",
     "lint": "next lint",
