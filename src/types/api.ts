@@ -25,6 +25,22 @@ export interface AccountRequest {
 }
 
 /**
+ * Request payload for onboarding a new user
+ */
+export interface AccountOnboardingRequest {
+  address_line1?: string;
+  address_line2?: string;
+  city?: string;
+  state?: string;
+  postal_code?: string;
+  country?: string;
+  first_name?: string;
+  last_name?: string;
+  wallet_address?: string;
+  finished_onboarding?: boolean;
+}
+
+/**
  * Response structure for account data
  */
 export interface AccountResponse {
@@ -93,6 +109,13 @@ export interface FullAccountResponse {
   account: AccountResponse;
   user: UserResponse;
   workspaces: WorkspaceResponse[];
+}
+
+/**
+ * Generic account response
+ */
+export interface AccountMessageResponse {
+  message: string;
 }
 
 /**
@@ -379,6 +402,7 @@ export interface PublicProductTokenResponse {
   network_id: string;
   network_name: string;
   network_chain_id: string;
+  token_address: string;
   token_id: string;
   token_name: string;
   token_symbol: string;

@@ -11,6 +11,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
+import { useState } from 'react';
 
 interface NetworkTokenSelectorProps {
   networks: NetworkOption[];
@@ -19,6 +20,8 @@ interface NetworkTokenSelectorProps {
 }
 
 export function NetworkTokenSelector({ networks, value, onChange }: NetworkTokenSelectorProps) {
+  const [isOpen, setIsOpen] = useState(false);
+
   // Create a flat list of all network/token combinations
   const allOptions = networks.flatMap((network) =>
     network.tokens.map((token: TokenOption) => ({
@@ -31,16 +34,22 @@ export function NetworkTokenSelector({ networks, value, onChange }: NetworkToken
     }))
   );
 
+  const handleValueChange = (selectedValue: string) => {
+    if (value.includes(selectedValue)) {
+      onChange(value.filter((v) => v !== selectedValue));
+    } else {
+      onChange([...value, selectedValue]);
+    }
+    setIsOpen(false); // Close the select after selection
+  };
+
   return (
     <div className="flex flex-col gap-2">
       <Select
-        onValueChange={(selectedValue) => {
-          if (value.includes(selectedValue)) {
-            onChange(value.filter((v) => v !== selectedValue));
-          } else {
-            onChange([...value, selectedValue]);
-          }
-        }}
+        open={isOpen}
+        onOpenChange={setIsOpen}
+        value={value[value.length - 1] || ''} // Use the last selected value for display
+        onValueChange={handleValueChange}
       >
         <SelectTrigger className="w-full">
           <SelectValue placeholder="Select payment methods...">

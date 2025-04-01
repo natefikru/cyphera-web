@@ -46,14 +46,9 @@ export class PublicAPI extends CypheraAPI {
    */
   async getPublicProduct(productId: string): Promise<PublicProduct> {
     try {
-      const headers = {
-        'Content-Type': 'application/json',
-        'X-API-Key': this.apiKey || '',
-      };
-
       const response = await fetch(`${this.baseUrl}/admin/public/products/${productId}`, {
         method: 'GET',
-        headers,
+        headers: this.getPublicHeaders(),
         cache: 'no-store',
       });
 
@@ -61,32 +56,6 @@ export class PublicAPI extends CypheraAPI {
       return this.transformPublicProductResponse(data);
     } catch (error) {
       console.error('Product fetch failed:', error);
-      throw error;
-    }
-  }
-
-  /**
-   * Creates a new account in the Cyphera system, requires system admin access
-   * @param accountData - The account creation data
-   * @returns Promise<FullAccountResponse>
-   * @throws Error if the API call fails
-   */
-  async signInOrRegister(accountData: AccountRequest): Promise<FullAccountResponse> {
-    try {
-      const response = await fetch(`${this.baseUrl}/admin/accounts/signin`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-API-Key': this.apiKey,
-        },
-        body: JSON.stringify(accountData),
-      });
-
-      const data = await this.handleResponse<FullAccountResponse>(response);
-
-      return data;
-    } catch (error) {
-      console.error('Account signin failed:', error);
       throw error;
     }
   }
@@ -113,7 +82,7 @@ export class PublicAPI extends CypheraAPI {
           },
           token: {
             id: token.token_id,
-            address: '', // This will need to be added to the API response
+            address: token.token_address,
             symbol: token.token_symbol,
             name: token.token_name,
             image_url: token.token_image_url,
@@ -124,5 +93,31 @@ export class PublicAPI extends CypheraAPI {
           interval_count: data.term_length,
         })) || [],
     };
+  }
+
+  /**
+   * Creates a new account in the Cyphera system, requires system admin access
+   * @param accountData - The account creation data
+   * @returns Promise<FullAccountResponse>
+   * @throws Error if the API call fails
+   */
+  async signInOrRegister(accountData: AccountRequest): Promise<FullAccountResponse> {
+    try {
+      const response = await fetch(`${this.baseUrl}/admin/accounts/signin`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-API-Key': this.apiKey,
+        },
+        body: JSON.stringify(accountData),
+      });
+
+      const data = await this.handleResponse<FullAccountResponse>(response);
+
+      return data;
+    } catch (error) {
+      console.error('Account signin failed:', error);
+      throw error;
+    }
   }
 }

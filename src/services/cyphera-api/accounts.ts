@@ -1,5 +1,5 @@
 import { CypheraAPI } from './api';
-import type { AccountRequest, FullAccountResponse } from '@/types/api';
+import type { AccountMessageResponse, AccountOnboardingRequest, AccountRequest, FullAccountResponse } from '@/types/api';
 
 /**
  * Accounts API class for handling account-related API requests
@@ -50,6 +50,31 @@ export class AccountsAPI extends CypheraAPI {
       return await this.handleResponse<FullAccountResponse>(response);
     } catch (error) {
       console.error('Account info fetch failed:', error);
+      throw error;
+    }
+  }
+
+  /** 
+   * Onboards a new account
+   * @param accountData - The account data to onboard
+   * @returns Promise with the onboarded account response
+   * @throws Error if the request fails
+   */
+  async onboardAccount(accountData: Partial<AccountOnboardingRequest>): Promise<AccountMessageResponse> {
+    if (!this.access_token) {
+      throw new Error('No access token provided');
+    }
+
+    try { 
+      const response = await fetch(`${this.baseUrl}/accounts/me/onboard`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify(accountData),
+      });
+
+      return await this.handleResponse<AccountMessageResponse>(response);
+    } catch (error) {
+      console.error('Account onboarding failed:', error);
       throw error;
     }
   }

@@ -13,9 +13,19 @@ export class CypheraAPI {
   protected user_id?: string;
 
   constructor() {
-    // Ensure the base URL ends with /api/v1
+    // Get the base URL from environment variables
     const baseUrl = process.env.CYPHERA_API_BASE_URL || 'http://localhost:8000';
-    this.baseUrl = baseUrl.endsWith('/api/v1') ? baseUrl : `${baseUrl}/api/v1`;
+    
+    // Ensure the base URL ends with /api/v1
+    if (baseUrl.endsWith('/api/v1')) {
+      this.baseUrl = baseUrl;
+    } else if (baseUrl.endsWith('/')) {
+      this.baseUrl = `${baseUrl}api/v1`;
+    } else {
+      this.baseUrl = `${baseUrl}/api/v1`;
+    }
+    
+    // Get the API key from environment variables
     this.apiKey = process.env.CYPHERA_API_KEY || '';
   }
 
@@ -43,6 +53,14 @@ export class CypheraAPI {
       headers['X-User-ID'] = this.user_id;
     }
 
+    return headers;
+  }
+
+  protected getPublicHeaders(): Record<string, string> {
+    const headers: Record<string, string> = {
+      'X-API-Key': this.apiKey,
+      'Content-Type': 'application/json',
+    };
     return headers;
   }
 

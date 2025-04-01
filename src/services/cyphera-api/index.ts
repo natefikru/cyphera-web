@@ -7,6 +7,7 @@ import { ProductsAPI } from './products';
 import { NetworksAPI } from './networks';
 import { WalletsAPI } from './wallets';
 import { PublicAPI } from './public';
+import { SubscribeAPI } from './subscribe';
 
 export { CypheraAPI } from './api';
 export { UsersAPI } from './users';
@@ -16,6 +17,7 @@ export { ProductsAPI } from './products';
 export { NetworksAPI } from './networks';
 export { WalletsAPI } from './wallets';
 export { PublicAPI } from './public';
+export { SubscribeAPI } from './subscribe';
 /**
  * Combined API class that provides access to all API functionality
  */
@@ -27,6 +29,7 @@ export class CypheraAPIClient extends CypheraAPI {
   public readonly networks: NetworksAPI;
   public readonly wallets: WalletsAPI;
   public readonly public: PublicAPI;
+  public readonly subscribe: SubscribeAPI;
   constructor() {
     super();
     this.users = new UsersAPI();
@@ -36,6 +39,7 @@ export class CypheraAPIClient extends CypheraAPI {
     this.networks = new NetworksAPI();
     this.wallets = new WalletsAPI();
     this.public = new PublicAPI();
+    this.subscribe = new SubscribeAPI();
   }
 
   /**
@@ -49,5 +53,7 @@ export class CypheraAPIClient extends CypheraAPI {
     this.products.setRequestData(user);
     this.networks.setRequestData(user);
     this.wallets.setRequestData(user);
+    this.public.setRequestData(user);
+    this.subscribe.setRequestData(user);
   }
 }

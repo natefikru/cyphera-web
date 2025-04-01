@@ -13,6 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { useToast } from '@/components/ui/use-toast';
 
 interface DeleteWalletButtonProps {
   walletId: string;
@@ -22,6 +23,7 @@ interface DeleteWalletButtonProps {
 export function DeleteWalletButton({ walletId, onDeleted }: DeleteWalletButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const { toast } = useToast();
 
   const handleDelete = async () => {
     try {
@@ -31,13 +33,24 @@ export function DeleteWalletButton({ walletId, onDeleted }: DeleteWalletButtonPr
       });
 
       if (!response.ok) {
-        throw new Error('Failed to delete wallet');
+        toast({
+          title: 'Error',
+          description:
+            "There was an issue deleting the wallet. Please ensure it's not being used by any products.",
+          variant: 'destructive',
+        });
+        return;
       }
 
       setIsOpen(false);
       onDeleted?.();
     } catch (error) {
       console.error('Error deleting wallet:', error);
+      toast({
+        title: 'Error',
+        description: 'There was an issue deleting the wallet. Please try again.',
+        variant: 'destructive',
+      });
     } finally {
       setIsDeleting(false);
     }

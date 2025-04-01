@@ -40,7 +40,6 @@ export async function DELETE(_: Request, { params }: RouteParams) {
     await requireAuth();
     const api = await getAPI();
     await api.wallets.deleteWallet(params.walletId);
-
     // Return 204 No Content for successful deletion
     return new NextResponse(null, { status: 204 });
   } catch (error) {

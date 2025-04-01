@@ -14,10 +14,24 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
+
+const iconAnimation = {
+  initial: { y: 0, scale: 1 },
+  hover: {
+    y: -3,
+    scale: 1.3,
+    transition: {
+      type: 'spring',
+      stiffness: 400,
+      damping: 10,
+    },
+  },
+};
 
 export function MainSidebar() {
   const router = useRouter();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
   const handleSignOut = async () => {
@@ -36,44 +50,93 @@ export function MainSidebar() {
       label: 'Dashboard',
       href: '/dashboard',
       icon: (
-        <LayoutDashboard className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />
+        <motion.div whileHover="hover" initial="initial" variants={iconAnimation}>
+          <LayoutDashboard
+            className={`h-5 w-5 flex-shrink-0 ${pathname === '/dashboard' ? 'text-gray-400' : 'text-neutral-700 dark:text-neutral-200'}`}
+          />
+        </motion.div>
       ),
     },
     {
       label: 'Customers',
       href: '/customers',
-      icon: <Users2 className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />,
+      icon: (
+        <motion.div whileHover="hover" initial="initial" variants={iconAnimation}>
+          <Users2
+            className={`h-5 w-5 flex-shrink-0 ${pathname === '/customers' ? 'text-gray-400' : 'text-neutral-700 dark:text-neutral-200'}`}
+          />
+        </motion.div>
+      ),
     },
     {
       label: 'Products',
       href: '/products',
-      icon: <Package className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />,
+      icon: (
+        <motion.div whileHover="hover" initial="initial" variants={iconAnimation}>
+          <Package
+            className={`h-5 w-5 flex-shrink-0 ${pathname === '/products' ? 'text-gray-400' : 'text-neutral-700 dark:text-neutral-200'}`}
+          />
+        </motion.div>
+      ),
+      onClick: () => {
+        router.push('/products');
+        router.refresh();
+      },
     },
     {
       label: 'Subscriptions',
       href: '/subscriptions',
-      icon: <CreditCard className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />,
+      icon: (
+        <motion.div whileHover="hover" initial="initial" variants={iconAnimation}>
+          <CreditCard
+            className={`h-5 w-5 flex-shrink-0 ${pathname === '/subscriptions' ? 'text-gray-400' : 'text-neutral-700 dark:text-neutral-200'}`}
+          />
+        </motion.div>
+      ),
+      onClick: () => router.push('/subscriptions'),
     },
     {
       label: 'Transactions',
       href: '/transactions',
-      icon: <Receipt className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />,
+      icon: (
+        <motion.div whileHover="hover" initial="initial" variants={iconAnimation}>
+          <Receipt
+            className={`h-5 w-5 flex-shrink-0 ${pathname === '/transactions' ? 'text-gray-400' : 'text-neutral-700 dark:text-neutral-200'}`}
+          />
+        </motion.div>
+      ),
     },
     {
       label: 'Wallets',
       href: '/wallets',
-      icon: <Wallet className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />,
+      icon: (
+        <motion.div whileHover="hover" initial="initial" variants={iconAnimation}>
+          <Wallet
+            className={`h-5 w-5 flex-shrink-0 ${pathname === '/wallets' ? 'text-gray-400' : 'text-neutral-700 dark:text-neutral-200'}`}
+          />
+        </motion.div>
+      ),
     },
     {
       label: 'Settings',
       href: '/settings',
-      icon: <Settings className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />,
+      icon: (
+        <motion.div whileHover="hover" initial="initial" variants={iconAnimation}>
+          <Settings
+            className={`h-5 w-5 flex-shrink-0 ${pathname === '/settings' ? 'text-gray-400' : 'text-neutral-700 dark:text-neutral-200'}`}
+          />
+        </motion.div>
+      ),
     },
   ];
 
   const signOutLink = {
     label: 'Sign Out',
-    icon: <LogOut className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />,
+    icon: (
+      <motion.div whileHover="hover" initial="initial" variants={iconAnimation}>
+        <LogOut className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />
+      </motion.div>
+    ),
     href: '#',
     onClick: handleSignOut,
   };
@@ -88,7 +151,11 @@ export function MainSidebar() {
           {/* Navigation Links */}
           <div className="mt-8 flex flex-col gap-2">
             {navigationLinks.map((link, idx) => (
-              <SidebarLink key={idx} link={link} />
+              <SidebarLink
+                key={idx}
+                link={link}
+                className={pathname === link.href ? '[&_span]:text-gray-400' : ''}
+              />
             ))}
           </div>
         </div>

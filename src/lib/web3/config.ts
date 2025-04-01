@@ -1,30 +1,27 @@
 import { createConfig, http } from 'wagmi';
-import { polygon } from 'viem/chains';
-import { walletConnect } from 'wagmi/connectors';
+import { sepolia } from 'viem/chains';
+import type { Chain } from 'viem';
+import { injected } from 'wagmi/connectors';
 
-const projectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID!;
+// Define supported chain IDs
+export const SUPPORTED_CHAIN_IDS = [sepolia.id] as const;
+export type SupportedChainId = (typeof SUPPORTED_CHAIN_IDS)[number];
 
-if (!projectId) {
-  throw new Error('NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID is not defined');
-}
-
-const metadata = {
-  name: 'Cyphera',
-  description: 'Web3 Subscription Platform',
-  url: typeof window !== 'undefined' ? window.location.origin : '',
-  icons: ['https://cypherapay.com/logo.png'],
+// Map of chain IDs to their respective chains
+export const supportedChains: Record<SupportedChainId, Chain> = {
+  [sepolia.id]: sepolia,
 };
 
+// Create a custom injected connector with specific options
+const metaMaskConnector = injected({
+  target: 'metaMask',
+  shimDisconnect: true,
+});
+
 export const config = createConfig({
-  chains: [polygon],
+  chains: [sepolia],
   transports: {
-    [polygon.id]: http(),
+    [sepolia.id]: http(),
   },
-  connectors: [
-    walletConnect({
-      projectId,
-      metadata,
-      showQrModal: false,
-    }),
-  ],
+  connectors: [metaMaskConnector],
 });

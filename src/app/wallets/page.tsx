@@ -33,11 +33,7 @@ export default async function WalletsPage() {
 
   return (
     <PageContainer>
-      <PageHeader
-        title="Wallets"
-        description="Manage your wallets and connect them to your products."
-        action={<AddWalletDialog />}
-      />
+      <PageHeader title="Wallets" action={<AddWalletDialog />} />
       <WalletList initialWallets={wallets} />
     </PageContainer>
   );

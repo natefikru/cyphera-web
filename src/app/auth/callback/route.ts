@@ -27,7 +27,25 @@ export async function GET(request: Request) {
     );
 
     try {
-      await supabase.auth.exchangeCodeForSession(code);
+      // Exchange the code for a session
+      const { data: { session, user }, error } = await supabase.auth.exchangeCodeForSession(code);
+      
+      if (error) throw error;
+      if (!session || !user) throw new Error('No session or user returned');
+
+      // Get the latest session to ensure it's active
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!sessionData.session) throw new Error('Session not established');
+
+      // Check if user has completed onboarding
+      const metadata = user.user_metadata || {};
+      const accountData = metadata.account_data;
+
+      if (!accountData || !accountData.account?.finished_onboarding) {
+        return NextResponse.redirect(new URL('/onboarding', request.url));
+      }
+
       return NextResponse.redirect(new URL('/dashboard', request.url));
     } catch (error) {
       console.error('Auth callback error:', error);

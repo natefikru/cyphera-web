@@ -8,16 +8,17 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
 import { getServerSession } from '@/lib/session';
 import { getAPI } from '@/lib/api-instance';
 import { CreateProductDialog } from '@/components/products/create-product-dialog';
 import { EditProductDialog } from '@/components/products/edit-product-dialog';
 import { DeleteProductButton } from '@/components/products/delete-product-button';
+import { PublishProductDialog } from '@/components/products/publish-product-dialog';
 import { formatProductInterval, formatProductType } from '@/lib/utils/products';
 import { getActiveNetworkOptions } from '@/lib/utils/networks';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { ProductsPagination } from '@/components/products/products-pagination';
+import { ProductsRefreshHandler } from '@/components/products/products-refresh-handler';
 
 export const dynamic = 'force-dynamic'; // Opt out of static rendering
 
@@ -69,9 +70,10 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
 
   return (
     <div className="flex h-screen bg-white dark:bg-neutral-900">
+      <ProductsRefreshHandler />
       <MainSidebar />
-      <main className="flex-1 overflow-y-auto">
-        <div className="container mx-auto p-8 space-y-6">
+      <main className="flex-1 flex flex-col min-h-screen">
+        <div className="flex-1 container mx-auto p-8 space-y-6">
           <div className="flex justify-between items-center">
             <h1 className="text-3xl font-bold">Products</h1>
             <CreateProductDialog
@@ -79,13 +81,6 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
               networks={activeNetworks}
               wallets={wallets}
             />
-          </div>
-
-          <div className="flex items-center gap-4">
-            <div className="flex-1">
-              <Input placeholder="Search products..." className="max-w-sm" />
-            </div>
-            <Button variant="outline">Filter</Button>
           </div>
 
           {products.length === 0 ? (
@@ -104,7 +99,10 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
             <>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {products.map((product) => (
-                  <Card key={product.id} className="flex flex-col">
+                  <Card
+                    key={product.id}
+                    className="flex flex-col h-full transition-all duration-200 hover:shadow-lg hover:scale-[1.02] hover:border-blue-200 dark:hover:border-blue-800"
+                  >
                     <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
                       <div className="space-y-1">
                         <h3 className="font-semibold text-lg">{product.name}</h3>
@@ -117,7 +115,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem>View Details</DropdownMenuItem>
+                          {product.active && <DropdownMenuItem>View Details</DropdownMenuItem>}
                           <EditProductDialog
                             product={product}
                             networks={activeNetworks}
@@ -137,7 +135,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                             {formatProductInterval(product)}
                           </p>
                         </div>
-                        <p className="text-lg font-semibold">${product.price.toLocaleString()}</p>
+                        <p className="text-lg font-semibold">
+                          ${(product.price_in_pennies / 100).toFixed(2)}
+                        </p>
                       </div>
                       <div className="space-y-2">
                         <span
@@ -147,11 +147,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                               : 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100'
                           }`}
                         >
-                          {product.active ? 'Active' : 'Inactive'}
+                          {product.active ? 'Published' : 'Unpublished'}
                         </span>
                       </div>
-                    </CardContent>
-                    <CardFooter>
                       <div className="flex flex-wrap gap-1">
                         {product.product_tokens
                           ?.filter(
@@ -173,19 +171,34 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                             );
                           })}
                       </div>
+                    </CardContent>
+                    <CardFooter className="mt-auto pt-6 flex justify-between">
+                      {!product.active && <PublishProductDialog productId={product.id} />}
+                      {product.active && (
+                        <a
+                          href={`/public/products/${product.id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="hover:underline text-blue-600 dark:text-blue-400 text-sm"
+                        >
+                          Subscription Link →
+                        </a>
+                      )}
                     </CardFooter>
                   </Card>
                 ))}
               </div>
-              <ProductsPagination
-                currentPage={currentPage}
-                hasMore={hasMore}
-                startItem={startItem}
-                endItem={endItem}
-                total={total}
-              />
             </>
           )}
+        </div>
+        <div className="container mx-auto px-8 pb-8">
+          <ProductsPagination
+            currentPage={currentPage}
+            hasMore={hasMore}
+            startItem={startItem}
+            endItem={endItem}
+            total={total}
+          />
         </div>
       </main>
     </div>

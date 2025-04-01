@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { AddWalletDialog } from '@/components/wallets/connect-wallet-dialog';
 import { DeleteWalletButton } from '@/components/wallets/delete-wallet-button';
 import type { WalletResponse } from '@/types/api';
 
@@ -23,28 +22,14 @@ export function WalletList({ initialWallets }: WalletListProps) {
     );
   };
 
-  const handleWalletCreated = async () => {
-    try {
-      const response = await fetch('/api/wallets');
-      if (!response.ok) {
-        throw new Error('Failed to fetch wallets');
-      }
-      const updatedWallets = await response.json();
-      setWallets(updatedWallets);
-    } catch (error) {
-      console.error('Error refreshing wallets:', error);
-    }
-  };
-
   return (
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
             <CardTitle>Connected Wallets</CardTitle>
-            <CardDescription>Manage your connected wallets and their settings</CardDescription>
+            <CardDescription>Manage your connected wallets</CardDescription>
           </div>
-          <AddWalletDialog onWalletCreated={handleWalletCreated} />
         </div>
       </CardHeader>
       <CardContent>
