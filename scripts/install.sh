@@ -2,7 +2,7 @@
 
 echo "Creating .npmrc file..."
 echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > .npmrc
-echo "@metamask-private:registry=https://npm.pkg.github.com/" >> .npmrc
+# echo "@metamask-private:registry=https://npm.pkg.github.com/" >> .npmrc
 
 echo "Contents of .npmrc:"
 cat .npmrc
