@@ -431,26 +431,7 @@ export interface PublicProductResponse {
 /**
  * Subscription status types
  */
-export type SubscriptionStatus = 'active' | 'canceled' | 'past_due';
-
-/**
- * Subscription interval types
- */
-export type SubscriptionInterval = 'monthly' | 'yearly';
-
-/**
- * Subscription interface
- */
-export interface Subscription {
-  id: string;
-  name: string;
-  status: SubscriptionStatus;
-  customer: string;
-  amount: number;
-  interval: SubscriptionInterval;
-  startDate: string;
-  nextBilling: string;
-}
+export type SubscriptionStatus = 'active' | 'canceled' | 'past_due' | 'expired';
 
 /**
  * Transaction type types
@@ -474,4 +455,105 @@ export interface Transaction {
   customer: string;
   description: string;
   paymentMethod: string;
+}
+
+/**
+ * Represents a subscription from the API with detailed information
+ */
+export interface SubscriptionDetails {
+  id: string;
+  status: SubscriptionStatus;
+  current_period_start: string;
+  current_period_end: string;
+  next_redemption_date: string | null;
+  total_redemptions: number;
+  total_amount_in_cents: number;
+  customer_id: string;
+  customer_name: string | null;
+  customer_email: string | null;
+  product_id: string;
+  product_name: string;
+  product_type: string;
+  interval_type: string | null;
+  price_in_pennies: number;
+  token_symbol: string;
+  token_address: string;
+  network_name: string;
+  network_type: string;
+  chain_id: number;
+  customer_wallet_address: string | null;
+}
+
+/**
+ * Pagination parameters for subscription list requests
+ */
+export interface SubscriptionPaginationParams {
+  page?: number;
+  limit?: number;
+}
+
+/**
+ * Response for paginated subscription requests
+ */
+export interface PaginatedSubscriptionResponse {
+  data: SubscriptionDetails[];
+  pagination: {
+    current_page: number;
+    per_page: number;
+    total_items: number;
+    total_pages: number;
+  };
+}
+
+/**
+ * Subscription event/transaction types
+ */
+export type SubscriptionEventType = 'payment' | 'refund' | 'failed' | 'renewal' | 'cancellation';
+
+/**
+ * Represents a transaction/subscription event from the API with detailed information
+ */
+export interface TransactionDetails {
+  id: string;
+  event_type: SubscriptionEventType;
+  transaction_hash: string | null;
+  amount_in_cents: number;
+  occurred_at: string;
+  error_message: string | null;
+  subscription_id: string;
+  subscription_status: SubscriptionStatus;
+  customer_id: string;
+  customer_name: string | null;
+  customer_email: string | null;
+  product_id: string;
+  product_name: string;
+  product_type: string;
+  interval_type: string | null;
+  token_symbol: string;
+  token_address: string;
+  network_name: string;
+  network_type: string;
+  chain_id: number;
+  customer_wallet_address: string | null;
+}
+
+/**
+ * Pagination parameters for transaction list requests
+ */
+export interface TransactionPaginationParams {
+  page?: number;
+  limit?: number;
+}
+
+/**
+ * Response for paginated transaction requests
+ */
+export interface PaginatedTransactionResponse {
+  data: TransactionDetails[];
+  pagination: {
+    current_page: number;
+    per_page: number;
+    total_items: number;
+    total_pages: number;
+  };
 }
