@@ -28,7 +28,7 @@ const authFlowPaths = [
 
 // Rate limiting for auth requests
 const AUTH_REQUESTS = new Map<string, number>();
-const RATE_LIMIT_WINDOW = 60 * 1000; // 1 minute
+const RATE_LIMIT_WINDOW = 10 * 1000; // 10 seconds
 const MAX_REQUESTS_PER_WINDOW = 10;
 
 /**

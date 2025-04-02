@@ -13,6 +13,7 @@ import {
   LogOut,
 } from 'lucide-react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { useRouter, usePathname } from 'next/navigation';
 
@@ -175,7 +176,15 @@ export const Logo = () => {
       href="/dashboard"
       className="font-normal flex space-x-2 items-center text-sm text-black py-1 relative z-20"
     >
-      <div className="h-5 w-6 bg-black dark:bg-white rounded-br-lg rounded-tr-sm rounded-tl-lg rounded-bl-sm flex-shrink-0" />
+      <div className="h-8 w-8 relative flex-shrink-0">
+        <Image
+          src="/images/icon.jpg"
+          alt="Cyphera Logo"
+          width={32}
+          height={32}
+          className="object-contain"
+        />
+      </div>
       <motion.span
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -193,7 +202,15 @@ export const LogoIcon = () => {
       href="/dashboard"
       className="font-normal flex space-x-2 items-center text-sm text-black py-1 relative z-20"
     >
-      <div className="h-5 w-6 bg-black dark:bg-white rounded-br-lg rounded-tr-sm rounded-tl-lg rounded-bl-sm flex-shrink-0" />
+      <div className="h-8 w-8 relative flex-shrink-0">
+        <Image
+          src="/images/icon.jpg"
+          alt="Cyphera Logo"
+          width={32}
+          height={32}
+          className="object-contain"
+        />
+      </div>
     </Link>
   );
 };

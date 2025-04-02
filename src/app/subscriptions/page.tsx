@@ -1,26 +1,190 @@
 import { redirect } from 'next/navigation';
+import { MainSidebar } from '@/components/layout/main-sidebar';
+import { Button } from '@/components/ui/button';
+import { CreditCard, Calendar, MoreHorizontal } from 'lucide-react';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
 import { getServerSession } from '@/lib/session';
-import { SubscriptionList } from '@/components/subscriptions/subscription-list';
-import { PageHeader } from '@/components/page-header';
-import { PageContainer } from '@/components/page-container';
+import { getAPI } from '@/lib/api-instance';
+import { format } from 'date-fns';
+import { Badge } from '@/components/ui/badge';
+import { SubscriptionsPagination } from '@/components/subscriptions/subscriptions-pagination';
 
-/**
- * Subscriptions page component
- * Lists all subscriptions for the current account
- */
-export default async function SubscriptionsPage() {
+export const dynamic = 'force-dynamic'; // Opt out of static rendering
+
+const ITEMS_PER_PAGE = 10;
+
+async function getSubscriptions(page: number = 1) {
   const session = await getServerSession();
-  if (!session) {
-    redirect('/login');
+  if (!session?.user) {
+    redirect('/');
+  }
+
+  const api = await getAPI();
+  const result = await api.subscriptions.getSubscriptions({
+    page,
+    limit: ITEMS_PER_PAGE,
+  });
+
+  return {
+    subscriptions: result.subscriptions,
+    pagination: result.pagination,
+    hasMore: result.pagination.currentPage < result.pagination.totalPages,
+    total: result.pagination.totalItems,
+  };
+}
+
+export default async function SubscriptionsPage({
+  searchParams,
+}: {
+  searchParams: { page?: string };
+}) {
+  const currentPage = Number(searchParams.page) || 1;
+  const { subscriptions, hasMore, total } = await getSubscriptions(currentPage);
+
+  const startItem = (currentPage - 1) * ITEMS_PER_PAGE + 1;
+  const endItem = Math.min(currentPage * ITEMS_PER_PAGE, total);
+
+  function getStatusColor(status: string) {
+    switch (status) {
+      case 'active':
+        return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100';
+      case 'canceled':
+        return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100';
+      case 'past_due':
+        return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100';
+      case 'expired':
+        return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100';
+      default:
+        return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100';
+    }
   }
 
   return (
-    <PageContainer>
-      <PageHeader
-        title="Subscriptions"
-        description="Manage your customer subscriptions and recurring payments."
-      />
-      <SubscriptionList />
-    </PageContainer>
+    <div className="flex h-screen bg-white dark:bg-neutral-900">
+      <MainSidebar />
+      <main className="flex-1 flex flex-col min-h-screen">
+        <div className="flex-1 container mx-auto p-8 space-y-6">
+          <div className="flex justify-between items-center">
+            <h1 className="text-3xl font-bold">Subscriptions</h1>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <div className="flex-1">
+              <Input placeholder="Search subscriptions..." className="max-w-sm" />
+            </div>
+            <Button variant="outline">Filter</Button>
+          </div>
+
+          <div className="rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Customer</TableHead>
+                  <TableHead>Product</TableHead>
+                  <TableHead>Period</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                  <TableHead className="w-[50px]"></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {subscriptions.map((subscription) => (
+                  <TableRow key={subscription.id}>
+                    <TableCell>
+                      <Badge className={getStatusColor(subscription.status)}>
+                        {subscription.status.charAt(0).toUpperCase() + subscription.status.slice(1)}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col">
+                        <span className="font-medium">
+                          {subscription.customer_name || 'Unknown'}
+                        </span>
+                        <span className="text-sm text-muted-foreground">
+                          {subscription.customer_email || 'No email'}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col">
+                        <span className="font-medium">{subscription.product_name}</span>
+                        <span className="text-sm text-muted-foreground">
+                          {subscription.token_symbol} on {subscription.network_name}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col">
+                        <div className="flex items-center gap-1">
+                          <Calendar className="h-3 w-3" />
+                          <span className="text-sm">
+                            {format(new Date(subscription.current_period_start), 'MMM d, yyyy')}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <span className="text-sm text-muted-foreground">
+                            to {format(new Date(subscription.current_period_end), 'MMM d, yyyy')}
+                          </span>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right font-medium">
+                      ${(subscription.price_in_pennies / 100).toFixed(2)}
+                    </TableCell>
+                    <TableCell>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-8 w-8">
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem>View Details</DropdownMenuItem>
+                          <DropdownMenuItem>Cancel Subscription</DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+
+          {subscriptions.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 border rounded-lg bg-white dark:bg-neutral-900">
+              <CreditCard className="h-12 w-12 text-muted-foreground mb-4" />
+              <p className="text-muted-foreground text-center mb-4">No subscriptions found.</p>
+            </div>
+          ) : null}
+        </div>
+
+        {/* Only show pagination when we have subscriptions */}
+        {subscriptions.length > 0 && (
+          <div className="container mx-auto px-8 pb-8">
+            <SubscriptionsPagination
+              currentPage={currentPage}
+              hasMore={hasMore}
+              startItem={startItem}
+              endItem={endItem}
+              total={total}
+            />
+          </div>
+        )}
+      </main>
+    </div>
   );
 }

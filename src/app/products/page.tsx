@@ -33,7 +33,7 @@ async function getProducts(page: number = 1) {
   const api = await getAPI();
   const products = await api.products.getProducts({
     limit: ITEMS_PER_PAGE,
-    offset: (page - 1) * ITEMS_PER_PAGE,
+    page: page,
   });
   return products;
 }

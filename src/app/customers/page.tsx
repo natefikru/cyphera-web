@@ -37,7 +37,7 @@ async function getCustomers(page: number = 1) {
   const api = await getAPI();
   const customers = await api.customers.getCustomers({
     limit: ITEMS_PER_PAGE,
-    offset: (page - 1) * ITEMS_PER_PAGE,
+    page: page,
   });
   return customers;
 }

@@ -6,7 +6,7 @@ import type { Customer, CustomerRequest, CustomerResponse, PaginatedResponse } f
  */
 interface CustomerPaginationParams {
   limit?: number;
-  offset?: number;
+  page?: number;
 }
 
 /**
@@ -45,7 +45,7 @@ export class CustomersAPI extends CypheraAPI {
 
     const queryParams = new URLSearchParams();
     if (params?.limit) queryParams.append('limit', params.limit.toString());
-    if (params?.offset) queryParams.append('offset', params.offset.toString());
+    if (params?.page) queryParams.append('page', params.page.toString());
 
     try {
       const response = await fetch(`${this.baseUrl}/customers?${queryParams.toString()}`, {
