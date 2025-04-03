@@ -2,7 +2,7 @@
   "version": 2,
   "buildCommand": "npm run build",
   "devCommand": "npm run dev",
-  "installCommand": "bash ./scripts/install.sh",
+  "installCommand": "bash ./scripts/setup.sh",
   "framework": "nextjs",
   "regions": ["iad1"],
   "env": {
