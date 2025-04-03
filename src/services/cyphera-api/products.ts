@@ -15,7 +15,7 @@ import { ProductType, IntervalType } from '@/lib/constants/products';
  */
 interface ProductPaginationParams {
   limit?: number;
-  offset?: number;
+  page?: number;
 }
 
 /**
@@ -62,7 +62,7 @@ export class ProductsAPI extends CypheraAPI {
 
     const queryParams = new URLSearchParams();
     if (params?.limit) queryParams.append('limit', params.limit.toString());
-    if (params?.offset) queryParams.append('offset', params.offset.toString());
+    if (params?.page) queryParams.append('page', params.page.toString());
 
     try {
       const response = await fetch(`${this.baseUrl}/products?${queryParams.toString()}`, {
