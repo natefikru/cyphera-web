@@ -1,4 +1,4 @@
-import { W3SSdk } from '@circle-fin/w3s-pw-web-sdk';
+import { CircleUserControlledWalletsClient } from '@circle-fin/user-controlled-wallets';
 
 /**
  * Circle User Controlled Wallet types
@@ -14,7 +14,7 @@ export interface CircleWalletResponse {
 }
 
 export interface CircleContext {
-  client: W3SSdk | undefined;
+  client: CircleUserControlledWalletsClient | undefined;
   isAuthenticated: boolean;
 }
 

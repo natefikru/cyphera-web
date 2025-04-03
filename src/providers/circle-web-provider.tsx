@@ -1,12 +1,15 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState } from 'react';
-import { W3SSdk } from '@circle-fin/w3s-pw-web-sdk';
+import {
+  initiateUserControlledWalletsClient,
+  CircleUserControlledWalletsClient,
+} from '@circle-fin/user-controlled-wallets';
 import { CircleContext, CircleProviderProps } from '@/types/circle';
 import { useSession } from '@/hooks/use-session';
 
-// Get the App ID from environment variables
-const appId = process.env.NEXT_PUBLIC_CIRCLE_APP_ID ?? '';
+// Get the API key from environment variables
+const apiKey = process.env.NEXT_PUBLIC_CIRCLE_API_KEY ?? '';
 
 // Create the context with a default value
 const CircleWebContext = createContext<CircleContext>({
@@ -19,21 +22,9 @@ const CircleWebContext = createContext<CircleContext>({
  * Initializes and provides the Circle Web SDK client for direct client-side operations
  */
 export function CircleWebProvider({ children }: CircleProviderProps) {
-  const [client, setClient] = useState<W3SSdk | undefined>(undefined);
+  const [client, setClient] = useState<CircleUserControlledWalletsClient | undefined>(undefined);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const { session } = useSession();
-
-  // Set resources if client is defined
-  useEffect(() => {
-    if (client) {
-      client.setResources({
-        fontFamily: {
-          name: 'Inter',
-          url: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap',
-        },
-      });
-    }
-  }, [client]);
 
   // Fetch and set Circle user credentials
   useEffect(() => {
@@ -49,15 +40,23 @@ export function CircleWebProvider({ children }: CircleProviderProps) {
           if (response.ok) {
             const circleUser = await response.json();
 
-            // Set authentication in SDK
-            client.setAuthentication({
-              userToken: circleUser.token,
-              encryptionKey: circleUser.encryptionKey,
-            });
+            console.log('circleUser', circleUser);
+
+            // Try to authenticate using the token
+            // try {
+            //   await client.createUserPin({
+            //     userToken: circleUser.token,
+            //     encryptionKey: circleUser.encryptionKey,
+            //   });
+            //   console.log('Circle authentication successful');
+            // } catch (authError) {
+            //   console.error('Circle authentication error:', authError);
+            //   // Still set authenticated if we have credentials
+            //   // The user might need to re-authenticate through the wallet creation flow
+            // }
 
             // Set authenticated state
             setIsAuthenticated(true);
-            console.log('Circle SDK authentication successful');
           } else {
             // User doesn't have Circle credentials yet - that's okay
             // They'll go through the creation flow when they try to create a wallet
@@ -74,26 +73,18 @@ export function CircleWebProvider({ children }: CircleProviderProps) {
 
   // Initialize the SDK client
   useEffect(() => {
-    // Instantiate W3SSdk in useEffect because it requires access to Window
+    // Instantiate the client in useEffect because it requires access to Window
     if (!client) {
-      const webClient = new W3SSdk();
-      webClient?.setAppSettings({
-        appId,
-      });
+      try {
+        // Using the official SDK initialization with minimal parameters
+        const webClient = initiateUserControlledWalletsClient({
+          apiKey,
+        });
 
-      // Setup forgot PIN handler
-      webClient?.setOnForgotPin(async () => {
-        try {
-          // Let the Circle SDK handle the PIN restoration flow directly
-          // The SDK will automatically show the PIN restoration UI
-          console.log('PIN restoration initiated by user');
-          // No additional code needed here - the SDK manages the entire flow
-        } catch (error) {
-          console.error('Failed to restore PIN:', error);
-        }
-      });
-
-      setClient(webClient);
+        setClient(webClient);
+      } catch (error) {
+        console.error('Failed to initialize Circle SDK:', error);
+      }
     }
   }, [client]);
 
