@@ -114,4 +114,29 @@ export class WalletsAPI extends CypheraAPI {
       throw error;
     }
   }
+
+  /**
+   * Gets a wallet by ID
+   * @param walletId - The ID of the wallet to retrieve
+   * @returns Promise with the wallet response
+   * @throws Error if the request fails
+   */
+  async getWalletById(walletId: string): Promise<WalletResponse> {
+    if (!this.access_token) {
+      throw new Error('No access token provided');
+    }
+
+    try {
+      const response = await fetch(`${this.baseUrl}/wallets/${walletId}`, {
+        method: 'GET',
+        headers: this.getHeaders(),
+        cache: 'no-store', // Disable caching as we want fresh data
+      });
+
+      return await this.handleResponse<WalletResponse>(response);
+    } catch (error) {
+      console.error('Wallet fetch failed:', error);
+      throw error;
+    }
+  }
 }

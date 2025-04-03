@@ -15,6 +15,7 @@ export interface CircleWalletResponse {
 
 export interface CircleContext {
   client: W3SSdk | undefined;
+  isAuthenticated: boolean;
 }
 
 export interface CircleProviderProps {

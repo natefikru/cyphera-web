@@ -5,6 +5,7 @@ import { State, WagmiProvider } from 'wagmi';
 import { config } from '@/lib/web3/config';
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
+import { CircleWebProvider } from '@/providers/circle-web-provider';
 
 // Create query client with specific options to prevent excessive requests
 const queryClient = new QueryClient({
@@ -121,7 +122,9 @@ export function Web3Provider({ children, initialState }: Web3ProviderProps) {
   // Don't block rendering, always return the provider
   return (
     <WagmiProvider config={config} initialState={initialState}>
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        <CircleWebProvider>{children}</CircleWebProvider>
+      </QueryClientProvider>
     </WagmiProvider>
   );
 }

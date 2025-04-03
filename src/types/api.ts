@@ -360,7 +360,7 @@ export interface WalletListResponse {
 }
 
 /**
- * Request payload for creating a wallet
+ * Request payload for creating a new wallet
  */
 export interface CreateWalletRequest {
   wallet_address: string;
@@ -370,6 +370,12 @@ export interface CreateWalletRequest {
   is_primary: boolean;
   verified: boolean;
   metadata?: Record<string, unknown>;
+  // Fields for Circle wallets
+  wallet_type?: string; // 'wallet' or 'circle_wallet'
+  circleWalletID?: string; // Circle wallet ID
+  circleUserID?: string; // Circle user ID
+  chainID?: number; // Blockchain chain ID
+  state?: string; // Wallet state
 }
 
 /**
@@ -556,4 +562,53 @@ export interface PaginatedTransactionResponse {
     total_items: number;
     total_pages: number;
   };
+}
+
+/**
+ * Circle wallet types
+ */
+
+// Circle wallet state enum
+export enum CircleWalletState {
+  PENDING = 'pending',
+  ACTIVE = 'active',
+  DISABLED = 'disabled',
+}
+
+// Circle wallet data in our database
+export interface CircleWalletData {
+  id: string; // Circle wallet ID
+  user_id: string; // Circle user ID
+  wallet_address: string; // Wallet address
+  state: CircleWalletState; // Wallet state
+  chain_id: number; // Blockchain chain ID
+  token: string; // User token for Circle API
+  encryption_key: string; // Encryption key for Circle API
+  created_at: number; // Creation timestamp
+  last_used_at?: number; // Last used timestamp
+}
+
+// Request for creating a Circle wallet
+export interface CreateCircleWalletRequest {
+  nickname?: string; // Optional wallet nickname
+}
+
+// Response after creating a Circle wallet
+export interface CircleWalletResponse {
+  id: string; // Our database record ID
+  object: string; // 'circle_wallet'
+  account_id: string; // Account ID
+  wallet_address: string; // Wallet address
+  state: CircleWalletState; // Wallet state
+  nickname?: string; // Optional nickname
+  chain_id: number; // Blockchain chain ID
+  is_primary: boolean; // Primary wallet flag
+  last_used_at?: number; // Last used timestamp
+  metadata: {
+    // Additional metadata
+    wallet_type: 'circle'; // Type identifier
+    user_id: string; // Circle user ID
+  };
+  created_at: number; // Creation timestamp
+  updated_at: number; // Last update timestamp
 }

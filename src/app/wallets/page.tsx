@@ -4,7 +4,7 @@ import { WalletList } from '@/components/wallets/wallet-list';
 import { PageHeader } from '@/components/page-header';
 import { PageContainer } from '@/components/page-container';
 import { getAPI } from '@/lib/api-instance';
-import { AddWalletDialog } from '@/components/wallets/connect-wallet-dialog';
+import { WalletActions } from '@/components/wallets/wallet-actions';
 
 export const dynamic = 'force-dynamic'; // Opt out of static rendering
 
@@ -21,7 +21,8 @@ async function getWallets() {
 
 /**
  * Wallets page component
- * Lists all wallets for the current account
+ * Lists all wallets for the current account, including both
+ * regular and Circle user-controlled wallets
  */
 export default async function WalletsPage() {
   const session = await getServerSession();
@@ -33,7 +34,7 @@ export default async function WalletsPage() {
 
   return (
     <PageContainer>
-      <PageHeader title="Wallets" action={<AddWalletDialog />} />
+      <PageHeader title="Wallets" action={<WalletActions />} />
       <WalletList initialWallets={wallets} />
     </PageContainer>
   );

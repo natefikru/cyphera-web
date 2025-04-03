@@ -10,6 +10,7 @@ import { PublicAPI } from './public';
 import { SubscribeAPI } from './subscribe';
 import { SubscriptionsAPI } from './subscriptions';
 import { TransactionsAPI } from './transactions';
+import { CircleAPI } from './circle';
 
 export { CypheraAPI } from './api';
 export { UsersAPI } from './users';
@@ -22,6 +23,8 @@ export { PublicAPI } from './public';
 export { SubscribeAPI } from './subscribe';
 export { SubscriptionsAPI } from './subscriptions';
 export { TransactionsAPI } from './transactions';
+export { CircleAPI } from './circle';
+
 /**
  * Combined API class that provides access to all API functionality
  */
@@ -36,6 +39,8 @@ export class CypheraAPIClient extends CypheraAPI {
   public readonly subscribe: SubscribeAPI;
   public readonly subscriptions: SubscriptionsAPI;
   public readonly transactions: TransactionsAPI;
+  public readonly circle: CircleAPI;
+
   constructor() {
     super();
     this.users = new UsersAPI();
@@ -48,6 +53,7 @@ export class CypheraAPIClient extends CypheraAPI {
     this.subscribe = new SubscribeAPI();
     this.subscriptions = new SubscriptionsAPI();
     this.transactions = new TransactionsAPI();
+    this.circle = new CircleAPI();
   }
 
   /**
@@ -65,5 +71,6 @@ export class CypheraAPIClient extends CypheraAPI {
     this.subscribe.setRequestData(user);
     this.subscriptions.setRequestData(user);
     this.transactions.setRequestData(user);
+    this.circle.setRequestData(user);
   }
 }
