@@ -2,6 +2,7 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { Web3Provider } from '@/components/providers/web3-provider';
+import { CircleSDKProvider } from '@/providers/circle-sdk-provider';
 
 const inter = Inter({ subsets: ['latin'] });
 
@@ -15,8 +16,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body className={inter.className}>
         <Web3Provider>
-          {children}
-          <Toaster />
+          <CircleSDKProvider>
+            {children}
+            <Toaster />
+          </CircleSDKProvider>
         </Web3Provider>
       </body>
     </html>
