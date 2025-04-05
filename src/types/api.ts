@@ -632,3 +632,15 @@ export interface CircleTransactionResponse {
   challenge_id: string;
   message?: string;
 }
+
+// Add the CircleTransaction interface
+export interface CircleTransaction {
+  id: string;
+  walletId: string;
+  destinationAddress?: string;
+  amounts?: string[];
+  state: string;
+  errorReason?: string;
+  createDate: string;
+  txHash?: string;
+}
