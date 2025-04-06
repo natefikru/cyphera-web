@@ -1,0 +1,38 @@
+graph TD
+    A[User/Client Browser] --> B[Next.js Frontend]
+    B --> C[Authentication Service]
+    B --> D[Wallet Management]
+    B --> E[Subscription Management]
+    B --> F[Product Management]
+    B --> G[Customer Management]
+    B --> H[Transaction Management]
+    
+    C --> I[Supabase Auth]
+    D --> J[Circle API Integration]
+    E --> K[Cyphera Backend API]
+    F --> K
+    G --> K
+    H --> J
+    
+    J --> L[Circle Programmable Wallets]
+    K --> M[Blockchain Networks]
+
+    subgraph "Frontend Components"
+        B
+        N[UI Components] --> B
+        O[Web3 Components] --> B
+        P[Form Components] --> B
+    end
+
+    subgraph "Backend Services"
+        K
+        Q[API Endpoints] --> K
+        R[Data Processing] --> K
+        S[Business Logic] --> K
+    end
+
+    subgraph "External Services"
+        I
+        L
+        M
+    end 

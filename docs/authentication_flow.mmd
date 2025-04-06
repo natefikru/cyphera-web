@@ -1,0 +1,22 @@
+sequenceDiagram
+    actor User
+    participant Frontend
+    participant SupabaseAuth
+    participant CypheraAPI
+    
+    User->>Frontend: Access Application
+    Frontend->>SupabaseAuth: Check Authentication
+    alt Not Authenticated
+        SupabaseAuth-->>Frontend: Not Authenticated
+        Frontend->>Frontend: Redirect to Login Page
+        User->>Frontend: Enter Credentials
+        Frontend->>SupabaseAuth: Authenticate User
+        SupabaseAuth-->>Frontend: Auth Success + Token
+        Frontend->>CypheraAPI: Initialize User
+    else Already Authenticated
+        SupabaseAuth-->>Frontend: User Authenticated
+        Frontend->>CypheraAPI: Get User Data
+    end
+    CypheraAPI-->>Frontend: User Data
+    Frontend->>Frontend: Redirect to Dashboard
+    Frontend-->>User: Display Dashboard 

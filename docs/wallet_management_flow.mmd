@@ -1,0 +1,32 @@
+sequenceDiagram
+    actor User
+    participant Frontend
+    participant CypheraAPI
+    participant CircleAPI
+    
+    User->>Frontend: Access Wallet Management
+    Frontend->>CypheraAPI: Get User Wallets
+    CypheraAPI->>CircleAPI: Fetch Wallets
+    CircleAPI-->>CypheraAPI: Wallet Data
+    CypheraAPI-->>Frontend: Wallet List
+    Frontend-->>User: Display Wallets
+    
+    alt Create New Wallet
+        User->>Frontend: Create Wallet Action
+        Frontend->>Frontend: Display Create Dialog
+        User->>Frontend: Confirm Creation
+        Frontend->>CypheraAPI: Create Wallet Request
+        CypheraAPI->>CircleAPI: Create Wallet
+        CircleAPI-->>CypheraAPI: Wallet Created
+        CypheraAPI-->>Frontend: New Wallet Data
+        Frontend-->>User: Display New Wallet
+    end
+    
+    alt View Wallet Transactions
+        User->>Frontend: Select Wallet
+        Frontend->>CypheraAPI: Get Wallet Transactions
+        CypheraAPI->>CircleAPI: Fetch Transactions
+        CircleAPI-->>CypheraAPI: Transaction Data
+        CypheraAPI-->>Frontend: Transaction List
+        Frontend-->>User: Display Transactions
+    end 

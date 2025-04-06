@@ -1,0 +1,28 @@
+sequenceDiagram
+    actor Merchant
+    actor Customer
+    participant Frontend
+    participant CypheraAPI
+    participant BlockchainNetworks
+    
+    Merchant->>Frontend: Create Subscription Product
+    Frontend->>CypheraAPI: Save Product
+    CypheraAPI-->>Frontend: Product Created
+    Frontend-->>Merchant: Product Creation Confirmation
+    
+    Customer->>Frontend: View Subscription Products
+    Frontend->>CypheraAPI: Get Products
+    CypheraAPI-->>Frontend: Product List
+    Frontend-->>Customer: Display Products
+    
+    Customer->>Frontend: Subscribe to Product
+    Frontend->>CypheraAPI: Process Subscription
+    CypheraAPI->>BlockchainNetworks: Process Payment
+    BlockchainNetworks-->>CypheraAPI: Payment Confirmed
+    CypheraAPI-->>Frontend: Subscription Active
+    Frontend-->>Customer: Subscription Confirmation
+    
+    Merchant->>Frontend: View Subscriptions
+    Frontend->>CypheraAPI: Get Subscriptions
+    CypheraAPI-->>Frontend: Subscription Data
+    Frontend-->>Merchant: Display Subscriptions 
