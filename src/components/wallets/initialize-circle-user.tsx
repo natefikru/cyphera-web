@@ -1,0 +1,288 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { useToast } from '@/components/ui/use-toast';
+import { useCircleSDK } from '@/hooks/use-circle-sdk';
+import { CircleAPI } from '@/services/cyphera-api/circle';
+import { Loader2, ShieldCheck, AlertTriangle, RefreshCw } from 'lucide-react';
+import { v4 as uuidv4 } from 'uuid';
+import { SetupPinDialog } from './setup-pin-dialog';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { TESTNET_BLOCKCHAINS } from '@/lib/circle-constants';
+
+/**
+ * InitializeCircleUser component
+ *
+ * Checks if the user is initialized with Circle and guides them through
+ * the initialization process if needed.
+ */
+export function InitializeCircleUser() {
+  const [isInitialized, setIsInitialized] = useState<boolean | null>(null);
+  const [isChecking, setIsChecking] = useState(true);
+  const [isInitializing, setIsInitializing] = useState(false);
+  const [isPinSetupOpen, setIsPinSetupOpen] = useState(false);
+  const [challengeId, setChallengeId] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
+  const { toast } = useToast();
+  const { client, isInitialized: isSDKInitialized } = useCircleSDK();
+
+  // Check if user is already initialized with Circle
+  useEffect(() => {
+    if (isSDKInitialized) {
+      checkUserInitialization();
+    }
+  }, [isSDKInitialized, retryCount]);
+
+  const checkUserInitialization = async () => {
+    if (!isSDKInitialized) return;
+
+    try {
+      setIsChecking(true);
+      setErrorMessage(null);
+      const circleApi = new CircleAPI();
+
+      // Try to get the user by token
+      try {
+        const userResponse = await circleApi.getUserByToken();
+        if (userResponse && userResponse.data && userResponse.data.user) {
+          setIsInitialized(true);
+          return;
+        }
+      } catch (error) {
+        // This error is expected if the user doesn't exist yet
+        console.log('User not initialized:', error);
+      }
+
+      setIsInitialized(false);
+    } catch (error) {
+      console.error('Error checking initialization:', error);
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : 'Failed to check user initialization status. Please try again.'
+      );
+      setIsInitialized(false);
+    } finally {
+      setIsChecking(false);
+    }
+  };
+
+  // Handle retrying the check
+  const handleRetryCheck = () => {
+    setRetryCount((prev) => prev + 1);
+  };
+
+  // Handle initializing a user
+  const handleInitializeUser = async () => {
+    if (!isSDKInitialized || !client) {
+      toast({
+        title: 'Error',
+        description: 'SDK not initialized. Please refresh the page and try again.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    try {
+      setIsInitializing(true);
+      setErrorMessage(null);
+      const circleApi = new CircleAPI();
+
+      // Generate a unique idempotency key
+      const idempotencyKey = uuidv4();
+
+      // Initialize the user with the Circle API
+      const initResponse = await circleApi.initializeUser({
+        idempotency_key: idempotencyKey,
+        blockchains: Array.from(TESTNET_BLOCKCHAINS) as string[],
+        account_type: 'end_user', // Or whatever account type you're using
+      });
+
+      if (initResponse && initResponse.data && initResponse.data.challengeId) {
+        // Open the PIN setup dialog with the challenge ID
+        setChallengeId(initResponse.data.challengeId);
+        setIsPinSetupOpen(true);
+      } else {
+        throw new Error('Invalid response from user initialization');
+      }
+    } catch (error) {
+      console.error('Error initializing user:', error);
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : 'Failed to initialize user. Please try again later.'
+      );
+      toast({
+        title: 'Initialization Failed',
+        description: error instanceof Error ? error.message : 'Failed to initialize user',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsInitializing(false);
+    }
+  };
+
+  // Handle PIN setup completion
+  const handlePinSetupComplete = () => {
+    setIsPinSetupOpen(false);
+    toast({
+      title: 'Success',
+      description: 'Your Circle wallet has been initialized successfully!',
+    });
+    setIsInitialized(true);
+    checkUserInitialization(); // Verify initialization was successful
+  };
+
+  if (isChecking) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Checking Circle Wallet Status</CardTitle>
+          <CardDescription>
+            Please wait while we check your initialization status...
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col items-center py-6 gap-4">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <Skeleton className="h-4 w-3/4 rounded-lg" />
+          <Skeleton className="h-4 w-1/2 rounded-lg" />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (errorMessage) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-amber-600">
+            <AlertTriangle className="h-5 w-5" />
+            Error Checking Wallet Status
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Alert variant="destructive" className="mb-4">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertTitle>Error</AlertTitle>
+            <AlertDescription>{errorMessage}</AlertDescription>
+          </Alert>
+          <p className="text-sm text-muted-foreground mb-4">
+            We encountered a problem checking your Circle wallet status. This might be due to:
+          </p>
+          <ul className="list-disc pl-5 text-sm space-y-1 text-muted-foreground mb-4">
+            <li>A temporary network issue</li>
+            <li>The Circle API being temporarily unavailable</li>
+            <li>Your authentication token may have expired</li>
+          </ul>
+        </CardContent>
+        <CardFooter>
+          <Button onClick={handleRetryCheck} className="w-full gap-2">
+            <RefreshCw className="h-4 w-4" />
+            Retry
+          </Button>
+        </CardFooter>
+      </Card>
+    );
+  }
+
+  if (isInitialized) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-green-500" />
+            Circle Wallet Initialized
+          </CardTitle>
+          <CardDescription>
+            Your Circle wallet is ready to use. You can now create wallets and perform transactions.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Alert className="bg-green-50 border-green-200 text-green-800 dark:bg-green-900/20 dark:border-green-900 dark:text-green-300">
+            <ShieldCheck className="h-4 w-4" />
+            <AlertTitle>Wallet Security</AlertTitle>
+            <AlertDescription>
+              Your Circle wallet is protected by a PIN. Always keep your PIN secure and never share
+              it with anyone.
+            </AlertDescription>
+          </Alert>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Initialize Circle Wallet</CardTitle>
+        <CardDescription>
+          You need to initialize your Circle wallet to create wallets and perform transactions.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <p className="text-sm text-muted-foreground mb-4">This is a one-time process that will:</p>
+        <ul className="list-disc pl-5 text-sm space-y-1 text-muted-foreground mb-4">
+          <li>Create a secure Circle user profile</li>
+          <li>Set up a PIN for transaction security</li>
+          <li>Allow you to create programmable wallets</li>
+        </ul>
+
+        <p className="text-sm text-muted-foreground mb-2">Supported blockchain networks:</p>
+        <div className="flex flex-wrap gap-2 mb-4">
+          {Array.from(TESTNET_BLOCKCHAINS).map((blockchain) => {
+            // Split the ID into readable parts
+            const parts = blockchain.split('-');
+            const primaryPart = parts[0]; // ETH, MATIC, etc.
+
+            return (
+              <TooltipProvider key={blockchain}>
+                <Tooltip>
+                  <TooltipTrigger>
+                    <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary/10 text-primary">
+                      {primaryPart}
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p>{blockchain}</p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            );
+          })}
+        </div>
+      </CardContent>
+      <CardFooter>
+        <Button onClick={handleInitializeUser} disabled={isInitializing} className="w-full">
+          {isInitializing ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Initializing...
+            </>
+          ) : (
+            'Initialize Circle Wallet'
+          )}
+        </Button>
+      </CardFooter>
+
+      {/* PIN Setup Dialog */}
+      <SetupPinDialog
+        open={isPinSetupOpen}
+        onOpenChange={setIsPinSetupOpen}
+        onComplete={handlePinSetupComplete}
+        challengeId={challengeId || undefined}
+      />
+    </Card>
+  );
+}

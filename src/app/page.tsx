@@ -3,7 +3,7 @@
 import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
 import { AuthError } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,9 +16,15 @@ export default function AuthPage() {
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showResend, setShowResend] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
   const router = useRouter();
   const supabase = createClientComponentClient();
   const { toast } = useToast();
+
+  // Handle hydration mismatch by setting mounted state
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -159,6 +165,24 @@ export default function AuthPage() {
     }
   };
 
+  // If client-side hydration hasn't happened yet, render a simplified version
+  // to avoid hydration mismatch warnings
+  if (!isMounted) {
+    return (
+      <div className="flex min-h-screen items-center justify-center p-4">
+        <Card className="w-full max-w-md">
+          <CardHeader>
+            <CardTitle>Welcome to Cyphera</CardTitle>
+            <CardDescription>Sign in to your account or create a new one.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">{/* Simplified content during SSR */}</div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-md">
@@ -174,6 +198,7 @@ export default function AuthPage() {
               className="w-full"
               onClick={handleGoogleSignIn}
               disabled={isLoading}
+              suppressHydrationWarning
             >
               <svg
                 className="mr-2 h-4 w-4"
@@ -213,6 +238,7 @@ export default function AuthPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
+                suppressHydrationWarning
               />
             </div>
             <div className="space-y-2">
@@ -225,10 +251,16 @@ export default function AuthPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
+                suppressHydrationWarning
               />
             </div>
             <div className="space-y-4">
-              <Button onClick={handleSignIn} className="w-full" disabled={isLoading}>
+              <Button
+                onClick={handleSignIn}
+                className="w-full"
+                disabled={isLoading}
+                suppressHydrationWarning
+              >
                 {isLoading ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -244,6 +276,7 @@ export default function AuthPage() {
                 className="w-full"
                 onClick={handleSignUp}
                 disabled={isLoading}
+                suppressHydrationWarning
               >
                 Create Account
               </Button>
@@ -257,6 +290,7 @@ export default function AuthPage() {
                     handleResendEmail();
                   }}
                   disabled={isLoading}
+                  suppressHydrationWarning
                 >
                   {isLoading ? (
                     <>

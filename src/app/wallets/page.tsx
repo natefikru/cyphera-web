@@ -1,13 +1,19 @@
 import { redirect } from 'next/navigation';
-import { getServerSession } from '@/lib/session';
-import { WalletList } from '@/components/wallets/wallet-list';
 import { PageHeader } from '@/components/page-header';
 import { PageContainer } from '@/components/page-container';
+import { WalletList } from '@/components/wallets/wallet-list';
+import { WalletActions } from '@/components/wallets/wallet-actions';
+import { getServerSession } from '@/lib/session';
 import { getAPI } from '@/lib/api-instance';
-import { AddWalletDialog } from '@/components/wallets/connect-wallet-dialog';
 
-export const dynamic = 'force-dynamic'; // Opt out of static rendering
+// Ensure page is always dynamic and never cached
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+export const fetchCache = 'force-no-store';
 
+/**
+ * Server-side function to fetch wallets
+ */
 async function getWallets() {
   const session = await getServerSession();
   if (!session?.user) {
@@ -20,21 +26,38 @@ async function getWallets() {
 }
 
 /**
+ * Server-side function to fetch networks
+ */
+async function getNetworks() {
+  try {
+    const session = await getServerSession();
+    if (!session?.user) {
+      redirect('/');
+    }
+
+    const api = await getAPI();
+    const networks = await api.networks.getNetworksWithTokens();
+    return networks;
+  } catch (error) {
+    console.error('Error fetching networks:', error);
+    return [];
+  }
+}
+
+/**
  * Wallets page component
  * Lists all wallets for the current account
  */
 export default async function WalletsPage() {
-  const session = await getServerSession();
-  if (!session?.user) {
-    redirect('/');
-  }
-
-  const wallets = await getWallets();
+  const [wallets, networks] = await Promise.all([getWallets(), getNetworks()]);
 
   return (
     <PageContainer>
-      <PageHeader title="Wallets" action={<AddWalletDialog />} />
-      <WalletList initialWallets={wallets} />
+      <PageHeader title="Wallets" />
+      <div className="flex flex-col space-y-6">
+        <WalletActions />
+        <WalletList initialWallets={wallets} networks={networks} />
+      </div>
     </PageContainer>
   );
 }
