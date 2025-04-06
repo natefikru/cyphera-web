@@ -2,6 +2,10 @@
 
 Cyphera Web is a modern, Next.js-based frontend application that enables businesses to create, manage, and sell crypto-based subscription products. The platform leverages blockchain technology and Web3 capabilities to provide a seamless experience for managing digital subscriptions through crypto payments.
 
+## 📚 Documentation
+
+**Detailed technical documentation** with architecture diagrams and flow charts is available in the [docs/README.md](docs/README.md) file. This documentation is designed for both technical and non-technical stakeholders to understand the system architecture and user flows.
+
 ## 🚀 Features
 
 - **Subscription Management**: Create, manage, and monetize subscription products
