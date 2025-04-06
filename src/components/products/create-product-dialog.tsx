@@ -71,6 +71,7 @@ const productFormSchema = z
     product_type: z.enum([PRODUCT_TYPES.RECURRING, PRODUCT_TYPES.ONE_OFF]),
     interval_type: z
       .enum([
+        INTERVAL_TYPES.ONE_MINUTE,
         INTERVAL_TYPES.FIVE_MINUTES,
         INTERVAL_TYPES.DAILY,
         INTERVAL_TYPES.WEEKLY,
@@ -163,6 +164,9 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
 
   async function onSubmit(data: ProductFormValues) {
     try {
+      console.log('Form data:', data);
+      console.log('Interval type:', data.interval_type);
+      console.log('Available interval types:', INTERVAL_TYPES);
       setIsCreatingWallet(true);
       let finalWalletId = data.wallet_id;
 

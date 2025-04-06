@@ -325,6 +325,9 @@ export interface NetworkResponse {
   object: string;
   name: string;
   type: string;
+  network_type: string;
+  circle_network_type: string;
+  is_testnet: boolean;
   chain_id: number;
   active: boolean;
   created_at: number;

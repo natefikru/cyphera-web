@@ -7,6 +7,7 @@ interface CircleSDKContext {
   client: W3SSdk | null;
   isInitialized: boolean;
   isAuthenticated: boolean;
+  userToken: string | null;
   initializeSDK: () => Promise<void>;
   authenticateUser: (userToken: string, encryptionKey: string) => Promise<boolean>;
   executeChallenge: (challengeId: string) => Promise<any>;
@@ -36,6 +37,7 @@ export function CircleSDKProvider({ children }: CircleSDKProviderProps) {
   const [client, setClient] = useState<W3SSdk | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [userToken, setUserToken] = useState<string | null>(null);
 
   // Initialize the SDK on the client side
   useEffect(() => {
@@ -93,11 +95,13 @@ export function CircleSDKProvider({ children }: CircleSDKProviderProps) {
         encryptionKey,
       });
 
+      setUserToken(userToken);
       setIsAuthenticated(true);
       return true;
     } catch (error) {
       console.error('Error authenticating user with Circle SDK:', error);
       setIsAuthenticated(false);
+      setUserToken(null);
       return false;
     }
   };
@@ -136,6 +140,7 @@ export function CircleSDKProvider({ children }: CircleSDKProviderProps) {
     client,
     isInitialized,
     isAuthenticated,
+    userToken,
     initializeSDK,
     authenticateUser,
     executeChallenge,

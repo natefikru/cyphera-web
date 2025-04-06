@@ -14,3 +14,8 @@ export const INTERVAL_TYPES = {
 
 export type ProductType = (typeof PRODUCT_TYPES)[keyof typeof PRODUCT_TYPES];
 export type IntervalType = (typeof INTERVAL_TYPES)[keyof typeof INTERVAL_TYPES];
+
+// Add a helper function to validate interval types
+export function isValidIntervalType(interval: string): interval is IntervalType {
+  return Object.values(INTERVAL_TYPES).includes(interval as IntervalType);
+}

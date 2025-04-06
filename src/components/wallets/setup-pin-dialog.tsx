@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -10,11 +10,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Loader2 } from 'lucide-react';
+import { Loader2, AlertCircle } from 'lucide-react';
 import { useCircleSDK } from '@/hooks/use-circle-sdk';
 import { useToast } from '@/components/ui/use-toast';
 import { v4 as uuidv4 } from 'uuid';
-import { CircleAPI } from '@/services/cyphera-api/circle';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { CircleUserData } from '@/services/cyphera-api/circle';
 
 interface SetupPinDialogProps {
   /**
@@ -36,6 +37,11 @@ interface SetupPinDialogProps {
    * Optional challenge ID to use (if already created)
    */
   challengeId?: string;
+
+  /**
+   * Validated Circle user data
+   */
+  userData: CircleUserData;
 }
 
 export function SetupPinDialog({
@@ -43,27 +49,33 @@ export function SetupPinDialog({
   onOpenChange,
   onComplete,
   challengeId: initialChallengeId,
+  userData,
 }: SetupPinDialogProps) {
-  const { client } = useCircleSDK();
+  const { client, userToken } = useCircleSDK();
   const { toast } = useToast();
   const [isProcessing, setIsProcessing] = useState(false);
   const [challengeId, setChallengeId] = useState<string | undefined>(initialChallengeId);
+  const [error, setError] = useState<string | null>(null);
 
-  // When the dialog opens, create a challenge if none exists
-  const handleOpenChange = async (newOpen: boolean) => {
-    if (newOpen && !challengeId && client) {
-      await createPinChallenge();
+  // Create a PIN challenge when the dialog opens
+  useEffect(() => {
+    if (open && !challengeId && !isProcessing) {
+      createPinChallenge();
     }
+  }, [open, challengeId]);
 
+  // When the dialog opens or closes
+  const handleOpenChange = (newOpen: boolean) => {
     if (!newOpen) {
       // Reset state when dialog closes without completing
       setChallengeId(undefined);
+      setError(null);
     }
 
     onOpenChange(newOpen);
   };
 
-  // Create a PIN challenge
+  // Create a PIN challenge using the backend API
   const createPinChallenge = async () => {
     if (!client) {
       toast({
@@ -74,35 +86,90 @@ export function SetupPinDialog({
       return;
     }
 
+    if (!userToken) {
+      toast({
+        title: 'User Token Missing',
+        description: 'Circle user token is required for PIN setup',
+        variant: 'destructive',
+      });
+      setError('User token is missing. Please try again or recreate your wallet.');
+      return;
+    }
+
     try {
       setIsProcessing(true);
-      const circleApi = new CircleAPI();
+      setError(null);
+
+      // Check PIN status from the provided userData
+      if (userData.pinStatus === 'LOCKED') {
+        toast({
+          title: 'PIN Locked',
+          description: 'Your PIN is currently locked. Please try again later.',
+          variant: 'destructive',
+        });
+        onOpenChange(false);
+        return;
+      }
+
+      if (userData.pinStatus === 'ENABLED' || userData.isPinSetUp) {
+        toast({
+          title: 'PIN Already Set',
+          description: 'Your PIN is already set up. You can proceed with wallet creation.',
+        });
+        onComplete?.();
+        onOpenChange(false);
+        return;
+      }
+
+      // Only create a PIN challenge if the status is UNSET
+      if (userData.pinStatus !== 'UNSET') {
+        throw new Error(`Unexpected PIN status: ${userData.pinStatus}`);
+      }
 
       // Create a unique idempotency key
       const idempotencyKey = uuidv4();
 
-      // Create a PIN challenge - note the API expects idempotency_key in body
-      const challengeResponse = await circleApi.createPinChallenge(idempotencyKey);
+      // Create the PIN challenge
+      const challengeResponse = await fetch('/api/circle/users/pin/challenge', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          idempotency_key: idempotencyKey,
+          user_token: userToken,
+        }),
+      });
 
-      if (challengeResponse && challengeResponse.data && challengeResponse.data.challenge) {
-        // Extract challenge ID from the response
-        const newChallengeId = challengeResponse.data.challenge.id;
-        setChallengeId(newChallengeId);
-
-        // Execute the challenge immediately
-        await executeChallenge(newChallengeId);
-      } else {
-        throw new Error('Failed to create PIN challenge');
+      if (!challengeResponse.ok) {
+        const errorData = await challengeResponse.json();
+        throw new Error(errorData.error || 'Failed to create PIN challenge');
       }
+
+      const challengeData = await challengeResponse.json();
+
+      if (!challengeData.data) {
+        throw new Error('Invalid response: missing data object');
+      }
+
+      // Get the challenge ID from the response
+      const newChallengeId = challengeData.data.challenge?.id || challengeData.data.challengeId;
+
+      if (!newChallengeId) {
+        throw new Error('Invalid response: missing challenge ID');
+      }
+
+      setChallengeId(newChallengeId);
     } catch (error) {
       console.error('Error creating PIN challenge:', error);
+      const errorMsg =
+        error instanceof Error ? error.message : 'There was an error initiating PIN setup';
+      setError(errorMsg);
       toast({
         title: 'PIN Setup Failed',
-        description: 'There was an error initiating PIN setup',
+        description: errorMsg,
         variant: 'destructive',
       });
-      // Close the dialog on error
-      onOpenChange(false);
     } finally {
       setIsProcessing(false);
     }
@@ -121,13 +188,19 @@ export function SetupPinDialog({
 
     try {
       setIsProcessing(true);
+      setError(null);
 
       // Execute the challenge - this will show the Circle UI for PIN setup
       await new Promise<void>((resolve, reject) => {
         client.execute(challengeId, (error) => {
           if (error) {
             console.error('PIN setup failed:', error);
-            reject(error);
+            // Handle specific error codes
+            if (error.code === 155703) {
+              reject(new Error('PINs do not match. Please try again with matching PINs.'));
+            } else {
+              reject(error);
+            }
           } else {
             // Challenge completed successfully
             resolve();
@@ -138,7 +211,7 @@ export function SetupPinDialog({
       // PIN setup was successful
       toast({
         title: 'PIN Setup Complete',
-        description: 'You&apos;ll now be able to create Circle wallets',
+        description: "You'll now be able to create Circle wallets",
       });
 
       // Call the complete callback
@@ -148,14 +221,42 @@ export function SetupPinDialog({
       onOpenChange(false);
     } catch (error) {
       console.error('Error executing challenge:', error);
+      let errorMsg: string;
+
+      // Handle specific error cases
+      if (error instanceof Error) {
+        errorMsg = error.message;
+      } else if (typeof error === 'object' && error !== null) {
+        const err = error as { code?: number; message?: string };
+        if (err.code === 155703) {
+          errorMsg = 'PINs do not match. Please try again with matching PINs.';
+        } else {
+          errorMsg = err.message || 'There was an error during PIN setup';
+        }
+      } else {
+        errorMsg = 'There was an error during PIN setup';
+      }
+
+      setError(errorMsg);
       toast({
         title: 'PIN Setup Failed',
-        description: 'There was an error during PIN setup',
+        description: errorMsg,
         variant: 'destructive',
       });
+
+      // Create a new challenge for retry
+      if (error instanceof Error && error.message.includes('PINs do not match')) {
+        handleRetry();
+      }
     } finally {
       setIsProcessing(false);
     }
+  };
+
+  // Retry creating the challenge
+  const handleRetry = () => {
+    setError(null);
+    createPinChallenge();
   };
 
   return (
@@ -168,6 +269,13 @@ export function SetupPinDialog({
           </DialogDescription>
         </DialogHeader>
 
+        {error && (
+          <Alert variant="destructive" className="mt-2">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
         <div className="py-4">
           <p className="text-sm text-muted-foreground mb-4">Your PIN should be:</p>
           <ul className="list-disc pl-5 text-sm space-y-1 text-muted-foreground">
@@ -177,7 +285,12 @@ export function SetupPinDialog({
           </ul>
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="flex flex-col sm:flex-row gap-2 sm:gap-0">
+          {error && (
+            <Button variant="outline" onClick={handleRetry} disabled={isProcessing}>
+              Retry
+            </Button>
+          )}
           <Button
             onClick={() => challengeId && executeChallenge(challengeId)}
             disabled={isProcessing || !challengeId}

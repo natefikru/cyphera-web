@@ -20,6 +20,36 @@ export interface CircleUserResponse {
   };
 }
 
+// Circle Create User Request
+export interface CreateUserWithPinAuthRequest {
+  external_user_id: string;
+}
+
+// Pin Details
+export interface PinDetails {
+  failedAttempts: number;
+  lockedDate: string;
+  lockedExpiryDate: string;
+  lastLockOverrideDate: string;
+}
+
+// Circle User Data
+export interface CircleUserData {
+  id: string;
+  createDate: string;
+  pinStatus: string;
+  status: string;
+  securityQuestionStatus: string;
+  isPinSetUp: boolean;
+  pinDetails: PinDetails;
+  securityQuestionDetails: PinDetails;
+}
+
+// Token Data
+export interface TokenData {
+  userToken: string;
+  encryptionKey: string;
+}
 // Circle User Token Response
 export interface CircleUserTokenResponse {
   data: {
@@ -41,6 +71,12 @@ export interface CircleChallengeResponse {
   };
 }
 
+export interface CircleCreateChallengeResponse {
+  data: {
+    challengeId: string;
+  };
+}
+
 // Circle User Initialization Response
 export interface CircleUserInitResponse {
   data: {
@@ -54,6 +90,7 @@ interface CreateWalletsRequest {
   idempotency_key: string;
   blockchains: string[];
   account_type?: string;
+  user_token: string;
   metadata?: Array<{
     name: string;
     ref_id: string;
@@ -211,6 +248,35 @@ export class CircleAPI extends CypheraAPI {
   // User management
 
   /**
+   * Creates a Circle user with PIN authentication
+   * @param externalUserId - External user ID for identifying the user
+   * @returns Promise with the user and token details
+   * @throws Error if the request fails
+   */
+  async createUser(externalUserId: string): Promise<CircleUserData> {
+    if (!this.access_token) {
+      throw new Error('No access token provided');
+    }
+
+    try {
+      const request: CreateUserWithPinAuthRequest = {
+        external_user_id: externalUserId,
+      };
+
+      const response = await fetch(`${this.baseUrl}/circle/users`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify(request),
+      });
+
+      return await this.handleResponse<CircleUserData>(response);
+    } catch (error) {
+      console.error('Failed to create Circle user:', error);
+      throw error;
+    }
+  }
+
+  /**
    * Gets a Circle user by token
    * @returns Promise with the user details
    * @throws Error if the request fails
@@ -333,7 +399,10 @@ export class CircleAPI extends CypheraAPI {
    * @returns Promise with the challenge details
    * @throws Error if the request fails
    */
-  async createPinChallenge(idempotencyKey: string): Promise<CircleChallengeResponse> {
+  async createPinChallenge(
+    idempotencyKey: string,
+    userToken: string
+  ): Promise<CircleCreateChallengeResponse> {
     if (!this.access_token) {
       throw new Error('No access token provided');
     }
@@ -342,10 +411,10 @@ export class CircleAPI extends CypheraAPI {
       const response = await fetch(`${this.baseUrl}/circle/users/pin/create`, {
         method: 'POST',
         headers: this.getHeaders(),
-        body: JSON.stringify({ idempotency_key: idempotencyKey }),
+        body: JSON.stringify({ idempotency_key: idempotencyKey, user_token: userToken }),
       });
 
-      return await this.handleResponse<CircleChallengeResponse>(response);
+      return await this.handleResponse<CircleCreateChallengeResponse>(response);
     } catch (error) {
       console.error('Failed to create PIN challenge:', error);
       throw error;
@@ -414,6 +483,8 @@ export class CircleAPI extends CypheraAPI {
     if (!this.access_token) {
       throw new Error('No access token provided');
     }
+
+    console.log('request', request);
 
     try {
       const response = await fetch(`${this.baseUrl}/circle/wallets`, {
