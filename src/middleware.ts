@@ -29,7 +29,7 @@ const authFlowPaths = [
 // Rate limiting for auth requests
 const AUTH_REQUESTS = new Map<string, number>();
 const RATE_LIMIT_WINDOW = 10 * 1000; // 10 seconds
-const MAX_REQUESTS_PER_WINDOW = 10;
+const MAX_REQUESTS_PER_WINDOW = 20;
 
 /**
  * Middleware to handle authentication and routing flow based on:

@@ -325,6 +325,9 @@ export interface NetworkResponse {
   object: string;
   name: string;
   type: string;
+  network_type: string;
+  circle_network_type: string;
+  is_testnet: boolean;
   chain_id: number;
   active: boolean;
   created_at: number;
@@ -339,16 +342,29 @@ export interface WalletResponse {
   id: string;
   object: string;
   account_id: string;
+  wallet_type: string; // 'wallet' or 'circle_wallet'
   wallet_address: string;
   network_type: string;
+  network_id?: string;
   nickname?: string;
   ens?: string;
   is_primary: boolean;
   verified: boolean;
   last_used_at?: number;
   metadata?: Record<string, unknown>;
+  circle_data?: CircleWalletData; // Only present for circle wallets
   created_at: number;
   updated_at: number;
+}
+
+/**
+ * Circle-specific wallet data
+ */
+export interface CircleWalletData {
+  circle_wallet_id: string;
+  circle_user_id: string;
+  chain_id: number;
+  state: string;
 }
 
 /**
@@ -363,13 +379,20 @@ export interface WalletListResponse {
  * Request payload for creating a wallet
  */
 export interface CreateWalletRequest {
+  wallet_type: string; // 'wallet' or 'circle_wallet'
   wallet_address: string;
   network_type: string;
+  network_id?: string;
   nickname?: string;
   ens?: string;
   is_primary: boolean;
   verified: boolean;
   metadata?: Record<string, unknown>;
+  // Circle wallet specific fields
+  circle_user_id?: string;
+  circle_wallet_id?: string;
+  chain_id?: number;
+  state?: string;
 }
 
 /**
@@ -381,6 +404,8 @@ export interface UpdateWalletRequest {
   is_primary?: boolean;
   verified?: boolean;
   metadata?: Record<string, unknown>;
+  // Circle wallet specific fields
+  state?: string;
 }
 
 /**
@@ -436,12 +461,12 @@ export type SubscriptionStatus = 'active' | 'canceled' | 'past_due' | 'expired';
 /**
  * Transaction type types
  */
-export type TransactionType = 'charge' | 'refund';
+export type TransactionType = 'charge' | 'refund' | 'transfer' | 'deposit';
 
 /**
  * Transaction status types
  */
-export type TransactionStatus = 'succeeded' | 'failed' | 'pending';
+export type TransactionStatus = 'succeeded' | 'failed' | 'pending' | 'processing';
 
 /**
  * Transaction interface
@@ -455,6 +480,13 @@ export interface Transaction {
   customer: string;
   description: string;
   paymentMethod: string;
+  // Circle wallet specific fields
+  walletId?: string;
+  blockchain?: string;
+  sourceAddress?: string;
+  destinationAddress?: string;
+  tokenSymbol?: string;
+  txHash?: string;
 }
 
 /**
@@ -556,4 +588,62 @@ export interface PaginatedTransactionResponse {
     total_items: number;
     total_pages: number;
   };
+}
+
+// Circle transaction related types
+
+/**
+ * Fee levels for Circle transactions
+ */
+export type CircleTransactionFeeLevel = 'LOW' | 'MEDIUM' | 'HIGH';
+
+/**
+ * Estimated fee response from Circle API
+ */
+export interface CircleEstimatedFee {
+  low: {
+    amount: string;
+    amountInUSD: string;
+  };
+  medium: {
+    amount: string;
+    amountInUSD: string;
+  };
+  high: {
+    amount: string;
+    amountInUSD: string;
+  };
+}
+
+/**
+ * Circle transaction creation request
+ */
+export interface CircleTransactionRequest {
+  idempotency_key: string;
+  amounts: string[];
+  destination_address: string;
+  token_id?: string;
+  wallet_id: string;
+  fee_level: CircleTransactionFeeLevel;
+  ref_id?: string;
+}
+
+/**
+ * Circle transaction creation response
+ */
+export interface CircleTransactionResponse {
+  challenge_id: string;
+  message?: string;
+}
+
+// Add the CircleTransaction interface
+export interface CircleTransaction {
+  id: string;
+  walletId: string;
+  destinationAddress?: string;
+  amounts?: string[];
+  state: string;
+  errorReason?: string;
+  createDate: string;
+  txHash?: string;
 }

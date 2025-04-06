@@ -13,6 +13,7 @@ import type {
 export class WalletsAPI extends CypheraAPI {
   /**
    * Gets all wallets for the authenticated account
+   * including Circle wallets with their specific data
    * @returns Promise with an array of wallets
    * @throws Error if the request fails
    */
@@ -22,7 +23,8 @@ export class WalletsAPI extends CypheraAPI {
     }
 
     try {
-      const response = await fetch(`${this.baseUrl}/wallets`, {
+      // Get wallets with Circle data included
+      const response = await fetch(`${this.baseUrl}/wallets?include_circle_data=true`, {
         method: 'GET',
         headers: this.getHeaders(),
         cache: 'no-store', // Disable caching as we want fresh data
@@ -32,6 +34,30 @@ export class WalletsAPI extends CypheraAPI {
       return result.data;
     } catch (error) {
       console.error('Wallets fetch failed:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Gets a wallet by ID, including Circle wallet data if available
+   * @param walletId - The ID of the wallet to retrieve
+   * @returns Promise with the wallet response
+   * @throws Error if the request fails
+   */
+  async getWallet(walletId: string): Promise<WalletResponse> {
+    if (!this.access_token) {
+      throw new Error('No access token provided');
+    }
+
+    try {
+      const response = await fetch(`${this.baseUrl}/wallets/${walletId}?include_circle_data=true`, {
+        method: 'GET',
+        headers: this.getHeaders(),
+      });
+
+      return await this.handleResponse<WalletResponse>(response);
+    } catch (error) {
+      console.error('Wallet fetch failed:', error);
       throw error;
     }
   }

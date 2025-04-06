@@ -141,39 +141,22 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
     // Format the interval in a user-friendly way
     const intervalLower = interval.toLowerCase();
 
-    // Special case for 5mins interval
-    if (intervalLower === '5mins') {
-      if (count === 1) {
-        return 'Every 5 minutes';
-      } else {
-        return `${count} billing periods (5 min each)`;
-      }
-    }
-
-    // Special case for 1min interval
-    if (intervalLower === '1min') {
-      if (count === 1) {
-        return 'Every minute';
-      } else {
-        return `${count} billing periods (1 min each)`;
-      }
-    }
-
-    // Handle other interval types
-    if (count === 1) {
-      // For single interval periods
-      if (intervalLower === 'day' || intervalLower === 'daily') return 'Daily';
-      if (intervalLower === 'week' || intervalLower === 'weekly') return 'Weekly';
-      if (intervalLower === 'month' || intervalLower === 'monthly') return 'Monthly';
-      if (intervalLower === 'year' || intervalLower === 'yearly') return 'Yearly';
-      return intervalLower;
-    } else {
-      // For multiple interval periods
-      if (intervalLower === 'day' || intervalLower === 'daily') return `${count} days`;
-      if (intervalLower === 'week' || intervalLower === 'weekly') return `${count} weeks`;
-      if (intervalLower === 'month' || intervalLower === 'monthly') return `${count} months`;
-      if (intervalLower === 'year' || intervalLower === 'yearly') return `${count} years`;
-      return `${count} ${intervalLower} periods`;
+    // Handle all interval types according to INTERVAL_TYPES
+    switch (intervalLower) {
+      case '1min':
+        return count === 1 ? 'Every minute' : `Every ${count} minutes`;
+      case '5mins':
+        return count === 1 ? 'Every 5 minutes' : `Every ${count * 5} minutes`;
+      case 'daily':
+        return count === 1 ? 'Daily' : `Every ${count} days`;
+      case 'week':
+        return count === 1 ? 'Weekly' : `Every ${count} weeks`;
+      case 'month':
+        return count === 1 ? 'Monthly' : `Every ${count} months`;
+      case 'year':
+        return count === 1 ? 'Yearly' : `Every ${count} years`;
+      default:
+        return `Every ${count} ${intervalLower}`;
     }
   };
 
