@@ -41,7 +41,7 @@ interface WalletListProps {
 
 /**
  * WalletList component
- * Displays a list of connected wallets with their details and actions
+ * Displays a list of added wallets with their details and actions
  */
 export function WalletList({ initialWallets, networks: initialNetworks }: WalletListProps) {
   // Update local state when initialWallets changes
@@ -164,15 +164,15 @@ export function WalletList({ initialWallets, networks: initialNetworks }: Wallet
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>Connected Wallets</CardTitle>
-          <CardDescription>Manage your connected wallets</CardDescription>
+          <CardTitle>Wallets</CardTitle>
+          <CardDescription>Manage your wallets</CardDescription>
         </div>
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
           {wallets.length === 0 ? (
             <div className="p-4 text-center text-muted-foreground">
-              No wallets connected yet. Use the wallet actions above to add a wallet.
+              No wallets added yet. Click the + button above to add a wallet
             </div>
           ) : (
             wallets.map((wallet) => (

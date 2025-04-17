@@ -30,8 +30,13 @@ export function WalletActions() {
 
   // Handle wallet creation callback
   const handleWalletCreated = async () => {
-    // Force a refresh to show the new wallet
+    // Force a complete refresh to show the new wallet
     router.refresh();
+
+    // For a more forceful refresh, can also use window.location.reload
+    setTimeout(() => {
+      window.location.reload();
+    }, 200);
   };
 
   return (
@@ -53,7 +58,7 @@ export function WalletActions() {
             className="flex items-center cursor-pointer"
           >
             <WalletIcon className="mr-2 h-4 w-4" />
-            Connect Existing Wallet
+            Add Existing Wallet
           </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => {

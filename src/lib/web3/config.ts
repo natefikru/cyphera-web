@@ -1,5 +1,5 @@
 import { createConfig, http } from 'wagmi';
-import { sepolia } from 'viem/chains';
+import { sepolia } from 'wagmi/chains';
 import type { Chain } from 'viem';
 import { injected } from 'wagmi/connectors';
 
@@ -18,10 +18,19 @@ const metaMaskConnector = injected({
   shimDisconnect: true,
 });
 
+// Get Infura API key from environment variable
+const INFURA_API_KEY = process.env.NEXT_PUBLIC_INFURA_API_KEY || '';
+
+// Infura RPC URL for Sepolia
+const sepoliaRpcUrl = `https://sepolia.infura.io/v3/${INFURA_API_KEY}`;
+
+// Create a simpler transport with just the URL
+const sepoliaTransport = http(sepoliaRpcUrl);
+
 export const config = createConfig({
   chains: [sepolia],
   transports: {
-    [sepolia.id]: http(),
+    [sepolia.id]: sepoliaTransport,
   },
   connectors: [metaMaskConnector],
 });

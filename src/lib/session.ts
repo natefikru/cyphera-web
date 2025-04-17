@@ -26,9 +26,7 @@ export async function getServerSession() {
   }
 
   // Extract metadata values
-  const {
-    user_metadata: { user_id, account_id, workspace_id, account_data, ...remainingMetadata } = {},
-  } = user;
+  const { user_metadata: { user_id, account_id, workspace_id, ...remainingMetadata } = {} } = user;
 
   return {
     user: {
@@ -37,7 +35,6 @@ export async function getServerSession() {
       user_id,
       account_id,
       workspace_id,
-      account_data,
       // Add access token
       access_token: session.access_token,
       // Keep remaining metadata in the metadata field

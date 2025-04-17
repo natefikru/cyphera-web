@@ -540,7 +540,7 @@ export interface PaginatedSubscriptionResponse {
 /**
  * Subscription event/transaction types
  */
-export type SubscriptionEventType = 'payment' | 'refund' | 'failed' | 'renewal' | 'cancellation';
+export type SubscriptionEventType = 'redeemed' | 'failed' | 'failed_redemption';
 
 /**
  * Represents a transaction/subscription event from the API with detailed information

@@ -44,11 +44,11 @@ export function CompanyRegistrationForm({ user }: CompanyRegistrationFormProps) 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      business_name: user.account_data?.account.business_name || '',
-      business_type: user.account_data?.account.business_type || '',
-      website_url: user.account_data?.account.website_url || '',
-      support_email: user.account_data?.account.support_email || user.email || '',
-      support_phone: user.account_data?.account.support_phone || '',
+      business_name: '',
+      business_type: '',
+      website_url: '',
+      support_email: '',
+      support_phone: '',
     },
   });
 

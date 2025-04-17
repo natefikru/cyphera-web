@@ -30,6 +30,7 @@ interface UseUSDCBalanceReturn {
   lastFaucetRequest: Date | null;
   canRequestFaucet: boolean;
   timeUntilNextRequest: number | null;
+  error: Error | null;
 }
 
 export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
@@ -44,12 +45,14 @@ export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
     return null;
   });
   const [timeUntilNextRequest, setTimeUntilNextRequest] = useState<number | null>(null);
+  const [error, setError] = useState<Error | null>(null);
 
   // Read USDC balance
   const {
     data: balanceData,
     isLoading,
     refetch,
+    error: readError,
   } = useReadContract({
     address: USDC_CONTRACT_ADDRESS as Address,
     abi: USDC_ABI,
@@ -60,6 +63,12 @@ export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
       refetchInterval: 30000, // Refetch every 30 seconds
     },
   });
+
+  useEffect(() => {
+    if (readError) {
+      setError(readError);
+    }
+  }, [readError]);
 
   // Ensure balance is properly typed as bigint
   const balance = balanceData as bigint | undefined;
@@ -154,7 +163,6 @@ export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
         refetch();
       }, 5000);
     } catch (error) {
-      console.error('Error requesting from faucet:', error);
       toast({
         title: 'Error',
         description: error instanceof Error ? error.message : 'Failed to request USDC from faucet',
@@ -175,5 +183,6 @@ export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
     lastFaucetRequest,
     canRequestFaucet,
     timeUntilNextRequest,
+    error,
   };
 }

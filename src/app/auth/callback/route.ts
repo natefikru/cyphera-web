@@ -28,8 +28,11 @@ export async function GET(request: Request) {
 
     try {
       // Exchange the code for a session
-      const { data: { session, user }, error } = await supabase.auth.exchangeCodeForSession(code);
-      
+      const {
+        data: { session, user },
+        error,
+      } = await supabase.auth.exchangeCodeForSession(code);
+
       if (error) throw error;
       if (!session || !user) throw new Error('No session or user returned');
 
@@ -38,11 +41,7 @@ export async function GET(request: Request) {
       if (sessionError) throw sessionError;
       if (!sessionData.session) throw new Error('Session not established');
 
-      // Check if user has completed onboarding
-      const metadata = user.user_metadata || {};
-      const accountData = metadata.account_data;
-
-      if (!accountData || !accountData.account?.finished_onboarding) {
+      if (!user || !user.aud) {
         return NextResponse.redirect(new URL('/onboarding', request.url));
       }
 

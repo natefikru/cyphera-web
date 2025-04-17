@@ -12,16 +12,15 @@ export default async function DashboardPage() {
     redirect('/');
   }
 
-  const accountName =
-    session.user.account_data?.account?.business_name || session.user.email || 'User';
-  const hasAccountData = !!session.user.account_data;
+  const accountName = session.user.user_metadata?.full_name || session.user.email || 'User';
+  const authenticated = !!session.user.aud;
 
   return (
     <div className="flex h-screen bg-white dark:bg-neutral-900">
       <MainSidebar />
       <main className="flex-1 overflow-y-auto">
         <div className="container mx-auto p-8 space-y-6">
-          {!hasAccountData && (
+          {!authenticated && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
               <AlertTitle>Account Setup Required</AlertTitle>
@@ -56,15 +55,13 @@ export default async function DashboardPage() {
                       user: {
                         id: session.user.id,
                         email: session.user.email,
-                        ...(hasAccountData
+                        ...(authenticated
                           ? {
-                              user_id: session.user.account_data.user.id,
-                              account_id: session.user.account_data.account.id,
-                              workspace_id: session.user.account_data.workspaces[0].id,
-                              account_data: session.user.account_data,
+                              user_id: session.user.user_id,
+                              account_id: session.user.account_id,
+                              workspace_id: session.user.workspace_id,
                             }
                           : {
-                              account_data: null,
                               status: 'Account setup incomplete',
                             }),
                       },

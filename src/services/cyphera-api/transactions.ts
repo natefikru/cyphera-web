@@ -39,7 +39,7 @@ export class TransactionsAPI extends CypheraAPI {
 
     try {
       const response = await fetch(
-        `${this.baseUrl}/subscription-events?${queryParams.toString()}`,
+        `${this.baseUrl}/subscription-events/transactions?${queryParams.toString()}`,
         {
           method: 'GET',
           headers: this.getHeaders(),

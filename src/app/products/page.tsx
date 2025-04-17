@@ -65,7 +65,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
   const activeNetworks = getActiveNetworkOptions(networkData);
   const wallets = await getWallets();
 
-  const startItem = (currentPage - 1) * ITEMS_PER_PAGE + 1;
+  const startItem = total === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
   const endItem = Math.min(currentPage * ITEMS_PER_PAGE, total);
 
   return (
@@ -191,15 +191,17 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
             </>
           )}
         </div>
-        <div className="container mx-auto px-8 pb-8">
-          <ProductsPagination
-            currentPage={currentPage}
-            hasMore={hasMore}
-            startItem={startItem}
-            endItem={endItem}
-            total={total}
-          />
-        </div>
+        {total > 0 && (
+          <div className="container mx-auto px-8 pb-8">
+            <ProductsPagination
+              currentPage={currentPage}
+              hasMore={hasMore}
+              startItem={startItem}
+              endItem={endItem}
+              total={total}
+            />
+          </div>
+        )}
       </main>
     </div>
   );

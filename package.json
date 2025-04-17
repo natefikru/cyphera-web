@@ -17,7 +17,7 @@
     "@circle-fin/w3s-pw-web-sdk": "^1.1.11",
     "@delegatexyz/sdk": "0.6.0",
     "@hookform/resolvers": "^3.10.0",
-    "@metamask-private/delegator-core-viem": "0.7.0",
+    "@metamask/delegation-toolkit": "^0.10.0",
     "@radix-ui/react-alert-dialog": "^1.1.6",
     "@radix-ui/react-avatar": "^1.1.2",
     "@radix-ui/react-checkbox": "^1.1.4",

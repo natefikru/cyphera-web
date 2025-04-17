@@ -61,16 +61,12 @@ export default async function TransactionsPage({
 
   function getEventTypeLabel(eventType: SubscriptionEventType): string {
     switch (eventType) {
-      case 'payment':
-        return 'Payment';
-      case 'refund':
-        return 'Refund';
+      case 'redeemed':
+        return 'Paid';
       case 'failed':
         return 'Failed';
-      case 'renewal':
-        return 'Renewal';
-      case 'cancellation':
-        return 'Cancellation';
+      case 'failed_redemption':
+        return 'Failed';
       default:
         return eventType;
     }
@@ -78,16 +74,12 @@ export default async function TransactionsPage({
 
   function getEventTypeColor(eventType: SubscriptionEventType): string {
     switch (eventType) {
-      case 'payment':
+      case 'redeemed':
         return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100';
-      case 'refund':
-        return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100';
       case 'failed':
         return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100';
-      case 'renewal':
-        return 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-100';
-      case 'cancellation':
-        return 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-100';
+      case 'failed_redemption':
+        return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100';
       default:
         return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100';
     }
@@ -218,7 +210,7 @@ export default async function TransactionsPage({
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem>View Details</DropdownMenuItem>
-                          {transaction.event_type === 'payment' && (
+                          {transaction.event_type === 'redeemed' && (
                             <DropdownMenuItem>Issue Refund</DropdownMenuItem>
                           )}
                         </DropdownMenuContent>

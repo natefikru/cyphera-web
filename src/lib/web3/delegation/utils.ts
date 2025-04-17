@@ -1,10 +1,9 @@
 import { type Hex, toHex, type Address } from 'viem';
 import {
-  createRootDelegation,
+  createDelegation,
   MetaMaskSmartAccount,
-  type DelegationStruct as MetaMaskDelegationStruct,
-  Implementation,
-} from '@metamask-private/delegator-core-viem';
+  type Delegation,
+} from '@metamask/delegation-toolkit';
 
 /**
  * Generates a random salt value
@@ -41,9 +40,9 @@ export function createSalt(): Hex {
  * @returns A promise that resolves to the signed delegation
  */
 export async function createAndSignDelegation(
-  smartAccount: MetaMaskSmartAccount<Implementation>,
+  smartAccount: MetaMaskSmartAccount,
   targetAddress: Address
-): Promise<MetaMaskDelegationStruct> {
+): Promise<Delegation> {
   try {
     // Make sure the smart account is provided
     if (!smartAccount) {
@@ -54,32 +53,42 @@ export async function createAndSignDelegation(
     if (!targetAddress) {
       throw new Error('Target address is required for delegation');
     }
-    // Create a root delegation with no caveats using the MetaMask delegation toolkit
-    const delegation = createRootDelegation(
-      targetAddress, // The address to delegate to (Cyphera admin wallet address)
-      smartAccount.address, // The address to delegate from (subscriber's smart account address)
-      [] // No caveats for this demo
-    );
 
-    // If a smart account is provided, use it to sign the delegation
+    // Create a delegation with no caveats using the MetaMask delegation toolkit
+    const delegation = createDelegation({
+      from: smartAccount.address, // The address to delegate to (Cyphera admin wallet address)
+      to: targetAddress, // The address to delegate from (subscriber's smart account address)
+      caveats: [], // No caveats for this demo
+    });
 
-    console.log('Signing delegation with smart account');
+    // Ensure MetaMask is ready by forcing a small transaction first
+    if (typeof window !== 'undefined' && (window as any).ethereum) {
+      try {
+        // First ensure we have access to accounts
+        await (window as any).ethereum.request({ method: 'eth_requestAccounts' });
 
-    // Use the smart account's signDelegation method directly
-    // This handles getting the delegation hash and signing it properly
-    const signature = (await smartAccount.signDelegation({
-      delegation,
-    })) as Hex;
+        // Now check the chain ID to make sure we're on the right network
+        await (window as any).ethereum.request({ method: 'eth_chainId' });
+      } catch {
+        // Silent catch - no need to log
+      }
+    }
 
-    console.log('Delegation signed with smart account');
+    try {
+      // Use the smart account's signDelegation method directly
+      const signature = (await smartAccount.signDelegation({
+        delegation,
+      })) as Hex;
 
-    // Return the signed delegation
-    return {
-      ...delegation,
-      signature,
-    };
+      // Return the signed delegation
+      return {
+        ...delegation,
+        signature,
+      };
+    } catch (signError) {
+      throw signError;
+    }
   } catch (error) {
-    console.error('Error creating delegation:', error);
     throw new Error(error instanceof Error ? error.message : 'Failed to create delegation');
   }
 }
@@ -89,7 +98,7 @@ export async function createAndSignDelegation(
  * @param delegation - The delegation to format
  * @returns A formatted string representation of the delegation
  */
-export function formatDelegation(delegation: MetaMaskDelegationStruct): string {
+export function formatDelegation(delegation: Delegation): string {
   // Custom replacer function to handle BigInt serialization
   const replacer = (key: string, value: any) => {
     if (typeof value === 'bigint') {

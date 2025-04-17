@@ -1,24 +1,32 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useAccount, useWalletClient } from 'wagmi';
-import { type Address, type SignableMessage } from 'viem';
-import { useToast } from '@/components/ui/use-toast';
-import { toMetaMaskSmartAccount, Implementation } from '@metamask-private/delegator-core-viem';
-import { createPublicClient, http } from 'viem';
+import { type Address, createPublicClient, http, type SignableMessage } from 'viem';
 import { sepolia } from 'viem/chains';
+import { toMetaMaskSmartAccount, Implementation } from '@metamask/delegation-toolkit';
+import { useToast } from '@/components/ui/use-toast';
+
+// Types
+interface SmartAccountState {
+  address: Address | null;
+  instance: any | null;
+  isCreating: boolean;
+  error: Error | null;
+  isWalletCompatible: boolean;
+  isMetaMask: boolean;
+}
 
 interface UseSmartAccountReturn {
   smartAccountAddress: Address | null;
+  smartAccount: any | null;
   isCreatingSmartAccount: boolean;
   error: Error | null;
-  smartAccount: any | null;
   isWalletCompatible: boolean;
   isMetaMask: boolean;
   createSmartAccount: () => Promise<void>;
-  shouldCreateSmartAccount: boolean;
 }
 
-// Create a public client for interacting with the blockchain
-const publicClient = createPublicClient({
+// Constants
+const PUBLIC_CLIENT = createPublicClient({
   chain: sepolia,
   transport: http(),
 });
@@ -26,275 +34,178 @@ const publicClient = createPublicClient({
 export function useSmartAccount(): UseSmartAccountReturn {
   const { address, isConnected } = useAccount();
   const { data: walletClient } = useWalletClient();
-  const [smartAccountAddress, setSmartAccountAddress] = useState<Address | null>(null);
-  const [smartAccount, setSmartAccount] = useState<any | null>(null);
-  const [isCreatingSmartAccount, setIsCreatingSmartAccount] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-  const [isWalletCompatible, setIsWalletCompatible] = useState(true);
-  const [isMetaMask, setIsMetaMask] = useState(false);
-  const [shouldCreateSmartAccount, setShouldCreateSmartAccount] = useState(false);
   const { toast } = useToast();
-  const creationAttemptRef = useRef(false);
-  const pendingRequestRef = useRef(false);
-  const recoveryAttemptedRef = useRef(false);
 
-  // Function to save smart account address to local storage
-  const saveSmartAccountAddress = (address: Address) => {
-    try {
-      if (typeof window !== 'undefined' && address) {
-        window.localStorage.setItem('cyphera-smart-account-address', address);
-        window.localStorage.setItem('cyphera-wallet-address', address as string);
-      }
-    } catch (err) {
-      console.error('Failed to save smart account address to local storage:', err);
-    }
-  };
+  // State
+  const [state, setState] = useState<SmartAccountState>({
+    address: null,
+    instance: null,
+    isCreating: false,
+    error: null,
+    isWalletCompatible: true,
+    isMetaMask: false,
+  });
 
-  // Helper function to create account adapter
-  const createAccountAdapter = (walletAddress: Address, client: any) => {
-    if (!client) return null;
-
-    return {
-      address: walletAddress,
-      async signMessage(params: { message: SignableMessage }) {
-        return client.signMessage(params);
-      },
-      async signTypedData(params: any) {
-        return client.signTypedData(params);
-      },
-    };
-  };
-
-  // Function to recover smart account from address
-  const recoverSmartAccount = async (savedAddress: Address) => {
-    if (
-      !isConnected ||
-      !address ||
-      !walletClient ||
-      !savedAddress ||
-      recoveryAttemptedRef.current
-    ) {
-      return null;
-    }
-
-    recoveryAttemptedRef.current = true;
-
-    try {
-      // Create a custom account adapter for the current wallet
-      const accountAdapter = createAccountAdapter(address, walletClient);
-
-      if (!accountAdapter) {
-        return null;
-      }
-
-      // Create the smart account using the MetaMask delegation toolkit with our adapter
-      const recoveredSmartAccount = await toMetaMaskSmartAccount({
-        client: publicClient,
-        implementation: Implementation.Hybrid,
-        deployParams: [address, [], [], []],
-        deploySalt: '' as `0x${string}`, // Static empty salt as specified
-        signatory: { account: accountAdapter },
-      });
-
-      return recoveredSmartAccount;
-    } catch (err) {
-      console.error('Failed to recover smart account:', err);
-      return null;
-    }
-  };
-
-  // Initialize smart account address from local storage if available
-  useEffect(() => {
-    if (!isConnected || smartAccountAddress || !walletClient) return;
-
-    try {
-      if (typeof window !== 'undefined') {
-        const savedAddress = window.localStorage.getItem('cyphera-smart-account-address');
-
-        if (savedAddress && savedAddress.startsWith('0x')) {
-          setSmartAccountAddress(savedAddress as Address);
-
-          // Also attempt to recover the smart account object
-          recoverSmartAccount(savedAddress as Address).then((recoveredAccount) => {
-            if (recoveredAccount) {
-              setSmartAccount(recoveredAccount);
-            }
-          });
-        }
-      }
-    } catch (err) {
-      console.error('Failed to restore smart account address from local storage:', err);
-    }
-  }, [isConnected, smartAccountAddress, walletClient]);
-
-  // Check if the wallet is MetaMask and supports required signing methods
+  // Effect: Check wallet compatibility
   useEffect(() => {
     if (!isConnected || !walletClient) return;
 
-    try {
-      // Check if the wallet is MetaMask
-      const checkIsMetaMask =
+    const checkWalletCompatibility = () => {
+      const isMetaMask =
         typeof window !== 'undefined' &&
         typeof window.ethereum !== 'undefined' &&
         window.ethereum.isMetaMask;
 
-      setIsMetaMask(checkIsMetaMask);
-
-      // Check if the wallet client has the required signing methods
       const hasSignMessage = typeof walletClient.signMessage === 'function';
       const hasSignTypedData = typeof walletClient.signTypedData === 'function';
+      const isCompatible = hasSignMessage && hasSignTypedData && isMetaMask;
 
-      setIsWalletCompatible(hasSignMessage && hasSignTypedData && checkIsMetaMask);
+      setState((prev) => ({
+        ...prev,
+        isMetaMask,
+        isWalletCompatible: isCompatible,
+      }));
 
-      if (!checkIsMetaMask) {
-        console.warn('Connected wallet is not MetaMask. Smart account creation requires MetaMask.');
+      if (!isMetaMask) {
         toast({
           title: 'MetaMask Required',
-          description:
-            'Please connect with MetaMask to create a smart account and subscribe to the product.',
+          description: 'Please connect with MetaMask to create a smart account.',
           variant: 'destructive',
         });
-      } else if (!hasSignMessage || !hasSignTypedData) {
-        console.warn(
-          'MetaMask does not support required signing methods for smart account creation'
-        );
+      } else if (!isCompatible) {
         toast({
-          title: 'MetaMask Configuration Issue',
-          description:
-            'Your wallet does not support required signing methods. This may happen with hardware wallets or certain wallet types.',
+          title: 'Wallet Not Compatible',
+          description: 'Your wallet does not support required signing methods.',
           variant: 'destructive',
         });
       }
-    } catch (error) {
-      console.error('Error checking wallet compatibility:', error);
-      setIsWalletCompatible(false);
-    }
+    };
+
+    checkWalletCompatibility();
   }, [isConnected, walletClient, toast]);
 
-  // Function to manually create a smart account
+  // Effect: Reset state on disconnect
+  useEffect(() => {
+    if (!isConnected) {
+      setState({
+        address: null,
+        instance: null,
+        isCreating: false,
+        error: null,
+        isWalletCompatible: true,
+        isMetaMask: false,
+      });
+    }
+  }, [isConnected]);
+
+  // Effect: Automatically create smart account when wallet connects
+  useEffect(() => {
+    if (
+      isConnected &&
+      state.isWalletCompatible &&
+      state.isMetaMask &&
+      !state.instance &&
+      !state.isCreating &&
+      !state.error
+    ) {
+      createSmartAccount();
+    }
+  }, [isConnected, state.isWalletCompatible, state.isMetaMask]);
+
+  // Main function: Create smart account
   const createSmartAccount = async () => {
     if (
       !isConnected ||
       !address ||
-      !isWalletCompatible ||
-      !isMetaMask ||
-      smartAccountAddress ||
-      isCreatingSmartAccount ||
-      pendingRequestRef.current ||
+      !state.isWalletCompatible ||
+      !state.isMetaMask ||
+      state.isCreating ||
       !walletClient
-    ) {
+    )
       return;
-    }
 
     try {
-      pendingRequestRef.current = true;
-      setIsCreatingSmartAccount(true);
-      setError(null);
+      setState((prev) => ({ ...prev, isCreating: true, error: null }));
 
-      // Create a custom account adapter that uses the wallet client for signing
-      const accountAdapter = createAccountAdapter(address, walletClient);
+      console.log('Creating smart account for EOA:', address);
 
-      if (!accountAdapter) {
-        throw new Error('Failed to create account adapter');
-      }
+      // Create a proper account object with signing methods
+      const account = {
+        address,
+        signMessage: async (params: { message: SignableMessage }) => {
+          return walletClient.signMessage(params);
+        },
+        signTypedData: async (params: any) => {
+          return walletClient.signTypedData(params);
+        },
+      };
 
-      // Create the smart account using the MetaMask delegation toolkit with our adapter
       const newSmartAccount = await toMetaMaskSmartAccount({
-        client: publicClient,
+        client: PUBLIC_CLIENT,
         implementation: Implementation.Hybrid,
         deployParams: [address, [], [], []],
-        deploySalt: '' as `0x${string}`, // Static empty salt as specified
-        signatory: { account: accountAdapter },
+        deploySalt: '0x', // Using fixed salt as requested
+        signatory: { account },
       });
 
-      // Set the smart account address and the smart account object
-      setSmartAccountAddress(newSmartAccount.address);
-      setSmartAccount(newSmartAccount);
+      console.log('Smart account created:', {
+        smartAccountAddress: newSmartAccount.address,
+        connectedEOA: address,
+      });
 
-      // Save the smart account address to local storage
-      saveSmartAccountAddress(newSmartAccount.address);
-
-      pendingRequestRef.current = false;
+      setState((prev) => ({
+        ...prev,
+        address: newSmartAccount.address,
+        instance: newSmartAccount,
+      }));
     } catch (err) {
       console.error('Error creating smart account:', err);
       const error = err instanceof Error ? err : new Error('Failed to create smart account');
-      setError(error);
 
-      // Check if the error is related to user rejection or pending request
-      const errorMessage = error.message;
+      setState((prev) => ({ ...prev, error }));
+
+      const errorMessage = error.message.toLowerCase();
       const isUserRejection =
-        errorMessage.toLowerCase().includes('reject') ||
-        errorMessage.toLowerCase().includes('denied') ||
-        errorMessage.toLowerCase().includes('cancelled');
-      const isPendingRequest = errorMessage.toLowerCase().includes('already pending');
-      const isSignMessageError = errorMessage
-        .toLowerCase()
-        .includes('does not support signmessage');
-      const isSignTypedDataError = errorMessage
-        .toLowerCase()
-        .includes('does not support signtypeddata');
+        errorMessage.includes('reject') ||
+        errorMessage.includes('denied') ||
+        errorMessage.includes('cancelled');
+      const isPendingRequest = errorMessage.includes('already pending');
+      const isSigningError =
+        errorMessage.includes('does not support signmessage') ||
+        errorMessage.includes('does not support signtypeddata');
 
       if (isPendingRequest) {
         toast({
           title: 'Request Already Pending',
-          description:
-            'A MetaMask request is already pending. Please check your MetaMask extension and respond to the existing request.',
+          description: 'Please check MetaMask and respond to the existing request.',
           variant: 'destructive',
         });
-
-        // Wait a bit and try again
-        setTimeout(() => {
-          pendingRequestRef.current = false;
-        }, 3000);
-      } else if (isSignMessageError || isSignTypedDataError) {
+      } else if (isSigningError) {
         toast({
           title: 'Wallet Not Compatible',
-          description:
-            'Your wallet does not support required signing methods. This may happen with hardware wallets or certain wallet types.',
+          description: 'Your wallet does not support required signing methods.',
           variant: 'destructive',
         });
-        setIsWalletCompatible(false);
+        setState((prev) => ({ ...prev, isWalletCompatible: false }));
       } else {
         toast({
           title: isUserRejection ? 'Request Rejected' : 'Smart Account Creation Failed',
-          description: isUserRejection
-            ? 'You rejected the signature request. Please approve the request to create a smart account.'
-            : errorMessage,
+          description: isUserRejection ? 'You rejected the signature request.' : error.message,
           variant: 'destructive',
         });
       }
     } finally {
-      setIsCreatingSmartAccount(false);
-      pendingRequestRef.current = false;
+      setState((prev) => ({ ...prev, isCreating: false }));
     }
   };
 
-  useEffect(() => {
-    // Reset state when disconnected
-    if (!isConnected) {
-      setSmartAccountAddress(null);
-      setSmartAccount(null);
-      setIsWalletCompatible(true); // Reset compatibility check when disconnected
-      setIsMetaMask(false); // Reset MetaMask check when disconnected
-      creationAttemptRef.current = false;
-      pendingRequestRef.current = false;
-      recoveryAttemptedRef.current = false;
-      setShouldCreateSmartAccount(false);
-      return;
-    }
-
-    // Don't auto-create smart account anymore - wait for explicit user action
-    // This prevents the automatic signMessage request that was causing errors
-  }, [isConnected]);
-
   return {
-    smartAccountAddress,
-    isCreatingSmartAccount,
-    error,
-    smartAccount,
-    isWalletCompatible,
-    isMetaMask,
+    smartAccountAddress: state.address,
+    smartAccount: state.instance,
+    isCreatingSmartAccount: state.isCreating,
+    error: state.error,
+    isWalletCompatible: state.isWalletCompatible,
+    isMetaMask: state.isMetaMask,
     createSmartAccount,
-    shouldCreateSmartAccount,
   };
 }
