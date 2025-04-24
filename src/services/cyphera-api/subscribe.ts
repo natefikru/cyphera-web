@@ -1,4 +1,4 @@
-import { DelegationStruct as MetaMaskDelegationStruct } from '@metamask-private/delegator-core-viem';
+import { DelegationStruct as MetaMaskDelegationStruct } from '@metamask/delegation-toolkit';
 import { type SubscribeRequest } from '@/lib/web3/delegation/types';
 import { CypheraAPI } from './api';
 /**

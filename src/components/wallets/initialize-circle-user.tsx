@@ -20,6 +20,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { TESTNET_BLOCKCHAINS } from '@/lib/circle-constants';
+import type { CircleUserData } from '@/services/cyphera-api/circle';
 
 /**
  * InitializeCircleUser component
@@ -35,6 +36,7 @@ export function InitializeCircleUser() {
   const [challengeId, setChallengeId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
+  const [userData, setUserData] = useState<CircleUserData | null>(null);
   const { toast } = useToast();
   const { client, isInitialized: isSDKInitialized } = useCircleSDK();
 
@@ -113,6 +115,30 @@ export function InitializeCircleUser() {
       if (initResponse && initResponse.data && initResponse.data.challengeId) {
         // Open the PIN setup dialog with the challenge ID
         setChallengeId(initResponse.data.challengeId);
+
+        // Create mock userData for PIN setup
+        // This is a minimal implementation to satisfy the type requirements
+        setUserData({
+          id: '',
+          createDate: new Date().toISOString(),
+          pinStatus: 'UNSET',
+          status: 'ACTIVE',
+          securityQuestionStatus: 'UNSET',
+          isPinSetUp: false,
+          pinDetails: {
+            failedAttempts: 0,
+            lockedDate: '',
+            lockedExpiryDate: '',
+            lastLockOverrideDate: '',
+          },
+          securityQuestionDetails: {
+            failedAttempts: 0,
+            lockedDate: '',
+            lockedExpiryDate: '',
+            lastLockOverrideDate: '',
+          },
+        });
+
         setIsPinSetupOpen(true);
       } else {
         throw new Error('Invalid response from user initialization');
@@ -282,6 +308,7 @@ export function InitializeCircleUser() {
         onOpenChange={setIsPinSetupOpen}
         onComplete={handlePinSetupComplete}
         challengeId={challengeId || undefined}
+        userData={userData!}
       />
     </Card>
   );
