@@ -1,6 +1,6 @@
 import type { CypheraSupabaseUser } from '@/types/supabase';
 import { CypheraAPIClient } from '@/services/cyphera-api';
-import { createClient } from '@/lib/supabase/server';
+import { createClient } from '@/lib/supabase/client';
 
 /**
  * Singleton instance of the CypheraAPIClient

@@ -36,10 +36,38 @@ const nextConfig = {
       { message: /\[DEP0040\]/ }, // Ignore specific punycode deprecation message
     ];
 
+    // Exclude undici from being processed by Next.js
+    if (!isServer) {
+      config.resolve.alias = {
+        ...config.resolve.alias,
+        // Prevent bundling undici from firebase
+        undici: false,
+      };
+    }
+
+    // Add a rule to ignore the private class fields syntax in undici
+    config.module.rules.push({
+      test: /node_modules\/undici\/.*\.js$/,
+      use: 'null-loader',
+    });
+
+    // Avoid importing certain modules on the client
+    if (!isServer) {
+      config.resolve.fallback = {
+        ...config.resolve.fallback,
+        fs: false,
+        net: false,
+        tls: false,
+        crypto: require.resolve('crypto-browserify'),
+      };
+    }
+
     return config;
   },
   // Enable React strict mode for better development experience
   reactStrictMode: true,
+  // Transpile the Circle SDK for browser compatibility
+  transpilePackages: ['@circle-fin/w3s-pw-web-sdk'],
 };
 
 module.exports = nextConfig;

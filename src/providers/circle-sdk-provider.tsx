@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { W3SSdk } from '@circle-fin/w3s-pw-web-sdk';
+import type { W3SSdk } from '@circle-fin/w3s-pw-web-sdk';
 
 interface CircleSDKContext {
   client: W3SSdk | null;
@@ -57,6 +57,15 @@ export function CircleSDKProvider({ children }: CircleSDKProviderProps) {
   // Initialize the SDK and create a client instance
   const initializeSDK = async (): Promise<void> => {
     try {
+      // Make sure we're on the client side
+      if (typeof window === 'undefined') {
+        console.warn('Cannot initialize Circle SDK server-side');
+        return;
+      }
+
+      // Dynamically import the SDK only on client side
+      const { W3SSdk } = await import('@circle-fin/w3s-pw-web-sdk');
+
       const sdkClient = new W3SSdk();
 
       // Set app settings with app ID
