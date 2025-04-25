@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getAPI } from '@/lib/api-instance';
-import { requireAuth } from '@/lib/session';
+import { getAPIContext } from '@/lib/cyphera-api/server-api';
+import { requireAuth } from '@/lib/auth/require-auth';
 
 /**
  * GET /api/subscriptions
@@ -14,8 +14,8 @@ export async function GET(request: Request) {
     const page = searchParams.get('page') || undefined;
     const limit = searchParams.get('limit') || undefined;
 
-    const api = await getAPI();
-    const result = await api.subscriptions.getSubscriptions({
+    const { api, userContext } = await getAPIContext();
+    const result = await api.subscriptions.getSubscriptions(userContext, {
       page: page ? Number(page) : undefined,
       limit: limit ? Number(limit) : undefined,
     });
@@ -26,6 +26,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
     console.error('Error getting subscriptions:', error);
-    return NextResponse.json({ error: 'Failed to get subscriptions' }, { status: 500 });
+    const message = error instanceof Error ? error.message : 'Failed to get subscriptions';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

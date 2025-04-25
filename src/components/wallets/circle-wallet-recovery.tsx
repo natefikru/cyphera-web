@@ -17,9 +17,11 @@ import { useCircleSDK } from '@/hooks/use-circle-sdk';
 import { v4 as uuidv4 } from 'uuid';
 import { CircleAPI } from '@/services/cyphera-api/circle';
 import { WalletResponse } from '@/types/api';
+import type { UserRequestContext } from '@/services/cyphera-api/api';
 
 interface CircleWalletRecoveryProps {
   wallet: WalletResponse;
+  workspaceId: string;
   onRecoveryComplete?: () => void;
 }
 
@@ -28,10 +30,14 @@ interface CircleWalletRecoveryProps {
  *
  * Allows users to recover access to their Circle wallet by resetting their PIN
  */
-export function CircleWalletRecovery({ wallet, onRecoveryComplete }: CircleWalletRecoveryProps) {
+export function CircleWalletRecovery({
+  wallet,
+  workspaceId,
+  onRecoveryComplete,
+}: CircleWalletRecoveryProps) {
   const [open, setOpen] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
-  const { client } = useCircleSDK();
+  const { client, userToken } = useCircleSDK();
   const { toast } = useToast();
 
   // Initiate PIN recovery process
@@ -54,6 +60,21 @@ export function CircleWalletRecovery({ wallet, onRecoveryComplete }: CircleWalle
       return;
     }
 
+    // Create context
+    if (!userToken || !workspaceId) {
+      toast({
+        title: 'Error',
+        description: 'Missing user token or workspace ID for recovery.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    const context: UserRequestContext = {
+      access_token: userToken,
+      workspace_id: workspaceId,
+      // Add account_id/user_id if needed and available
+    };
+
     try {
       setIsProcessing(true);
       const circleApi = new CircleAPI();
@@ -61,8 +82,8 @@ export function CircleWalletRecovery({ wallet, onRecoveryComplete }: CircleWalle
       // Create a unique idempotency key
       const idempotencyKey = uuidv4();
 
-      // Create a PIN restore challenge
-      const challengeResponse = await circleApi.createPinRestoreChallenge(idempotencyKey);
+      // Call service method with context
+      const challengeResponse = await circleApi.createPinRestoreChallenge(context, idempotencyKey);
 
       if (!challengeResponse || !challengeResponse.data || !challengeResponse.data.challenge) {
         throw new Error('Failed to create PIN restore challenge');

@@ -1,30 +1,39 @@
 import { NextResponse } from 'next/server';
-import { getAPI } from '@/lib/api-instance';
-import { requireAuth } from '@/lib/session';
+import { getAPIContext } from '@/lib/cyphera-api/server-api';
+import { requireAuth } from '@/lib/auth/require-auth';
+import { CreateWalletsRequest } from '@/services/cyphera-api/circle';
 
 /**
  * POST /api/circle/wallets
- * Creates Circle wallets
+ * Creates Circle wallets.
+ * Calls the backend service which uses Public Headers + User-Token header.
  */
 export async function POST(request: Request) {
   try {
     await requireAuth();
-    const body = await request.json();
+    const body = (await request.json()) as CreateWalletsRequest; // Expect body without user_token
 
-    if (
-      !body.idempotency_key ||
-      !body.blockchains ||
-      body.blockchains.length === 0 ||
-      !body.user_token
-    ) {
+    if (!body.idempotency_key || !body.blockchains || body.blockchains.length === 0) {
       return NextResponse.json(
-        { error: 'Invalid request. Required fields: idempotency_key, blockchains, user_token' },
+        { error: 'Invalid request. Required fields: idempotency_key, blockchains' },
         { status: 400 }
       );
     }
 
-    const api = await getAPI();
-    const createResponse = await api.circle.createWallets(body);
+    const { api } = await getAPIContext();
+    const { userContext } = await getAPIContext();
+    const workspaceId = userContext?.workspace_id;
+    if (!workspaceId) {
+      return NextResponse.json({ error: 'Workspace ID is required in context' }, { status: 400 });
+    }
+
+    let createResponse;
+    try {
+      createResponse = await api.circle.createWallets(workspaceId, body as CreateWalletsRequest);
+    } catch (serviceError) {
+      // Re-throw the error to be caught by the outer try/catch which returns 500
+      throw serviceError;
+    }
 
     return NextResponse.json(createResponse);
   } catch (error) {
@@ -32,6 +41,49 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
     console.error('Error creating Circle wallets:', error);
-    return NextResponse.json({ error: 'Failed to create Circle wallets' }, { status: 500 });
+    const message = error instanceof Error ? error.message : 'Failed to create Circle wallets';
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+/**
+ * GET /api/circle/wallets/{workspaceId}
+ * Lists Circle wallets.
+ * Calls the backend service which uses Public Headers + User-Token header.
+ */
+export async function GET(request: Request, { params }: { params: { workspaceId: string } }) {
+  try {
+    await requireAuth();
+    const { workspaceId } = params;
+    if (!workspaceId) {
+      return NextResponse.json({ error: 'Workspace ID is required in path' }, { status: 400 });
+    }
+
+    const { api, userContext } = await getAPIContext();
+
+    const { searchParams } = new URL(request.url);
+    const listParams = {
+      address: searchParams.get('address') || undefined,
+      blockchain: searchParams.get('blockchain') || undefined,
+      pageSize: searchParams.get('page_size')
+        ? parseInt(searchParams.get('page_size')!, 10)
+        : undefined,
+      pageBefore: searchParams.get('page_before') || undefined,
+      pageAfter: searchParams.get('page_after') || undefined,
+    };
+
+    const contextForCall = { ...userContext, workspace_id: workspaceId };
+
+    // Call listCircleWallets service method
+    const listResponse = await api.circle.listCircleWallets(contextForCall, listParams);
+
+    return NextResponse.json(listResponse);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Unauthorized') {
+      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    }
+    console.error('Error listing Circle wallets:', error);
+    const message = error instanceof Error ? error.message : 'Failed to list Circle wallets';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

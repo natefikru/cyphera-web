@@ -1,21 +1,9 @@
+'use client';
+
 import { useState, useEffect } from 'react';
 import { Address, formatUnits } from 'viem';
 import { useReadContract, useAccount } from 'wagmi';
 import { useToast } from '@/components/ui/use-toast';
-
-// USDC contract address on Sepolia
-const USDC_CONTRACT_ADDRESS = process.env.NEXT_PUBLIC_USDC_CONTRACT_ADDRESS as string;
-
-// USDC contract ABI for balance checking
-const USDC_ABI = [
-  {
-    constant: true,
-    inputs: [{ name: 'owner', type: 'address' }],
-    name: 'balanceOf',
-    outputs: [{ name: '', type: 'uint256' }],
-    type: 'function',
-  },
-] as const;
 
 // Rate limiting: one request per hour
 const FAUCET_RATE_LIMIT_MS = 60 * 60 * 1000; // 1 hour
@@ -33,6 +21,17 @@ interface UseUSDCBalanceReturn {
   error: Error | null;
 }
 
+// USDC contract ABI for balance checking
+const USDC_ABI = [
+  {
+    constant: true,
+    inputs: [{ name: 'owner', type: 'address' }],
+    name: 'balanceOf',
+    outputs: [{ name: '', type: 'uint256' }],
+    type: 'function',
+  },
+] as const;
+
 export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
   const { toast } = useToast();
   const { isConnected } = useAccount();
@@ -47,6 +46,9 @@ export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
   const [timeUntilNextRequest, setTimeUntilNextRequest] = useState<number | null>(null);
   const [error, setError] = useState<Error | null>(null);
 
+  // Get USDC contract address from environment config
+  const usdcContractAddress = process.env.NEXT_PUBLIC_USDC_CONTRACT_ADDRESS as Address;
+
   // Read USDC balance
   const {
     data: balanceData,
@@ -54,12 +56,12 @@ export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
     refetch,
     error: readError,
   } = useReadContract({
-    address: USDC_CONTRACT_ADDRESS as Address,
+    address: usdcContractAddress,
     abi: USDC_ABI,
     functionName: 'balanceOf',
     args: address ? [address] : undefined,
     query: {
-      enabled: !!address && isConnected,
+      enabled: !!address && isConnected && !!usdcContractAddress,
       refetchInterval: 30000, // Refetch every 30 seconds
     },
   });

@@ -19,8 +19,24 @@ import { SetupPinDialog } from './setup-pin-dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { TESTNET_BLOCKCHAINS } from '@/lib/circle-constants';
-import type { CircleUserData } from '@/services/cyphera-api/circle';
+import { TESTNET_BLOCKCHAINS } from '@/lib/blockchain/constants';
+import type { CircleUserData, InitializeUserRequest } from '@/services/cyphera-api/circle';
+import type { UserRequestContext } from '@/services/cyphera-api/api';
+
+/** Type for the status update callback */
+interface CircleInitializationStatus {
+  isInitialized: boolean;
+  isPinEnabled: boolean;
+}
+
+/**
+ * Props for InitializeCircleUser component
+ */
+interface InitializeCircleUserProps {
+  workspaceId: string;
+  /** Callback triggered when initialization status is checked or updated */
+  onStatusUpdate?: (status: CircleInitializationStatus) => void;
+}
 
 /**
  * InitializeCircleUser component
@@ -28,7 +44,10 @@ import type { CircleUserData } from '@/services/cyphera-api/circle';
  * Checks if the user is initialized with Circle and guides them through
  * the initialization process if needed.
  */
-export function InitializeCircleUser() {
+export function InitializeCircleUser({
+  workspaceId,
+  onStatusUpdate, // Destructure the new prop
+}: InitializeCircleUserProps) {
   const [isInitialized, setIsInitialized] = useState<boolean | null>(null);
   const [isChecking, setIsChecking] = useState(true);
   const [isInitializing, setIsInitializing] = useState(false);
@@ -40,34 +59,64 @@ export function InitializeCircleUser() {
   const { toast } = useToast();
   const { client, isInitialized: isSDKInitialized } = useCircleSDK();
 
-  // Check if user is already initialized with Circle
+  // Helper to create UserRequestContext
+  const getUserRequestContext = (): UserRequestContext | null => {
+    if (!workspaceId) {
+      console.error('Missing workspaceId for context');
+      return null;
+    }
+    // Add account_id and user_id if available/needed by getAPIContext
+    return {
+      workspace_id: workspaceId,
+    };
+  };
+
+  // Call the callback in useEffect and checkUserInitialization
   useEffect(() => {
     if (isSDKInitialized) {
       checkUserInitialization();
+    } else {
+      // Report not initialized if SDK isn't ready
+      onStatusUpdate?.({ isInitialized: false, isPinEnabled: false });
     }
   }, [isSDKInitialized, retryCount]);
 
   const checkUserInitialization = async () => {
-    if (!isSDKInitialized) return;
-
+    let status: CircleInitializationStatus = { isInitialized: false, isPinEnabled: false };
+    if (!isSDKInitialized) {
+      onStatusUpdate?.(status);
+      return;
+    }
     try {
+      const context = getUserRequestContext();
+      if (!context) {
+        setErrorMessage('Cannot check status: missing user token or workspace ID.');
+        onStatusUpdate?.(status);
+        return;
+      }
       setIsChecking(true);
       setErrorMessage(null);
       const circleApi = new CircleAPI();
-
-      // Try to get the user by token
       try {
-        const userResponse = await circleApi.getUserByToken();
-        if (userResponse && userResponse.data && userResponse.data.user) {
+        const userResponse = await circleApi.getUserByToken(context);
+        if (userResponse?.data?.user) {
+          const user = userResponse.data.user;
+          const pinEnabled = user.pinStatus === 'ENABLED';
           setIsInitialized(true);
-          return;
+          status = { isInitialized: true, isPinEnabled: pinEnabled };
+          setUserData(user as unknown as CircleUserData);
+        } else {
+          setIsInitialized(false);
+          status = { isInitialized: false, isPinEnabled: false };
         }
-      } catch (error) {
-        // This error is expected if the user doesn't exist yet
-        console.log('User not initialized:', error);
+      } catch (error: any) {
+        console.log('Assuming user not initialized due to error:', error);
+        setIsInitialized(false);
+        status = { isInitialized: false, isPinEnabled: false };
+        if (error?.status !== 404) {
+          setErrorMessage('Failed to check user status. ' + (error.message || ''));
+        }
       }
-
-      setIsInitialized(false);
     } catch (error) {
       console.error('Error checking initialization:', error);
       setErrorMessage(
@@ -76,8 +125,10 @@ export function InitializeCircleUser() {
           : 'Failed to check user initialization status. Please try again.'
       );
       setIsInitialized(false);
+      status = { isInitialized: false, isPinEnabled: false };
     } finally {
       setIsChecking(false);
+      onStatusUpdate?.(status);
     }
   };
 
@@ -98,6 +149,16 @@ export function InitializeCircleUser() {
     }
 
     try {
+      const context = getUserRequestContext();
+      if (!context) {
+        toast({
+          title: 'Error',
+          description: 'Missing user token or workspace ID for initialization.',
+          variant: 'destructive',
+        });
+        return;
+      }
+
       setIsInitializing(true);
       setErrorMessage(null);
       const circleApi = new CircleAPI();
@@ -105,12 +166,15 @@ export function InitializeCircleUser() {
       // Generate a unique idempotency key
       const idempotencyKey = uuidv4();
 
-      // Initialize the user with the Circle API
-      const initResponse = await circleApi.initializeUser({
+      // Prepare the request body
+      const initRequestBody: InitializeUserRequest = {
         idempotency_key: idempotencyKey,
         blockchains: Array.from(TESTNET_BLOCKCHAINS) as string[],
-        account_type: 'end_user', // Or whatever account type you're using
-      });
+        account_type: 'SCA', // Or your desired account type
+      };
+
+      // Call the service method with context and request body
+      const initResponse = await circleApi.initializeUser(context, initRequestBody);
 
       if (initResponse && initResponse.data && initResponse.data.challengeId) {
         // Open the PIN setup dialog with the challenge ID
@@ -168,7 +232,9 @@ export function InitializeCircleUser() {
       description: 'Your Circle wallet has been initialized successfully!',
     });
     setIsInitialized(true);
-    checkUserInitialization(); // Verify initialization was successful
+
+    // Report status update after completion
+    onStatusUpdate?.({ isInitialized: true, isPinEnabled: true });
   };
 
   if (isChecking) {

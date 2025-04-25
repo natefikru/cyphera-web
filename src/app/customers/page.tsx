@@ -1,4 +1,3 @@
-import { redirect } from 'next/navigation';
 import { MainSidebar } from '@/components/layout/main-sidebar';
 import { Button } from '@/components/ui/button';
 import { Users2, Mail, MoreHorizontal } from 'lucide-react';
@@ -17,8 +16,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { getServerSession } from '@/lib/session';
-import { getAPI } from '@/lib/api-instance';
+import { requireAuth } from '@/lib/auth/require-auth';
+import { getAPIContext } from '@/lib/cyphera-api/server-api';
 import { CustomersPagination } from '@/components/customers/customers-pagination';
 import { DeleteCustomerButton } from '@/components/customers/delete-customer-button';
 import { EditCustomerButton } from '@/components/customers/edit-customer-button';
@@ -29,13 +28,9 @@ export const dynamic = 'force-dynamic'; // Opt out of static rendering
 const ITEMS_PER_PAGE = 10;
 
 async function getCustomers(page: number = 1) {
-  const session = await getServerSession();
-  if (!session?.user) {
-    redirect('/');
-  }
-
-  const api = await getAPI();
-  const customers = await api.customers.getCustomers({
+  await requireAuth();
+  const { api, userContext } = await getAPIContext();
+  const customers = await api.customers.getCustomers(userContext, {
     limit: ITEMS_PER_PAGE,
     page: page,
   });
@@ -46,7 +41,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: { 
   const currentPage = Number(searchParams.page) || 1;
   const { customers, hasMore, total } = await getCustomers(currentPage);
 
-  const startItem = (currentPage - 1) * ITEMS_PER_PAGE + 1;
+  const startItem = total === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
   const endItem = Math.min(currentPage * ITEMS_PER_PAGE, total);
 
   return (
@@ -95,7 +90,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: { 
                       </div>
                     </TableCell>
                     <TableCell className="text-right font-medium">
-                      ${customer.balance.toLocaleString()}
+                      ${customer.balance?.toLocaleString() ?? '0.00'}
                     </TableCell>
                     <TableCell>
                       <DropdownMenu>
@@ -137,15 +132,17 @@ export default async function CustomersPage({ searchParams }: { searchParams: { 
             </div>
           )}
         </div>
-        <div className="container mx-auto px-8 pb-8">
-          <CustomersPagination
-            currentPage={currentPage}
-            hasMore={hasMore}
-            startItem={startItem}
-            endItem={endItem}
-            total={total}
-          />
-        </div>
+        {total > 0 && (
+          <div className="container mx-auto px-8 pb-8">
+            <CustomersPagination
+              currentPage={currentPage}
+              hasMore={hasMore}
+              startItem={startItem}
+              endItem={endItem}
+              total={total}
+            />
+          </div>
+        )}
       </main>
     </div>
   );

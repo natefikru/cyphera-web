@@ -163,14 +163,19 @@ export function AddWalletDialog({
         return;
       }
 
-      // Add default values for removed fields
+      // Rename 'nickname' to 'name' to match API expectations
       const fullData = {
-        ...data,
+        wallet_address: data.wallet_address,
+        name: data.nickname || '', // Use nickname as name, provide empty string if undefined
+        network_id: data.network_id,
         network_type: selectedNetwork.network_type.toLowerCase() as NetworkType,
-        wallet_type: 'wallet',
-        is_primary: false,
-        verified: false,
+        wallet_type: 'wallet', // Hardcoded
+        is_primary: false, // Hardcoded
+        verified: false, // Hardcoded
       };
+
+      // Log the data being sent to the API
+      console.log('[connect-wallet-dialog] Sending data:', JSON.stringify(fullData, null, 2));
 
       const response = await fetch('/api/wallets', {
         method: 'POST',
@@ -189,7 +194,7 @@ export function AddWalletDialog({
       // Show success message
       toast({
         title: 'Success',
-        description: `Wallet ${wallet.nickname || wallet.wallet_address} added successfully`,
+        description: `Wallet ${wallet.name || wallet.wallet_address} added successfully`,
       });
 
       // Trigger parent callback if provided

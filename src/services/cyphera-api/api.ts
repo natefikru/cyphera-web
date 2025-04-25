@@ -1,22 +1,23 @@
-import type { CypheraSupabaseUser } from '@/types/supabase';
+// No longer need CypheraSupabaseUser here as setRequestData is removed
+
+// Define a type for the user context data needed for authenticated requests
+export interface UserRequestContext {
+  access_token?: string; // Make token non-optional in context if always required
+  account_id?: string;
+  workspace_id?: string;
+  user_id?: string;
+}
 
 /**
  * Base API class for handling Cyphera API requests
- * Contains core functionality for authentication and request handling
+ * Contains core functionality for authentication and request handling (STATELESS regarding user)
  */
 export class CypheraAPI {
   protected baseUrl: string;
   protected apiKey: string;
-  protected access_token?: string;
-  protected account_id?: string;
-  protected workspace_id?: string;
-  protected user_id?: string;
 
   constructor() {
-    // Get the base URL from environment variables
     const baseUrl = process.env.CYPHERA_API_BASE_URL || 'http://localhost:8000';
-    
-    // Ensure the base URL ends with /api/v1
     if (baseUrl.endsWith('/api/v1')) {
       this.baseUrl = baseUrl;
     } else if (baseUrl.endsWith('/')) {
@@ -24,71 +25,97 @@ export class CypheraAPI {
     } else {
       this.baseUrl = `${baseUrl}/api/v1`;
     }
-    
-    // Get the API key from environment variables
     this.apiKey = process.env.CYPHERA_API_KEY || '';
+    if (!this.apiKey) {
+      // Only warn if intending to use public headers
+      // console.warn('CYPHERA_API_KEY environment variable is not set.');
+    }
   }
 
   /**
-   * Returns the headers needed for API requests
+   * Returns the headers needed for authenticated API requests.
+   * Accepts user context as a parameter.
    */
-  protected getHeaders(): Record<string, string> {
+  protected getHeaders(context: UserRequestContext): Record<string, string> {
+    if (!context?.access_token) {
+      // Add a check here, as the token is crucial for authenticated requests
+      throw new Error(
+        'UserRequestContext must include an access_token for authenticated requests.'
+      );
+    }
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
+      Accept: 'application/json',
+      Authorization: `Bearer ${context.access_token}`, // Use token from context
     };
 
-    if (this.access_token) {
-      headers['Authorization'] = `Bearer ${this.access_token}`;
+    if (context.account_id) {
+      headers['X-Account-ID'] = context.account_id;
     }
-
-    if (this.account_id) {
-      headers['X-Account-ID'] = this.account_id;
+    if (context.workspace_id) {
+      headers['X-Workspace-ID'] = context.workspace_id;
     }
-
-    if (this.workspace_id) {
-      headers['X-Workspace-ID'] = this.workspace_id;
-    }
-
-    if (this.user_id) {
-      headers['X-User-ID'] = this.user_id;
+    if (context.user_id) {
+      headers['X-User-ID'] = context.user_id;
     }
 
     return headers;
   }
 
+  /**
+   * Returns the headers for public API requests (using API key).
+   */
   protected getPublicHeaders(): Record<string, string> {
+    if (!this.apiKey) {
+      throw new Error('Cannot make public API call: CYPHERA_API_KEY is not configured.');
+    }
     const headers: Record<string, string> = {
       'X-API-Key': this.apiKey,
       'Content-Type': 'application/json',
+      Accept: 'application/json',
     };
     return headers;
   }
 
-  /**
-   * Sets the request data from the Supabase user
-   */
-  setRequestData(user: CypheraSupabaseUser) {
-    this.access_token = user.access_token;
-    this.account_id = user.account_id;
-    this.workspace_id = user.workspace_id;
-    this.user_id = user.user_id;
-  }
+  // Removed setRequestData method
+  // setRequestData(user: CypheraSupabaseUser) { ... }
 
   /**
    * Helper method to handle API responses
+   * Improved error handling
    */
   protected async handleResponse<T>(response: Response): Promise<T> {
-    const text = await response.text();
-    try {
-      const data = JSON.parse(text);
-      if (!response.ok) {
-        console.error('API Error Response:', data);
-        throw new Error(data.error || `HTTP error! status: ${response.status}`);
-      }
-      return data;
-    } catch (parseError) {
-      console.error('Failed to parse API response:', text, parseError);
-      throw new Error(`Invalid API response: ${text}`);
+    if (response.status === 204) {
+      // Handle No Content responses gracefully
+      // Return an empty object cast to T, assuming consumers handle it
+      return {} as T;
     }
+
+    const text = await response.text();
+    let data: any;
+
+    try {
+      data = JSON.parse(text);
+    } catch {
+      // If parsing fails, check if it was an error response with non-JSON body
+      if (!response.ok) {
+        console.error(`API Error Response (non-JSON ${response.status}):`, text);
+        throw new Error(`API Error: ${response.status} - ${text.substring(0, 100)}`);
+      }
+      // If it was a success response but not JSON
+      console.error('Failed to parse successful API response (non-JSON):', text);
+      throw new Error(`Invalid API response format: ${text.substring(0, 100)}`);
+    }
+
+    // If parsing succeeded, check response status
+    if (!response.ok) {
+      console.error(`API Error Response (JSON ${response.status}):`, data);
+      const message =
+        data?.error?.message || data?.error || data?.message || `API Error: ${response.status}`;
+      throw new Error(message);
+    }
+
+    // Return parsed data for successful responses
+    return data as T;
   }
 }

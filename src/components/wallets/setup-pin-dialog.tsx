@@ -129,8 +129,8 @@ export function SetupPinDialog({
       // Create a unique idempotency key
       const idempotencyKey = uuidv4();
 
-      // Create the PIN challenge
-      const challengeResponse = await fetch('/api/circle/users/pin/challenge', {
+      // Create the PIN challenge via the updated API route
+      const challengeResponse = await fetch(`/api/circle/users/pin/create`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

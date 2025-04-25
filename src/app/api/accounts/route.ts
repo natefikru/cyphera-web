@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getAPI } from '@/lib/api-instance';
-import { requireAuth } from '@/lib/session';
+import { getAPIContext } from '@/lib/cyphera-api/server-api';
+import { requireAuth } from '@/lib/auth/require-auth';
 import type { AccountRequest } from '@/types/api';
 
 /**
@@ -10,15 +10,16 @@ import type { AccountRequest } from '@/types/api';
 export async function GET() {
   try {
     await requireAuth();
-    const api = await getAPI();
-    const account = await api.accounts.getAccountDetails();
+    const { api, userContext } = await getAPIContext();
+    const account = await api.accounts.getAccountDetails(userContext);
     return NextResponse.json(account);
   } catch (error) {
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
     console.error('Error getting account:', error);
-    return NextResponse.json({ error: 'Failed to get account' }, { status: 500 });
+    const message = error instanceof Error ? error.message : 'Failed to get account';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -29,10 +30,10 @@ export async function GET() {
 export async function PUT(request: Request) {
   try {
     await requireAuth();
-    const body = (await request.json()) as AccountRequest;
+    const body = (await request.json()) as Partial<AccountRequest>;
 
-    const api = await getAPI();
-    const account = await api.accounts.updateAccount(body);
+    const { api, userContext } = await getAPIContext();
+    const account = await api.accounts.updateAccount(userContext, body);
 
     return NextResponse.json(account);
   } catch (error) {
@@ -40,6 +41,7 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
     console.error('Error updating account:', error);
-    return NextResponse.json({ error: 'Failed to update account' }, { status: 500 });
+    const message = error instanceof Error ? error.message : 'Failed to update account';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

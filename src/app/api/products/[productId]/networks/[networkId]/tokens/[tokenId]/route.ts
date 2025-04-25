@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getAPI } from '@/lib/api-instance';
-import { requireAuth } from '@/lib/session';
+import { getAPIContext } from '@/lib/cyphera-api/server-api';
+import { requireAuth } from '@/lib/auth/require-auth';
 import type { UpdateProductTokenRequest } from '@/types/api';
 
 interface RouteParams {
@@ -18,8 +18,9 @@ interface RouteParams {
 export async function GET(_: Request, { params }: RouteParams) {
   try {
     await requireAuth();
-    const api = await getAPI();
+    const { api, userContext } = await getAPIContext();
     const token = await api.products.getProductTokenById(
+      userContext,
       params.productId,
       params.networkId,
       params.tokenId
@@ -43,8 +44,9 @@ export async function PUT(request: Request, { params }: RouteParams) {
     await requireAuth();
     const body = (await request.json()) as UpdateProductTokenRequest;
 
-    const api = await getAPI();
+    const { api, userContext } = await getAPIContext();
     const token = await api.products.updateProductToken(
+      userContext,
       params.productId,
       params.networkId,
       params.tokenId,
@@ -68,8 +70,13 @@ export async function PUT(request: Request, { params }: RouteParams) {
 export async function DELETE(_: Request, { params }: RouteParams) {
   try {
     await requireAuth();
-    const api = await getAPI();
-    await api.products.deleteProductToken(params.productId, params.networkId, params.tokenId);
+    const { api, userContext } = await getAPIContext();
+    await api.products.deleteProductToken(
+      userContext,
+      params.productId,
+      params.networkId,
+      params.tokenId
+    );
 
     // Return 204 No Content for successful deletion
     return new NextResponse(null, { status: 204 });

@@ -1,21 +1,25 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import React from 'react';
+import { ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useToast } from '@/components/ui/use-toast';
-import { RefreshCw, ExternalLink, TrendingUp, TrendingDown, AlertCircle } from 'lucide-react';
-import { WalletResponse } from '@/types/api';
-import { CircleAPI } from '@/services/cyphera-api/circle';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   getBlockchainInfo,
-  getAddressExplorerUrl,
   formatAddress,
+  getAddressExplorerUrl,
   getBlockchainFromWalletId,
-} from '@/lib/circle-constants';
-import { cn } from '@/lib/utils';
+} from '@/lib/blockchain/constants';
+import { cn } from '@/lib/utils/index';
+import { useState, useEffect, useRef } from 'react';
+import { useToast } from '@/components/ui/use-toast';
+import { RefreshCw, TrendingUp, TrendingDown, AlertCircle } from 'lucide-react';
+import { WalletResponse } from '@/types/api';
+import { CircleAPI } from '@/services/cyphera-api/circle';
+import { useCircleSDK } from '@/hooks/use-circle-sdk';
+import type { UserRequestContext } from '@/services/cyphera-api/api';
 
 // Simple Progress component since we don't have the shadcn/ui one
 const Progress = ({ value = 0, className }: { value?: number; className?: string }) => (
@@ -29,6 +33,7 @@ const Progress = ({ value = 0, className }: { value?: number; className?: string
 
 interface CircleWalletBalancesProps {
   wallet: WalletResponse;
+  workspaceId: string;
 }
 
 interface TokenBalance {
@@ -57,7 +62,7 @@ interface BalanceData {
  * Displays token balances for a Circle wallet with detailed formatting
  * and balance change tracking
  */
-export function CircleWalletBalances({ wallet }: CircleWalletBalancesProps) {
+export function CircleWalletBalances({ wallet, workspaceId }: CircleWalletBalancesProps) {
   const [balanceData, setBalanceData] = useState<BalanceData>({
     tokens: [],
     totalValue: '0.00',
@@ -67,11 +72,18 @@ export function CircleWalletBalances({ wallet }: CircleWalletBalancesProps) {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
+  const { userToken } = useCircleSDK();
   const previousBalancesRef = useRef<Record<string, number>>({});
 
   const fetchBalances = async () => {
     if (!wallet.circle_data || !wallet.circle_data.circle_wallet_id) {
       setError('This is not a Circle wallet or wallet data is missing');
+      setIsLoading(false);
+      return;
+    }
+
+    if (!userToken || !workspaceId) {
+      setError('Missing user token or workspace ID for balance check.');
       setIsLoading(false);
       return;
     }
@@ -89,11 +101,18 @@ export function CircleWalletBalances({ wallet }: CircleWalletBalancesProps) {
         {} as Record<string, number>
       );
 
+      // Create context for the API call
+      const context: UserRequestContext = {
+        access_token: userToken,
+        workspace_id: workspaceId,
+      };
+
       // Use the backend API instead of direct SDK calls
       const circleApi = new CircleAPI();
       const balancesResponse = await circleApi.getWalletBalance(
+        context,
         wallet.circle_data.circle_wallet_id,
-        { includeAll: true }
+        { include_all: true }
       );
 
       if (balancesResponse?.data?.balances) {

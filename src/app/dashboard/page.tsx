@@ -1,19 +1,22 @@
 import { redirect } from 'next/navigation';
-import { getServerSession } from '@/lib/session';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { MainSidebar } from '@/components/layout/main-sidebar';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertCircle } from 'lucide-react';
+import { createClient } from '@/lib/supabase/server';
 
 export default async function DashboardPage() {
-  const session = await getServerSession();
-
-  if (!session?.user) {
+  const supabase = createClient();
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+  if (!user || userError) {
     redirect('/');
   }
 
-  const accountName = session.user.user_metadata?.full_name || session.user.email || 'User';
-  const authenticated = !!session.user.aud;
+  const accountName = user.user_metadata?.full_name || user.email || 'User';
+  const authenticated = !!user.aud;
 
   return (
     <div className="flex h-screen bg-white dark:bg-neutral-900">
@@ -53,13 +56,13 @@ export default async function DashboardPage() {
                   {JSON.stringify(
                     {
                       user: {
-                        id: session.user.id,
-                        email: session.user.email,
+                        id: user.id,
+                        email: user.email,
                         ...(authenticated
                           ? {
-                              user_id: session.user.user_id,
-                              account_id: session.user.account_id,
-                              workspace_id: session.user.workspace_id,
+                              user_id: user.user_metadata?.user_id,
+                              account_id: user.user_metadata?.account_id,
+                              workspace_id: user.user_metadata?.workspace_id,
                             }
                           : {
                               status: 'Account setup incomplete',

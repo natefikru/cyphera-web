@@ -1,4 +1,3 @@
-import { redirect } from 'next/navigation';
 import { MainSidebar } from '@/components/layout/main-sidebar';
 import { Button } from '@/components/ui/button';
 import { Receipt, Calendar, MoreHorizontal, ExternalLink } from 'lucide-react';
@@ -17,25 +16,21 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { getServerSession } from '@/lib/session';
-import { getAPI } from '@/lib/api-instance';
+import { getAPIContext } from '@/lib/cyphera-api/server-api';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { TransactionsPagination } from '@/components/transactions/transactions-pagination';
 import { SubscriptionEventType } from '@/types/api';
+import { requireAuth } from '@/lib/auth/require-auth';
 
 export const dynamic = 'force-dynamic'; // Opt out of static rendering
 
 const ITEMS_PER_PAGE = 10;
 
 async function getTransactions(page: number = 1) {
-  const session = await getServerSession();
-  if (!session?.user) {
-    redirect('/');
-  }
-
-  const api = await getAPI();
-  const result = await api.transactions.getTransactions({
+  await requireAuth();
+  const { api, userContext } = await getAPIContext();
+  const result = await api.transactions.getTransactions(userContext, {
     page,
     limit: ITEMS_PER_PAGE,
   });
@@ -56,7 +51,7 @@ export default async function TransactionsPage({
   const currentPage = Number(searchParams.page) || 1;
   const { transactions, hasMore, total } = await getTransactions(currentPage);
 
-  const startItem = (currentPage - 1) * ITEMS_PER_PAGE + 1;
+  const startItem = total === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
   const endItem = Math.min(currentPage * ITEMS_PER_PAGE, total);
 
   function getEventTypeLabel(eventType: SubscriptionEventType): string {
@@ -231,7 +226,7 @@ export default async function TransactionsPage({
         </div>
 
         {/* Only show pagination when we have transactions */}
-        {transactions.length > 0 && (
+        {transactions.length > 0 && total > 0 && (
           <div className="container mx-auto px-8 pb-8">
             <TransactionsPagination
               currentPage={currentPage}

@@ -2,7 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { State, WagmiProvider } from 'wagmi';
-import { config } from '@/lib/web3/config';
+import { useWeb3Config } from '@/lib/web3/hooks/useWeb3Config';
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
 
@@ -27,6 +27,9 @@ interface Web3ProviderProps {
 }
 
 export function Web3Provider({ children, initialState }: Web3ProviderProps) {
+  // Get config with environment variables from our hook
+  const config = useWeb3Config();
+
   useEffect(() => {
     // Check if MetaMask is installed
     const isMetaMaskInstalled =

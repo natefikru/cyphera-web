@@ -1,31 +1,30 @@
-import { CypheraAPI } from './api';
+import { CypheraAPI, UserRequestContext } from './api';
 import type { UserResponse } from '@/types/api';
 
 /**
  * Users API class for handling user-related API requests
- * Extends the base CypheraAPI class
+ * Extends the base CypheraAPI class (STATELESS regarding user)
  */
 export class UsersAPI extends CypheraAPI {
   /**
    * Gets user information by Supabase ID
+   * @param context - The user request context (token, IDs)
    * @param supabaseId - The Supabase ID of the user
    * @returns Promise with the user response
    * @throws Error if the request fails
    */
-  async getUserBySupabaseId(supabaseId: string): Promise<UserResponse> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+  async getUserBySupabaseId(
+    context: UserRequestContext,
+    supabaseId: string
+  ): Promise<UserResponse> {
     try {
       const response = await fetch(`${this.baseUrl}/users/supabase/${supabaseId}`, {
         method: 'GET',
-        headers: this.getHeaders(),
+        headers: this.getHeaders(context),
       });
-
       return await this.handleResponse<UserResponse>(response);
     } catch (error) {
-      console.error('User info fetch failed:', error);
+      console.error('User info fetch by Supabase ID failed:', error);
       throw error;
     }
   }

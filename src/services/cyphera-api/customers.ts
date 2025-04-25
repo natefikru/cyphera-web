@@ -1,4 +1,4 @@
-import { CypheraAPI } from './api';
+import { CypheraAPI, UserRequestContext } from './api';
 import type { Customer, CustomerRequest, CustomerResponse, PaginatedResponse } from '@/types/api';
 
 /**
@@ -11,7 +11,7 @@ interface CustomerPaginationParams {
 
 /**
  * Customers API class for handling customer-related API requests
- * Extends the base CypheraAPI class
+ * Extends the base CypheraAPI class (STATELESS regarding user)
  */
 export class CustomersAPI extends CypheraAPI {
   /**
@@ -29,35 +29,34 @@ export class CustomersAPI extends CypheraAPI {
 
   /**
    * Gets customers for the current account and workspace with pagination
-   * @param params - Pagination parameters (limit and offset)
+   * @param context - The user request context (token, IDs)
+   * @param params - Pagination parameters
    * @returns Promise with the customers response and pagination metadata
    * @throws Error if the request fails
    */
-  async getCustomers(params?: CustomerPaginationParams): Promise<{
+  async getCustomers(
+    context: UserRequestContext,
+    params?: CustomerPaginationParams
+  ): Promise<{
     object: string;
     customers: Customer[];
     hasMore: boolean;
     total: number;
   }> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
     const queryParams = new URLSearchParams();
     if (params?.limit) queryParams.append('limit', params.limit.toString());
     if (params?.page) queryParams.append('page', params.page.toString());
+    const url = `${this.baseUrl}/customers?${queryParams.toString()}`;
 
     try {
-      const response = await fetch(`${this.baseUrl}/customers?${queryParams.toString()}`, {
+      const response = await fetch(url, {
         method: 'GET',
-        headers: this.getHeaders(),
-        cache: 'no-store', // Disable caching as we want fresh data
+        headers: this.getHeaders(context),
+        cache: 'no-store',
       });
-
       const data = await this.handleResponse<PaginatedResponse<CustomerResponse>>(response);
-
       return {
-        customers: data.data.map((customer) => this.transformCustomerResponse(customer)),
+        customers: data.data.map(this.transformCustomerResponse),
         object: data.object,
         hasMore: data.has_more,
         total: data.total,
@@ -70,21 +69,17 @@ export class CustomersAPI extends CypheraAPI {
 
   /**
    * Gets a single customer by ID
+   * @param context - The user request context (token, IDs)
    * @param customerId - The ID of the customer to fetch
    * @returns Promise with the customer response
    * @throws Error if the request fails
    */
-  async getCustomerById(customerId: string): Promise<Customer> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+  async getCustomerById(context: UserRequestContext, customerId: string): Promise<Customer> {
     try {
       const response = await fetch(`${this.baseUrl}/customers/${customerId}`, {
         method: 'GET',
-        headers: this.getHeaders(),
+        headers: this.getHeaders(context),
       });
-
       const data = await this.handleResponse<CustomerResponse>(response);
       return this.transformCustomerResponse(data);
     } catch (error) {
@@ -95,22 +90,21 @@ export class CustomersAPI extends CypheraAPI {
 
   /**
    * Creates a new customer
+   * @param context - The user request context (token, IDs)
    * @param customerData - The customer data to create
    * @returns Promise with the created customer response
    * @throws Error if the request fails
    */
-  async createCustomer(customerData: CustomerRequest): Promise<Customer> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+  async createCustomer(
+    context: UserRequestContext,
+    customerData: CustomerRequest
+  ): Promise<Customer> {
     try {
       const response = await fetch(`${this.baseUrl}/customers`, {
         method: 'POST',
-        headers: this.getHeaders(),
+        headers: this.getHeaders(context),
         body: JSON.stringify(customerData),
       });
-
       const data = await this.handleResponse<CustomerResponse>(response);
       return this.transformCustomerResponse(data);
     } catch (error) {
@@ -121,26 +115,23 @@ export class CustomersAPI extends CypheraAPI {
 
   /**
    * Updates a customer
+   * @param context - The user request context (token, IDs)
    * @param customerId - The ID of the customer to update
    * @param customerData - The customer data to update
    * @returns Promise with the updated customer response
    * @throws Error if the request fails
    */
   async updateCustomer(
+    context: UserRequestContext,
     customerId: string,
     customerData: Partial<CustomerRequest>
   ): Promise<Customer> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
     try {
       const response = await fetch(`${this.baseUrl}/customers/${customerId}`, {
         method: 'PUT',
-        headers: this.getHeaders(),
+        headers: this.getHeaders(context),
         body: JSON.stringify(customerData),
       });
-
       const data = await this.handleResponse<CustomerResponse>(response);
       return this.transformCustomerResponse(data);
     } catch (error) {
@@ -151,26 +142,18 @@ export class CustomersAPI extends CypheraAPI {
 
   /**
    * Deletes a customer
+   * @param context - The user request context (token, IDs)
    * @param customerId - The ID of the customer to delete
    * @returns Promise<void>
    * @throws Error if the request fails
    */
-  async deleteCustomer(customerId: string): Promise<void> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+  async deleteCustomer(context: UserRequestContext, customerId: string): Promise<void> {
     try {
       const response = await fetch(`${this.baseUrl}/customers/${customerId}`, {
         method: 'DELETE',
-        headers: this.getHeaders(),
+        headers: this.getHeaders(context),
       });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
-      }
-      // Don't try to parse the response for DELETE operations
+      await this.handleResponse<void>(response); // Use handleResponse for status check
     } catch (error) {
       console.error('Customer deletion failed:', error);
       throw error;

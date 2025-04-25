@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { ArrowUpRight, ArrowDownRight, ExternalLink, MoreHorizontal, Send } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
-import { getAPI } from '@/lib/api-instance';
+import { getWalletTransactionsAction } from '@/app/actions/transactions';
 import { useToast } from '@/components/ui/use-toast';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -46,22 +46,25 @@ export function CircleWalletTransactions({ wallet }: CircleWalletTransactionsPro
   const [isCreateTransactionOpen, setIsCreateTransactionOpen] = useState(false);
 
   const fetchTransactions = async () => {
+    if (!wallet.id) {
+      setError('Wallet ID is missing');
+      setIsLoading(false);
+      return;
+    }
+
     try {
       setIsLoading(true);
-      const api = await getAPI();
-
-      if (!wallet.id) {
-        throw new Error('Wallet ID is required');
-      }
-
-      const result = await api.transactions.getCircleWalletTransactions(wallet.id);
+      setError(null); // Reset error before fetching
+      // Call the server action
+      const result = await getWalletTransactionsAction(wallet.id);
       setTransactions(result);
     } catch (err) {
-      console.error('Failed to fetch transactions:', err);
-      setError(err instanceof Error ? err.message : 'Failed to fetch transactions');
+      console.error('Failed to fetch transactions via action:', err);
+      const errorMessage = err instanceof Error ? err.message : 'Failed to fetch transactions';
+      setError(errorMessage);
       toast({
         title: 'Error Loading Transactions',
-        description: 'There was a problem loading your transactions',
+        description: errorMessage,
         variant: 'destructive',
       });
     } finally {

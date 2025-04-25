@@ -68,7 +68,7 @@ export function CircleSDKProvider({ children }: CircleSDKProviderProps) {
 
       const sdkClient = new W3SSdk();
 
-      // Set app settings with app ID
+      // Set app settings with app ID from our environment config
       sdkClient.setAppSettings({
         appId: process.env.NEXT_PUBLIC_CIRCLE_APP_ID || '',
       });

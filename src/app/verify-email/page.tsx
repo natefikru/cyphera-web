@@ -20,23 +20,26 @@ export default function VerifyEmailPage() {
   useEffect(() => {
     const checkSession = async () => {
       try {
-        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        const {
+          data: { user },
+          error: userError,
+        } = await supabase.auth.getUser();
 
-        if (sessionError) {
-          console.error('Session error:', sessionError);
+        if (userError) {
+          console.error('Session error:', userError);
           return;
         }
 
-        if (sessionData?.session) {
+        if (user) {
           // Check if email is already verified
-          if (sessionData.session.user?.user_metadata?.email_verified) {
+          if (user.user_metadata?.email_verified) {
             router.push('/dashboard');
             return;
           }
 
           // If we have a user in the session, use their email
-          if (sessionData.session.user?.email) {
-            setEmail(sessionData.session.user.email);
+          if (user.email) {
+            setEmail(user.email);
             setIsInitializing(false);
             return;
           }

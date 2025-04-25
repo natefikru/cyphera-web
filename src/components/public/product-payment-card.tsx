@@ -24,7 +24,7 @@ import { formatEther } from 'viem';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useUSDCBalance } from '@/lib/web3/hooks/useUSDCBalance';
 import { formatDistanceToNow } from 'date-fns';
-
+import { PublicProduct } from '@/services/cyphera-api/public';
 // Dynamically import the ConnectWalletButton with SSR disabled
 const ConnectWalletButton = dynamic(
   () => import('@/components/public/connect-wallet-button').then((mod) => mod.ConnectWalletButton),
@@ -45,38 +45,8 @@ function ClientOnlyIcon({ icon: Icon, ...props }: { icon: any; [key: string]: an
 
   return <Icon {...props} />;
 }
-
-interface PaymentOption {
-  id: string;
-  network: {
-    id: string;
-    name: string;
-    chainId: number;
-  };
-  token: {
-    id: string;
-    address: string;
-    symbol: string;
-    name: string;
-    image_url: string;
-  };
-  price: number;
-  currency: string;
-  interval?: string;
-  interval_count?: number;
-}
-
 interface ProductPaymentCardProps {
-  product: {
-    id: string;
-    name: string;
-    description?: string;
-    price?: string | number;
-    network?: string;
-    interval?: string;
-    interval_count?: number;
-    paymentOptions?: PaymentOption[];
-  };
+  product: PublicProduct;
 }
 
 export function ProductPaymentCard({ product }: ProductPaymentCardProps) {

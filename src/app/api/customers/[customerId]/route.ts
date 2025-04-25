@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getAPI } from '@/lib/api-instance';
-import { requireAuth } from '@/lib/session';
+import { getAPIContext } from '@/lib/cyphera-api/server-api';
+import { requireAuth } from '@/lib/auth/require-auth';
 import type { CustomerRequest } from '@/types/api';
 
 interface RouteParams {
@@ -16,8 +16,8 @@ interface RouteParams {
 export async function GET(_: Request, { params }: RouteParams) {
   try {
     await requireAuth();
-    const api = await getAPI();
-    const customer = await api.customers.getCustomerById(params.customerId);
+    const { api, userContext } = await getAPIContext();
+    const customer = await api.customers.getCustomerById(userContext, params.customerId);
     return NextResponse.json(customer);
   } catch (error) {
     if (error instanceof Error && error.message === 'Unauthorized') {
@@ -37,8 +37,8 @@ export async function PUT(request: Request, { params }: RouteParams) {
     await requireAuth();
     const body = (await request.json()) as CustomerRequest;
 
-    const api = await getAPI();
-    const customer = await api.customers.updateCustomer(params.customerId, body);
+    const { api, userContext } = await getAPIContext();
+    const customer = await api.customers.updateCustomer(userContext, params.customerId, body);
 
     return NextResponse.json(customer);
   } catch (error) {
@@ -57,8 +57,8 @@ export async function PUT(request: Request, { params }: RouteParams) {
 export async function DELETE(_: Request, { params }: RouteParams) {
   try {
     await requireAuth();
-    const api = await getAPI();
-    await api.customers.deleteCustomer(params.customerId);
+    const { api, userContext } = await getAPIContext();
+    await api.customers.deleteCustomer(userContext, params.customerId);
 
     // Return 204 No Content for successful deletion
     return new NextResponse(null, { status: 204 });

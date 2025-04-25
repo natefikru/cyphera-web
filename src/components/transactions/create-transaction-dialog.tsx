@@ -8,7 +8,11 @@ import { Loader2 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { useCircleSDK } from '@/hooks/use-circle-sdk';
 import { useToast } from '@/components/ui/use-toast';
-import { getAPI } from '@/lib/api-instance';
+import {
+  validateAddress,
+  estimateTransactionFee,
+  createTransaction,
+} from '@/app/api/transactions/create';
 import {
   Dialog,
   DialogContent,
@@ -110,13 +114,13 @@ export function CreateTransactionDialog({
 
   // Validate destination address when it changes
   useEffect(() => {
-    const validateAddress = async () => {
+    const validateDestinationAddress = async () => {
       if (!watchDestination || watchDestination.length < 10) return;
 
       try {
         setIsValidatingAddress(true);
-        const api = await getAPI();
-        const result = await api.transactions.validateAddress(watchDestination, blockchain);
+        // Use server action instead of direct API access
+        const result = await validateAddress(watchDestination, blockchain);
         setIsValidAddress(result.isValid);
 
         if (!result.isValid) {
@@ -135,7 +139,7 @@ export function CreateTransactionDialog({
     };
 
     if (blockchain) {
-      validateAddress();
+      validateDestinationAddress();
     }
   }, [watchDestination, blockchain, form]);
 
@@ -147,8 +151,8 @@ export function CreateTransactionDialog({
 
       try {
         setEstimateLoading(true);
-        const api = await getAPI();
-        const result = await api.transactions.estimateTransactionFee({
+        // Use server action instead of direct API access
+        const result = await estimateTransactionFee({
           wallet_id: wallet.id,
           destination_address: watchDestination,
           amount: watchAmount,
@@ -183,9 +187,8 @@ export function CreateTransactionDialog({
     try {
       setIsCreating(true);
 
-      // Create the transaction
-      const api = await getAPI();
-      const result = await api.transactions.createCircleTransaction({
+      // Create the transaction using server action
+      const result = await createTransaction({
         wallet_id: wallet.id,
         destination_address: values.destinationAddress,
         amounts: [values.amount],

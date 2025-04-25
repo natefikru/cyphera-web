@@ -1,25 +1,22 @@
-import { CypheraAPI } from './api';
+import { CypheraAPI, UserRequestContext } from './api';
 import type { NetworkResponse } from '@/types/api';
 /**
  * Networks API class for handling network-related API requests
- * Extends the base CypheraAPI class
+ * Extends the base CypheraAPI class (STATELESS regarding user)
  */
 export class NetworksAPI extends CypheraAPI {
   /**
    * Gets all networks with their associated tokens
+   * @param context - The user request context (token, IDs)
    * @returns Promise with an array of networks and their tokens
    * @throws Error if the request fails
    */
-  async getNetworksWithTokens(): Promise<NetworkResponse[]> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+  async getNetworksWithTokens(context: UserRequestContext): Promise<NetworkResponse[]> {
     try {
       const response = await fetch(`${this.baseUrl}/networks/tokens`, {
         method: 'GET',
-        headers: this.getHeaders(),
-        cache: 'no-store', // Disable caching as we want fresh data
+        headers: this.getHeaders(context),
+        cache: 'no-store',
       });
 
       const result = await this.handleResponse<{ data: NetworkResponse[] }>(response);

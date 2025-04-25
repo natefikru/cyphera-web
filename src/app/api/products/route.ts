@@ -1,24 +1,36 @@
 import { NextResponse } from 'next/server';
-import { getAPI } from '@/lib/api-instance';
-import { requireAuth } from '@/lib/session';
+import { getAPIContext } from '@/lib/cyphera-api/server-api';
+import { requireAuth } from '@/lib/auth/require-auth';
 import type { ProductRequest } from '@/types/api';
 
 /**
  * GET /api/products
  * Gets all products for the current account
  */
-export async function GET() {
+export async function GET(request: Request) {
   try {
     await requireAuth();
-    const api = await getAPI();
-    const products = await api.products.getProducts();
-    return NextResponse.json(products);
+
+    // Handle potential pagination params from request URL
+    const { searchParams } = new URL(request.url);
+    const page = searchParams.get('page') || undefined;
+    const limit = searchParams.get('limit') || undefined;
+
+    const { api, userContext } = await getAPIContext();
+
+    // Pass context and pagination params to API call
+    const productsResponse = await api.products.getProducts(userContext, {
+      page: page ? Number(page) : undefined,
+      limit: limit ? Number(limit) : undefined,
+    });
+    return NextResponse.json(productsResponse);
   } catch (error) {
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
     console.error('Error getting products:', error);
-    return NextResponse.json({ error: 'Failed to get products' }, { status: 500 });
+    const message = error instanceof Error ? error.message : 'Failed to get products';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -31,8 +43,9 @@ export async function POST(request: Request) {
     await requireAuth();
     const body = (await request.json()) as ProductRequest;
 
-    const api = await getAPI();
-    const product = await api.products.createProduct(body);
+    const { api, userContext } = await getAPIContext();
+    // Pass context to API call
+    const product = await api.products.createProduct(userContext, body);
 
     return NextResponse.json(product);
   } catch (error) {
@@ -40,10 +53,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
     console.error('Error creating product:', error);
-    if (error instanceof Error) {
-      console.error('Error details:', error.message);
-      return NextResponse.json({ error: error.message }, { status: 400 });
-    }
-    return NextResponse.json({ error: 'Failed to create product' }, { status: 500 });
+    const message = error instanceof Error ? error.message : 'Failed to create product';
+    // Check if it might be a validation error (e.g., 400, 422) vs server error (500)
+    // This requires the API to return appropriate status codes
+    const status = (error as any)?.status === 400 || (error as any)?.status === 422 ? 400 : 500;
+    return NextResponse.json({ error: message }, { status });
   }
 }

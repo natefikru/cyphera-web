@@ -1,4 +1,3 @@
-import { redirect } from 'next/navigation';
 import { MainSidebar } from '@/components/layout/main-sidebar';
 import { Button } from '@/components/ui/button';
 import { Package, MoreHorizontal } from 'lucide-react';
@@ -8,8 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { getServerSession } from '@/lib/session';
-import { getAPI } from '@/lib/api-instance';
+import { getAPIContext } from '@/lib/cyphera-api/server-api';
 import { CreateProductDialog } from '@/components/products/create-product-dialog';
 import { EditProductDialog } from '@/components/products/edit-product-dialog';
 import { DeleteProductButton } from '@/components/products/delete-product-button';
@@ -19,19 +17,16 @@ import { getActiveNetworkOptions } from '@/lib/utils/networks';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { ProductsPagination } from '@/components/products/products-pagination';
 import { ProductsRefreshHandler } from '@/components/products/products-refresh-handler';
+import { requireAuth } from '@/lib/auth/require-auth';
 
 export const dynamic = 'force-dynamic'; // Opt out of static rendering
 
 const ITEMS_PER_PAGE = 10;
 
 async function getProducts(page: number = 1) {
-  const session = await getServerSession();
-  if (!session?.user) {
-    redirect('/');
-  }
-
-  const api = await getAPI();
-  const products = await api.products.getProducts({
+  await requireAuth();
+  const { api, userContext } = await getAPIContext();
+  const products = await api.products.getProducts(userContext, {
     limit: ITEMS_PER_PAGE,
     page: page,
   });
@@ -39,22 +34,16 @@ async function getProducts(page: number = 1) {
 }
 
 async function getNetworksWithTokens() {
-  const session = await getServerSession();
-  if (!session?.user) {
-    redirect('/');
-  }
-  const api = await getAPI();
-  const networks = await api.networks.getNetworksWithTokens();
+  await requireAuth();
+  const { api, userContext } = await getAPIContext();
+  const networks = await api.networks.getNetworksWithTokens(userContext);
   return networks;
 }
 
 async function getWallets() {
-  const session = await getServerSession();
-  if (!session?.user) {
-    redirect('/');
-  }
-  const api = await getAPI();
-  const wallets = await api.wallets.listWallets();
+  await requireAuth();
+  const { api, userContext } = await getAPIContext();
+  const wallets = await api.wallets.listWallets(userContext);
   return wallets;
 }
 
@@ -136,7 +125,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                           </p>
                         </div>
                         <p className="text-lg font-semibold">
-                          ${(product.price_in_pennies / 100).toFixed(2)}
+                          ${product.price?.toFixed(2) ?? '0.00'}
                         </p>
                       </div>
                       <div className="space-y-2">

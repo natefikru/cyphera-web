@@ -1,3 +1,5 @@
+'use client';
+
 import { createConfig, http } from 'wagmi';
 import { sepolia } from 'wagmi/chains';
 import type { Chain } from 'viem';
@@ -18,19 +20,22 @@ const metaMaskConnector = injected({
   shimDisconnect: true,
 });
 
-// Get Infura API key from environment variable
-const INFURA_API_KEY = process.env.NEXT_PUBLIC_INFURA_API_KEY || '';
+// Static configuration pointing to our local RPC proxy
+export const createBaseConfig = () => {
+  // Local RPC Proxy URL
+  const sepoliaRpcUrl = '/api/rpc-proxy';
 
-// Infura RPC URL for Sepolia
-const sepoliaRpcUrl = `https://sepolia.infura.io/v3/${INFURA_API_KEY}`;
+  // Create a transport with the URL
+  const sepoliaTransport = http(sepoliaRpcUrl);
 
-// Create a simpler transport with just the URL
-const sepoliaTransport = http(sepoliaRpcUrl);
+  return createConfig({
+    chains: [sepolia],
+    transports: {
+      [sepolia.id]: sepoliaTransport,
+    },
+    connectors: [metaMaskConnector],
+  });
+};
 
-export const config = createConfig({
-  chains: [sepolia],
-  transports: {
-    [sepolia.id]: sepoliaTransport,
-  },
-  connectors: [metaMaskConnector],
-});
+// Default config
+export const config = createBaseConfig();

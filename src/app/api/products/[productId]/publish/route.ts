@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getAPI } from '@/lib/api-instance';
-import { requireAuth } from '@/lib/session';
+import { getAPIContext } from '@/lib/cyphera-api/server-api';
+import { requireAuth } from '@/lib/auth/require-auth';
 
 interface RouteParams {
   params: {
@@ -16,8 +16,8 @@ export async function POST(_: Request, { params }: RouteParams) {
   try {
     await requireAuth();
 
-    const api = await getAPI();
-    const product = await api.products.publishProduct(params.productId);
+    const { api, userContext } = await getAPIContext();
+    const product = await api.products.publishProduct(userContext, params.productId);
 
     return NextResponse.json(product);
   } catch (error) {

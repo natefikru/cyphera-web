@@ -1,7 +1,6 @@
-import { NextResponse } from 'next/server';
-import { getAPI } from '@/lib/api-instance';
-import { requireAuth } from '@/lib/session';
-import type { CreateWalletRequest } from '@/types/api';
+import { getAPIContext } from '@/lib/cyphera-api/server-api';
+import { NextRequest, NextResponse } from 'next/server';
+import { requireAuth } from '@/lib/auth/require-auth';
 
 /**
  * GET /api/wallets
@@ -10,15 +9,15 @@ import type { CreateWalletRequest } from '@/types/api';
 export async function GET() {
   try {
     await requireAuth();
-    const api = await getAPI();
-    const wallets = await api.wallets.listWallets();
+    const { api, userContext } = await getAPIContext();
+    const wallets = await api.wallets.listWallets(userContext);
     return NextResponse.json(wallets);
   } catch (error) {
-    if (error instanceof Error && error.message === 'Unauthorized') {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
-    console.error('Error getting wallets:', error);
-    return NextResponse.json({ error: 'Failed to get wallets' }, { status: 500 });
+    console.error('Error fetching wallets:', error);
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : 'An unknown error occurred' },
+      { status: 500 }
+    );
   }
 }
 
@@ -26,20 +25,24 @@ export async function GET() {
  * POST /api/wallets
  * Creates a new wallet
  */
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
     await requireAuth();
-    const body = (await request.json()) as CreateWalletRequest;
+    const data = await request.json();
 
-    const api = await getAPI();
-    const wallet = await api.wallets.createWallet(body);
+    if (!data.name) {
+      return NextResponse.json({ error: 'Wallet name is required' }, { status: 400 });
+    }
+
+    const { api, userContext } = await getAPIContext();
+    const wallet = await api.wallets.createWallet(userContext, data);
 
     return NextResponse.json(wallet);
   } catch (error) {
-    if (error instanceof Error && error.message === 'Unauthorized') {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
     console.error('Error creating wallet:', error);
-    return NextResponse.json({ error: 'Failed to create wallet' }, { status: 500 });
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : 'An unknown error occurred' },
+      { status: 500 }
+    );
   }
 }

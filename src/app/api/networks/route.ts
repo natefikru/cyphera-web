@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from '@/lib/session';
-import { getAPI } from '@/lib/api-instance';
+import { requireAuth } from '@/lib/auth/require-auth';
+import { getAPIContext } from '@/lib/cyphera-api/server-api';
 
 /**
  * GET handler for networks endpoint
@@ -9,14 +9,12 @@ import { getAPI } from '@/lib/api-instance';
 export async function GET() {
   try {
     // Verify user is authenticated
-    const session = await getServerSession();
-    if (!session?.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    await requireAuth();
 
-    // Get API instance and fetch networks
-    const api = await getAPI();
-    const networks = await api.networks.getNetworksWithTokens();
+    // Get API client and user context
+    const { api, userContext } = await getAPIContext();
+    // Pass userContext to the API call
+    const networks = await api.networks.getNetworksWithTokens(userContext);
 
     // Return networks as JSON
     return NextResponse.json(networks);

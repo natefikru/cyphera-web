@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getAPI } from '@/lib/api-instance';
-import { requireAuth } from '@/lib/session';
+import { getAPIContext } from '@/lib/cyphera-api/server-api';
+import { requireAuth } from '@/lib/auth/require-auth';
 import type { UpdateWalletRequest } from '@/types/api';
 
 interface RouteParams {
@@ -18,8 +18,8 @@ export async function PUT(request: Request, { params }: RouteParams) {
     await requireAuth();
     const body = (await request.json()) as UpdateWalletRequest;
 
-    const api = await getAPI();
-    const wallet = await api.wallets.updateWallet(params.walletId, body);
+    const { api, userContext } = await getAPIContext();
+    const wallet = await api.wallets.updateWallet(userContext, params.walletId, body);
 
     return NextResponse.json(wallet);
   } catch (error) {
@@ -27,7 +27,8 @@ export async function PUT(request: Request, { params }: RouteParams) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
     console.error('Error updating wallet:', error);
-    return NextResponse.json({ error: 'Failed to update wallet' }, { status: 500 });
+    const message = error instanceof Error ? error.message : 'Failed to update wallet';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -38,15 +39,15 @@ export async function PUT(request: Request, { params }: RouteParams) {
 export async function DELETE(_: Request, { params }: RouteParams) {
   try {
     await requireAuth();
-    const api = await getAPI();
-    await api.wallets.deleteWallet(params.walletId);
-    // Return 204 No Content for successful deletion
+    const { api, userContext } = await getAPIContext();
+    await api.wallets.deleteWallet(userContext, params.walletId);
     return new NextResponse(null, { status: 204 });
   } catch (error) {
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
     console.error('Error deleting wallet:', error);
-    return NextResponse.json({ error: 'Failed to delete wallet' }, { status: 500 });
+    const message = error instanceof Error ? error.message : 'Failed to delete wallet';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

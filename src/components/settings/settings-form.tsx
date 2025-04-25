@@ -4,10 +4,11 @@ import { Building2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CompanyRegistrationForm } from '@/components/auth/company-registration-form';
-import type { CypheraSupabaseUser } from '@/types/supabase';
+import type { CypheraUser } from '@/types/supabase';
+import { hasRequiredAccountInfo } from '@/lib/auth/user-guards';
 
 interface SettingsFormProps {
-  user: CypheraSupabaseUser;
+  user: CypheraUser;
 }
 
 /**
@@ -15,6 +16,28 @@ interface SettingsFormProps {
  * Displays a tabbed interface for managing various account settings
  */
 export function SettingsForm({ user }: SettingsFormProps) {
+  // Early return if we don't have required user data
+  if (!hasRequiredAccountInfo(user)) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Account Setup Required</CardTitle>
+          <CardDescription>
+            Your account setup is incomplete. Please try signing out and back in.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
+
+  // Create a properly typed user object for the form
+  const typedUser = {
+    ...user,
+    user_id: user.user_id!,
+    account_id: user.account_id!,
+    workspace_id: user.workspace_id!,
+  };
+
   return (
     <Tabs defaultValue="account" className="space-y-6">
       <TabsList>
@@ -33,7 +56,7 @@ export function SettingsForm({ user }: SettingsFormProps) {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <CompanyRegistrationForm user={user} />
+            <CompanyRegistrationForm user={typedUser} />
           </CardContent>
         </Card>
       </TabsContent>

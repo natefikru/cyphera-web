@@ -1,4 +1,4 @@
-import { CypheraAPI } from './api';
+import { CypheraAPI, UserRequestContext } from './api';
 
 /**
  * Circle API Types
@@ -45,6 +45,12 @@ export interface CircleUserData {
   securityQuestionDetails: PinDetails;
 }
 
+// Circle Requeset with Idempotency Key and Circle User Token
+export interface CircleRequestWithIdempotencyKeyAndToken {
+  idempotency_key: string;
+  user_token: string;
+}
+
 // Token Data
 export interface TokenData {
   userToken: string;
@@ -86,10 +92,10 @@ export interface CircleUserInitResponse {
 }
 
 // Circle Create Wallets Request
-interface CreateWalletsRequest {
+export interface CreateWalletsRequest {
   idempotency_key: string;
   blockchains: string[];
-  account_type?: string;
+  account_type: string;
   user_token: string;
   metadata?: Array<{
     name: string;
@@ -229,8 +235,9 @@ export interface CircleTransactionListResponse {
   };
 }
 
-// Initialize User Request
-interface InitializeUserRequest {
+// Request for initializing user
+// Export this interface
+export interface InitializeUserRequest {
   idempotency_key: string;
   account_type?: string;
   blockchains: string[];
@@ -242,34 +249,32 @@ interface InitializeUserRequest {
 
 /**
  * CircleAPI class for handling Circle wallet-related API requests
- * Extends the base CypheraAPI class
+ * Extends the base CypheraAPI class (STATELESS regarding user)
+ * Uses Public Headers (Admin API Key) for backend communication.
  */
 export class CircleAPI extends CypheraAPI {
   // User management
 
   /**
-   * Creates a Circle user with PIN authentication
-   * @param externalUserId - External user ID for identifying the user
-   * @returns Promise with the user and token details
-   * @throws Error if the request fails
+   * Creates a Circle user via the backend proxy.
+   * Requires workspaceId in the path.
    */
-  async createUser(externalUserId: string): Promise<CircleUserData> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+  async createUser(
+    workspaceId: string,
+    request: CreateUserWithPinAuthRequest
+  ): Promise<CircleUserData> {
+    if (!workspaceId) throw new Error('Workspace ID is required');
     try {
-      const request: CreateUserWithPinAuthRequest = {
-        external_user_id: externalUserId,
-      };
-
-      const response = await fetch(`${this.baseUrl}/circle/users`, {
+      // Use workspaceId in path, use public headers
+      const response = await fetch(`${this.baseUrl}/admin/circle/users/${workspaceId}`, {
         method: 'POST',
-        headers: this.getHeaders(),
+        headers: this.getPublicHeaders(),
         body: JSON.stringify(request),
       });
-
-      return await this.handleResponse<CircleUserData>(response);
+      // Assuming backend returns CircleUserData directly or within a data object
+      // Adjust this based on actual backend response structure if necessary
+      const result = await this.handleResponse<{ data: CircleUserData } | CircleUserData>(response);
+      return 'data' in result ? result.data : result;
     } catch (error) {
       console.error('Failed to create Circle user:', error);
       throw error;
@@ -277,21 +282,22 @@ export class CircleAPI extends CypheraAPI {
   }
 
   /**
-   * Gets a Circle user by token
-   * @returns Promise with the user details
-   * @throws Error if the request fails
+   * Gets the user's details from Circle via backend user token endpoint.
+   * Requires workspaceId in the path. Uses public headers for the call to *our* backend.
    */
-  async getUserByToken(): Promise<CircleUserResponse> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+  async getUserByToken(context: UserRequestContext): Promise<CircleUserResponse> {
+    if (!context.workspace_id) throw new Error('Workspace ID is required in context');
     try {
-      const response = await fetch(`${this.baseUrl}/circle/users/token`, {
-        method: 'GET',
-        headers: this.getHeaders(),
-      });
-
+      // Use workspaceId in path, use public headers
+      const response = await fetch(
+        `${this.baseUrl}/admin/circle/users/${context.workspace_id}/token`,
+        {
+          method: 'GET',
+          // Backend route requires user_token header, which *should* be in getHeaders
+          // BUT user asked for public headers only. This might fail if backend strictly enforces user_token header.
+          headers: this.getPublicHeaders(),
+        }
+      );
       return await this.handleResponse<CircleUserResponse>(response);
     } catch (error) {
       console.error('Failed to get user by token:', error);
@@ -300,22 +306,15 @@ export class CircleAPI extends CypheraAPI {
   }
 
   /**
-   * Gets a Circle user by ID
-   * @param userId - The Circle user ID
-   * @returns Promise with the user details
-   * @throws Error if the request fails
+   * Gets a specific user by ID.
+   * Uses public headers.
    */
   async getUserById(userId: string): Promise<CircleUserResponse> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
     try {
-      const response = await fetch(`${this.baseUrl}/circle/users/${userId}`, {
+      const response = await fetch(`${this.baseUrl}/admin/circle/users/${userId}`, {
         method: 'GET',
-        headers: this.getHeaders(),
+        headers: this.getPublicHeaders(),
       });
-
       return await this.handleResponse<CircleUserResponse>(response);
     } catch (error) {
       console.error('Failed to get user by ID:', error);
@@ -324,22 +323,20 @@ export class CircleAPI extends CypheraAPI {
   }
 
   /**
-   * Creates a token for a Circle user
-   * @param userId - The Circle user ID
-   * @returns Promise with the token details
-   * @throws Error if the request fails
+   * Creates a token for a Circle user.
+   * Requires workspaceId in the path. Uses public headers.
    */
-  async createUserToken(userId: string): Promise<CircleUserTokenResponse> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+  async createUserToken(
+    workspaceId: string,
+    request: CreateUserWithPinAuthRequest
+  ): Promise<CircleUserTokenResponse> {
+    if (!workspaceId) throw new Error('Workspace ID is required');
     try {
-      const response = await fetch(`${this.baseUrl}/circle/users/${userId}/token`, {
+      const response = await fetch(`${this.baseUrl}/admin/circle/users/${workspaceId}/token`, {
         method: 'POST',
-        headers: this.getHeaders(),
+        headers: this.getPublicHeaders(),
+        body: JSON.stringify(request),
       });
-
       return await this.handleResponse<CircleUserTokenResponse>(response);
     } catch (error) {
       console.error('Failed to create user token:', error);
@@ -347,19 +344,26 @@ export class CircleAPI extends CypheraAPI {
     }
   }
 
-  // User initialization
-  async initializeUser(request: InitializeUserRequest): Promise<CircleUserInitResponse> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+  /**
+   * Initializes a Circle user.
+   * Requires workspaceId in the path. Uses public headers for the call to *our* backend.
+   */
+  async initializeUser(
+    context: UserRequestContext,
+    request: InitializeUserRequest
+  ): Promise<CircleUserInitResponse> {
+    if (!context.workspace_id) throw new Error('Workspace ID is required in context');
     try {
-      const response = await fetch(`${this.baseUrl}/circle/users/initialize`, {
-        method: 'POST',
-        headers: this.getHeaders(),
-        body: JSON.stringify(request),
-      });
+      // Use workspaceId in path, use public headers
+      const response = await fetch(
+        `${this.baseUrl}/admin/circle/users/${context.workspace_id}/initialize`,
+        {
+          method: 'POST',
+          headers: this.getPublicHeaders(),
 
+          body: JSON.stringify(request),
+        }
+      );
       return await this.handleResponse<CircleUserInitResponse>(response);
     } catch (error) {
       console.error('Failed to initialize user:', error);
@@ -370,22 +374,23 @@ export class CircleAPI extends CypheraAPI {
   // Challenge management
 
   /**
-   * Gets a Circle challenge by ID
-   * @param challengeId - The challenge ID
-   * @returns Promise with the challenge details
-   * @throws Error if the request fails
+   * Gets a Circle challenge by ID.
+   * Requires workspaceId in the path. Uses public headers for the call to *our* backend.
    */
-  async getChallenge(challengeId: string): Promise<CircleChallengeResponse> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+  async getChallenge(
+    context: UserRequestContext,
+    challengeId: string
+  ): Promise<CircleChallengeResponse> {
+    if (!context.workspace_id) throw new Error('Workspace ID is required in context');
     try {
-      const response = await fetch(`${this.baseUrl}/circle/challenges/${challengeId}`, {
-        method: 'GET',
-        headers: this.getHeaders(),
-      });
-
+      // Use workspaceId in path, use public headers
+      const response = await fetch(
+        `${this.baseUrl}/circle/${context.workspace_id}/challenges/${challengeId}`,
+        {
+          method: 'GET',
+          headers: this.getPublicHeaders(),
+        }
+      );
       return await this.handleResponse<CircleChallengeResponse>(response);
     } catch (error) {
       console.error('Failed to get challenge:', error);
@@ -394,26 +399,24 @@ export class CircleAPI extends CypheraAPI {
   }
 
   /**
-   * Creates a PIN challenge for setting up a new PIN
-   * @param idempotencyKey - Unique key to ensure idempotency
-   * @returns Promise with the challenge details
-   * @throws Error if the request fails
+   * Creates a PIN challenge for setting up a new PIN.
+   * Requires workspaceId in the path. Uses public headers for the call to *our* backend.
    */
   async createPinChallenge(
-    idempotencyKey: string,
-    userToken: string
+    workspaceId: string,
+    request: CircleRequestWithIdempotencyKeyAndToken
   ): Promise<CircleCreateChallengeResponse> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+    if (!workspaceId) throw new Error('Workspace ID is required in context');
     try {
-      const response = await fetch(`${this.baseUrl}/circle/users/pin/create`, {
+      // Use workspaceId in path, use public headers
+      const response = await fetch(`${this.baseUrl}/admin/circle/users/${workspaceId}/pin/create`, {
         method: 'POST',
-        headers: this.getHeaders(),
-        body: JSON.stringify({ idempotency_key: idempotencyKey, user_token: userToken }),
+        // Backend route requires user_token header, which *should* be in getHeaders
+        // BUT user asked for public headers only. This might fail if backend strictly enforces user_token header.
+        headers: this.getPublicHeaders(),
+        // Go type RequestWithIdempotencyKey includes user_token in body
+        body: JSON.stringify(request),
       });
-
       return await this.handleResponse<CircleCreateChallengeResponse>(response);
     } catch (error) {
       console.error('Failed to create PIN challenge:', error);
@@ -422,23 +425,34 @@ export class CircleAPI extends CypheraAPI {
   }
 
   /**
-   * Creates a PIN restore challenge
-   * @param idempotencyKey - Unique key to ensure idempotency
-   * @returns Promise with the challenge details
-   * @throws Error if the request fails
+   * Creates a PIN restore challenge.
+   * Requires workspaceId in the path. Uses public headers for the call to *our* backend.
    */
-  async createPinRestoreChallenge(idempotencyKey: string): Promise<CircleChallengeResponse> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+  async createPinRestoreChallenge(
+    context: UserRequestContext,
+    idempotencyKey: string
+  ): Promise<CircleChallengeResponse> {
+    // Assuming this still returns full challenge
+    if (!context.workspace_id) throw new Error('Workspace ID is required in context');
     try {
-      const response = await fetch(`${this.baseUrl}/circle/users/pin/restore`, {
-        method: 'POST',
-        headers: this.getHeaders(),
-        body: JSON.stringify({ idempotency_key: idempotencyKey }),
-      });
-
+      // Use workspaceId in path, use public headers
+      const response = await fetch(
+        `${this.baseUrl}/admin/circle/users/${context.workspace_id}/pin/restore`,
+        {
+          method: 'POST',
+          // Backend route requires user_token header, which *should* be in getHeaders
+          // BUT user asked for public headers only. This might fail if backend strictly enforces user_token header.
+          headers: {
+            ...this.getPublicHeaders(),
+            'X-Idempotency-Key': idempotencyKey,
+          },
+          // Go type RequestWithIdempotencyKey includes user_token in body
+          body: JSON.stringify({
+            idempotency_key: idempotencyKey,
+            workspace_id: context.workspace_id, // Use token from context here
+          }),
+        }
+      );
       return await this.handleResponse<CircleChallengeResponse>(response);
     } catch (error) {
       console.error('Failed to create PIN restore challenge:', error);
@@ -447,23 +461,34 @@ export class CircleAPI extends CypheraAPI {
   }
 
   /**
-   * Updates a PIN via a challenge
-   * @param idempotencyKey - Unique key to ensure idempotency
-   * @returns Promise with the challenge details
-   * @throws Error if the request fails
+   * Updates a PIN via a challenge.
+   * Requires workspaceId in the path. Uses public headers for the call to *our* backend.
    */
-  async updatePinChallenge(idempotencyKey: string): Promise<CircleChallengeResponse> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+  async updatePinChallenge(
+    context: UserRequestContext,
+    idempotencyKey: string
+  ): Promise<CircleChallengeResponse> {
+    // Assuming this still returns full challenge
+    if (!context.workspace_id) throw new Error('Workspace ID is required in context');
     try {
-      const response = await fetch(`${this.baseUrl}/circle/users/pin/update`, {
-        method: 'PUT',
-        headers: this.getHeaders(),
-        body: JSON.stringify({ idempotency_key: idempotencyKey }),
-      });
-
+      // Use workspaceId in path, use public headers
+      const response = await fetch(
+        `${this.baseUrl}/admin/circle/users/${context.workspace_id}/pin/update`,
+        {
+          method: 'PUT',
+          // Backend route requires user_token header, which *should* be in getHeaders
+          // BUT user asked for public headers only. This might fail if backend strictly enforces user_token header.
+          headers: {
+            ...this.getPublicHeaders(),
+            'X-Idempotency-Key': idempotencyKey,
+          },
+          // Go type RequestWithIdempotencyKey includes user_token in body
+          body: JSON.stringify({
+            idempotency_key: idempotencyKey,
+            workspace_id: context.workspace_id, // Use token from context here
+          }),
+        }
+      );
       return await this.handleResponse<CircleChallengeResponse>(response);
     } catch (error) {
       console.error('Failed to update PIN challenge:', error);
@@ -474,25 +499,21 @@ export class CircleAPI extends CypheraAPI {
   // Wallet management
 
   /**
-   * Creates Circle wallets
-   * @param request - Wallet creation request details
-   * @returns Promise with the wallet creation details
-   * @throws Error if the request fails
+   * Creates Circle wallets.
+   * Requires workspaceId in the path. Uses public headers for the call to *our* backend.
    */
-  async createWallets(request: CreateWalletsRequest): Promise<CircleCreateWalletsResponse> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
-    console.log('request', request);
-
+  async createWallets(
+    workspace_id: string,
+    params: CreateWalletsRequest
+  ): Promise<CircleCreateWalletsResponse> {
+    if (!workspace_id) throw new Error('Workspace ID is required in context');
     try {
-      const response = await fetch(`${this.baseUrl}/circle/wallets`, {
+      // Use workspaceId in path, use public headers
+      const response = await fetch(`${this.baseUrl}/admin/circle/wallets/${workspace_id}`, {
         method: 'POST',
-        headers: this.getHeaders(),
-        body: JSON.stringify(request),
+        headers: this.getPublicHeaders(),
+        body: JSON.stringify(params), // Send the params object
       });
-
       return await this.handleResponse<CircleCreateWalletsResponse>(response);
     } catch (error) {
       console.error('Failed to create wallets:', error);
@@ -501,41 +522,37 @@ export class CircleAPI extends CypheraAPI {
   }
 
   /**
-   * Lists Circle wallets
-   * @param params - Optional parameters for filtering wallets
-   * @returns Promise with the wallet list
-   * @throws Error if the request fails
+   * Lists Circle wallets.
+   * Requires workspaceId in the path. Uses public headers for the call to *our* backend.
    */
-  async listCircleWallets(params?: {
-    address?: string;
-    blockchain?: string;
-    pageSize?: number;
-    pageBefore?: string;
-    pageAfter?: string;
-  }): Promise<CircleWalletListResponse> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
+  async listCircleWallets(
+    context: UserRequestContext,
+    params?: {
+      address?: string;
+      blockchain?: string;
+      pageSize?: number; // Mapped to page_size
+      pageBefore?: string; // Mapped to page_before
+      pageAfter?: string; // Mapped to page_after
     }
-
+  ): Promise<CircleWalletListResponse> {
+    if (!context.workspace_id) throw new Error('Workspace ID is required in context');
     try {
-      // Build query parameters
       const queryParams = new URLSearchParams();
+      if (params?.address) queryParams.append('address', params.address);
+      if (params?.blockchain) queryParams.append('blockchain', params.blockchain);
+      // Map frontend names to backend names
+      if (params?.pageSize) queryParams.append('page_size', params.pageSize.toString());
+      if (params?.pageBefore) queryParams.append('page_before', params.pageBefore);
+      if (params?.pageAfter) queryParams.append('page_after', params.pageAfter);
 
-      if (params) {
-        if (params.address) queryParams.append('address', params.address);
-        if (params.blockchain) queryParams.append('blockchain', params.blockchain);
-        if (params.pageSize) queryParams.append('pageSize', params.pageSize.toString());
-        if (params.pageBefore) queryParams.append('pageBefore', params.pageBefore);
-        if (params.pageAfter) queryParams.append('pageAfter', params.pageAfter);
-      }
+      const queryString = queryParams.toString();
+      const url = `${this.baseUrl}/admin/circle/wallets/${context.workspace_id}${queryString ? `?${queryString}` : ''}`;
 
-      const url = `${this.baseUrl}/circle/wallets${queryParams.toString() ? `?${queryParams.toString()}` : ''}`;
-
+      // Use workspaceId in path, use public headers
       const response = await fetch(url, {
         method: 'GET',
-        headers: this.getHeaders(),
+        headers: this.getPublicHeaders(),
       });
-
       return await this.handleResponse<CircleWalletListResponse>(response);
     } catch (error) {
       console.error('Failed to list Circle wallets:', error);
@@ -544,22 +561,18 @@ export class CircleAPI extends CypheraAPI {
   }
 
   /**
-   * Gets a Circle wallet by ID
-   * @param walletId - The wallet ID to retrieve
-   * @returns Promise with the wallet details
-   * @throws Error if the request fails
+   * Gets a specific Circle wallet.
+   * Uses public headers for the call to *our* backend.
    */
-  async getCircleWallet(walletId: string): Promise<CircleWalletResponse> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+  async getCircleWallet(
+    context: UserRequestContext, // Keep context to potentially get user_token if needed by header
+    walletId: string
+  ): Promise<CircleWalletResponse> {
     try {
-      const response = await fetch(`${this.baseUrl}/circle/wallets/${walletId}`, {
+      const response = await fetch(`${this.baseUrl}/admin/circle/wallets/${walletId}`, {
         method: 'GET',
-        headers: this.getHeaders(),
+        headers: this.getPublicHeaders(),
       });
-
       return await this.handleResponse<CircleWalletResponse>(response);
     } catch (error) {
       console.error('Failed to get Circle wallet:', error);
@@ -568,50 +581,41 @@ export class CircleAPI extends CypheraAPI {
   }
 
   /**
-   * Gets the balances for a Circle wallet
-   * @param walletId - The wallet ID to get balances for
-   * @param params - Optional parameters for filtering balances
-   * @returns Promise with the wallet balances
-   * @throws Error if the request fails
+   * Gets balances for a specific Circle wallet.
+   * Uses public headers for the call to *our* backend.
    */
   async getWalletBalance(
+    context: UserRequestContext, // Keep context to potentially get user_token if needed by header
     walletId: string,
     params?: {
-      includeAll?: boolean;
+      include_all?: boolean; // Use backend query param name
       name?: string;
-      tokenAddress?: string;
+      token_address?: string; // Use backend query param name
       standard?: string;
-      pageSize?: number;
-      pageBefore?: string;
-      pageAfter?: string;
+      page_size?: number; // Use backend query param name
+      page_before?: string; // Use backend query param name
+      page_after?: string; // Use backend query param name
     }
   ): Promise<CircleWalletBalanceResponse> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
     try {
-      // Build query parameters
       const queryParams = new URLSearchParams();
+      // Use backend query param names
+      if (params?.include_all !== undefined)
+        queryParams.append('include_all', String(params.include_all));
+      if (params?.name) queryParams.append('name', params.name);
+      if (params?.token_address) queryParams.append('token_address', params.token_address);
+      if (params?.standard) queryParams.append('standard', params.standard);
+      if (params?.page_size) queryParams.append('page_size', params.page_size.toString());
+      if (params?.page_before) queryParams.append('page_before', params.page_before);
+      if (params?.page_after) queryParams.append('page_after', params.page_after);
 
-      if (params) {
-        if (params.includeAll !== undefined)
-          queryParams.append('includeAll', params.includeAll.toString());
-        if (params.name) queryParams.append('name', params.name);
-        if (params.tokenAddress) queryParams.append('tokenAddress', params.tokenAddress);
-        if (params.standard) queryParams.append('standard', params.standard);
-        if (params.pageSize) queryParams.append('pageSize', params.pageSize.toString());
-        if (params.pageBefore) queryParams.append('pageBefore', params.pageBefore);
-        if (params.pageAfter) queryParams.append('pageAfter', params.pageAfter);
-      }
-
-      const url = `${this.baseUrl}/circle/wallets/${walletId}/balances${queryParams.toString() ? `?${queryParams.toString()}` : ''}`;
+      const queryString = queryParams.toString();
+      const url = `${this.baseUrl}/admin/circle/wallets/${walletId}/balances${queryString ? `?${queryString}` : ''}`;
 
       const response = await fetch(url, {
         method: 'GET',
-        headers: this.getHeaders(),
+        headers: this.getPublicHeaders(),
       });
-
       return await this.handleResponse<CircleWalletBalanceResponse>(response);
     } catch (error) {
       console.error('Failed to get wallet balances:', error);
@@ -620,72 +624,55 @@ export class CircleAPI extends CypheraAPI {
   }
 
   /**
-   * Lists transactions for a user with optional filtering
-   * @param params - Optional parameters for filtering transactions
-   * @returns Promise with the transaction list
-   * @throws Error if the request fails
+   * Lists transactions.
+   * Uses public headers for the call to *our* backend.
    */
-  async listTransactions(params?: {
-    blockchain?: string;
-    destinationAddress?: string;
-    includeAll?: boolean;
-    operation?: string;
-    state?: string;
-    txHash?: string;
-    txType?: string;
-    userId?: string;
-    walletIds?: string | string[];
-    from?: string; // ISO 8601 date format
-    to?: string; // ISO 8601 date format
-    pageSize?: number;
-    pageBefore?: string;
-    pageAfter?: string;
-  }): Promise<CircleTransactionListResponse> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
+  async listTransactions(
+    context: UserRequestContext, // Keep context to potentially get user_token if needed by header
+    params?: {
+      blockchain?: string;
+      destination_address?: string; // Use backend query param name
+      include_all?: boolean; // Use backend query param name
+      operation?: string;
+      state?: string;
+      tx_hash?: string; // Use backend query param name
+      tx_type?: string; // Use backend query param name
+      user_id?: string; // Use backend query param name
+      wallet_ids?: string; // Use backend query param name (comma separated)
+      from?: string;
+      to?: string;
+      page_size?: number; // Use backend query param name
+      page_before?: string; // Use backend query param name
+      page_after?: string; // Use backend query param name
     }
-
+  ): Promise<CircleTransactionListResponse> {
     try {
-      // Construct query params
       const queryParams = new URLSearchParams();
+      // Use backend query param names
+      if (params?.blockchain) queryParams.append('blockchain', params.blockchain);
+      if (params?.destination_address)
+        queryParams.append('destination_address', params.destination_address);
+      if (params?.include_all !== undefined)
+        queryParams.append('include_all', String(params.include_all));
+      if (params?.operation) queryParams.append('operation', params.operation);
+      if (params?.state) queryParams.append('state', params.state);
+      if (params?.tx_hash) queryParams.append('tx_hash', params.tx_hash);
+      if (params?.tx_type) queryParams.append('tx_type', params.tx_type);
+      if (params?.user_id) queryParams.append('user_id', params.user_id);
+      if (params?.wallet_ids) queryParams.append('wallet_ids', params.wallet_ids);
+      if (params?.from) queryParams.append('from', params.from);
+      if (params?.to) queryParams.append('to', params.to);
+      if (params?.page_size) queryParams.append('page_size', params.page_size.toString());
+      if (params?.page_before) queryParams.append('page_before', params.page_before);
+      if (params?.page_after) queryParams.append('page_after', params.page_after);
 
-      if (params) {
-        if (params.blockchain) queryParams.append('blockchain', params.blockchain);
-        if (params.destinationAddress)
-          queryParams.append('destinationAddress', params.destinationAddress);
-        if (params.includeAll !== undefined)
-          queryParams.append('includeAll', params.includeAll.toString());
-        if (params.operation) queryParams.append('operation', params.operation);
-        if (params.state) queryParams.append('state', params.state);
-        if (params.txHash) queryParams.append('txHash', params.txHash);
-        if (params.txType) queryParams.append('txType', params.txType);
-        if (params.userId) queryParams.append('userId', params.userId);
+      const queryString = queryParams.toString();
+      const url = `${this.baseUrl}/admin/circle/transactions${queryString ? `?${queryString}` : ''}`;
 
-        // Handle walletIds (can be a single string or array)
-        if (params.walletIds) {
-          if (Array.isArray(params.walletIds)) {
-            queryParams.append('walletIds', params.walletIds.join(','));
-          } else {
-            queryParams.append('walletIds', params.walletIds);
-          }
-        }
-
-        if (params.from) queryParams.append('from', params.from);
-        if (params.to) queryParams.append('to', params.to);
-        if (params.pageSize) queryParams.append('pageSize', params.pageSize.toString());
-        if (params.pageBefore) queryParams.append('pageBefore', params.pageBefore);
-        if (params.pageAfter) queryParams.append('pageAfter', params.pageAfter);
-      }
-
-      // Make the API call to our backend
-      const response = await fetch(
-        `${this.baseUrl}/circle/transactions${queryParams.toString() ? `?${queryParams.toString()}` : ''}`,
-        {
-          method: 'GET',
-          headers: this.getHeaders(),
-        }
-      );
-
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: this.getPublicHeaders(),
+      });
       return await this.handleResponse<CircleTransactionListResponse>(response);
     } catch (error) {
       console.error('Failed to list transactions:', error);
@@ -694,69 +681,27 @@ export class CircleAPI extends CypheraAPI {
   }
 
   /**
-   * Gets a transaction by ID
-   * @param transactionId - The transaction ID
-   * @returns Promise with the transaction details
-   * @throws Error if the request fails
+   * Gets a specific transaction.
+   * Uses public headers for the call to *our* backend.
    */
   async getTransaction(
+    context: UserRequestContext, // Keep context to potentially get user_token if needed by header
     transactionId: string
   ): Promise<{ data: { transaction: CircleTransaction } }> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
     try {
-      const response = await fetch(`${this.baseUrl}/circle/transactions/${transactionId}`, {
+      const response = await fetch(`${this.baseUrl}/admin/circle/transactions/${transactionId}`, {
         method: 'GET',
-        headers: this.getHeaders(),
+        headers: this.getPublicHeaders(),
       });
-
       return await this.handleResponse<{ data: { transaction: CircleTransaction } }>(response);
     } catch (error) {
       console.error('Failed to get transaction:', error);
       throw error;
     }
   }
-
   /**
-   * Creates a transaction for a wallet
-   * @param params - Transaction parameters
-   * @returns Promise with the transaction creation result
-   * @throws Error if the request fails
-   */
-  async createTransaction(params: {
-    idempotency_key: string;
-    wallet_id: string;
-    amounts: string[];
-    destination_address: string;
-    token_id?: string;
-    fee_level: 'LOW' | 'MEDIUM' | 'HIGH';
-    ref_id?: string;
-  }): Promise<{ challenge_id: string; message?: string }> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
-    try {
-      const response = await fetch(`${this.baseUrl}/circle/transactions`, {
-        method: 'POST',
-        headers: this.getHeaders(),
-        body: JSON.stringify(params),
-      });
-
-      return await this.handleResponse<{ challenge_id: string; message?: string }>(response);
-    } catch (error) {
-      console.error('Failed to create transaction:', error);
-      throw error;
-    }
-  }
-
-  /**
-   * Estimates fees for a transaction
-   * @param params - Transaction parameters for fee estimation
-   * @returns Promise with estimated fees
-   * @throws Error if the request fails
+   * Estimates fees for a transfer transaction.
+   * Uses public headers for the call to *our* backend.
    */
   async estimateFee(params: {
     wallet_id: string;
@@ -769,22 +714,18 @@ export class CircleAPI extends CypheraAPI {
     medium: { amount: string; amountInUSD: string };
     high: { amount: string; amountInUSD: string };
   }> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
     try {
-      const response = await fetch(`${this.baseUrl}/circle/transactions/estimate-fee`, {
-        method: 'POST',
-        headers: this.getHeaders(),
-        body: JSON.stringify(params),
-      });
-
-      return await this.handleResponse<{
-        low: { amount: string; amountInUSD: string };
-        medium: { amount: string; amountInUSD: string };
-        high: { amount: string; amountInUSD: string };
-      }>(response);
+      const response = await fetch(
+        `${this.baseUrl}/admin/circle/transactions/transfer/estimate-fee`,
+        {
+          method: 'POST',
+          headers: this.getPublicHeaders(), // Use public headers
+          body: JSON.stringify(params),
+        }
+      );
+      // Adjust based on actual backend response structure
+      const result = await this.handleResponse<{ data: any } | any>(response);
+      return 'data' in result ? result.data : result;
     } catch (error) {
       console.error('Failed to estimate fee:', error);
       throw error;
@@ -792,28 +733,23 @@ export class CircleAPI extends CypheraAPI {
   }
 
   /**
-   * Validates an address
-   * @param address - The address to validate
-   * @param blockchain - The blockchain to validate against
-   * @returns Promise with validation result
-   * @throws Error if the request fails
+   * Validates an address.
+   * Uses public headers.
    */
   async validateAddress(address: string, blockchain: string): Promise<{ isValid: boolean }> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+    // Request body type if needed
+    const requestBody = { address, blockchain };
     try {
-      const response = await fetch(`${this.baseUrl}/circle/addresses/validate`, {
+      const response = await fetch(`${this.baseUrl}/admin/circle/transactions/validate-address`, {
         method: 'POST',
-        headers: this.getHeaders(),
-        body: JSON.stringify({
-          address,
-          blockchain,
-        }),
+        headers: this.getPublicHeaders(),
+        body: JSON.stringify(requestBody),
       });
-
-      return await this.handleResponse<{ isValid: boolean }>(response);
+      // Adjust based on actual backend response structure
+      const result = await this.handleResponse<
+        { data: { isValid: boolean } } | { isValid: boolean }
+      >(response);
+      return 'data' in result ? result.data : result;
     } catch (error) {
       console.error('Failed to validate address:', error);
       throw error;

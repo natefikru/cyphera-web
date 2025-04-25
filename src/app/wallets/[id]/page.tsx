@@ -1,14 +1,12 @@
-import { redirect } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { getAPI } from '@/lib/api-instance';
-import { getServerSession } from '@/lib/session';
+import { getAPIContext } from '@/lib/cyphera-api/server-api';
 import { WalletResponse } from '@/types/api';
-import { WalletDetailsTabs } from '@/components/wallets/wallet-details-tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { WalletDetailActions } from '@/components/wallets/wallet-detail-actions';
+import { requireAuth } from '@/lib/auth/require-auth';
 
 interface WalletDetailsPageProps {
   params: {
@@ -22,13 +20,10 @@ export const dynamic = 'force-dynamic'; // Opt out of static rendering
  * Server-side function to fetch wallet data
  */
 async function getWalletData(id: string): Promise<WalletResponse> {
-  const session = await getServerSession();
-  if (!session?.user) {
-    redirect('/');
-  }
+  await requireAuth();
 
-  const api = await getAPI();
-  const wallet = await api.wallets.getWallet(id);
+  const { api, userContext } = await getAPIContext();
+  const wallet = await api.wallets.getWallet(userContext, id);
   return wallet;
 }
 
@@ -120,8 +115,6 @@ export default async function WalletDetailsPage({ params }: WalletDetailsPagePro
           </CardContent>
         </Card>
       </div>
-
-      <WalletDetailsTabs wallet={wallet} />
     </div>
   );
 }

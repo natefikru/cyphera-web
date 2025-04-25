@@ -17,7 +17,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useToast } from '@/components/ui/use-toast';
-import type { CypheraSupabaseUser } from '@/types/supabase';
+import type { CypheraUser } from '@/types/supabase';
 
 const formSchema = z.object({
   business_name: z.string().min(2, 'Business name must be at least 2 characters'),
@@ -29,8 +29,13 @@ const formSchema = z.object({
 
 type FormData = z.infer<typeof formSchema>;
 
+// Create an interface that ensures user has required properties
 interface CompanyRegistrationFormProps {
-  user: CypheraSupabaseUser;
+  user: CypheraUser & {
+    user_id: string;
+    account_id: string;
+    workspace_id: string;
+  };
 }
 
 /**
@@ -69,7 +74,10 @@ export function CompanyRegistrationForm({ user }: CompanyRegistrationFormProps) 
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify(data),
+          body: JSON.stringify({
+            ...data,
+            account_id: user.account_id, // Add account_id to the request
+          }),
         });
 
         if (!response.ok) {

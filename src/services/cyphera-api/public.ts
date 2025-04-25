@@ -23,7 +23,7 @@ interface PaymentOption {
   interval_count?: number;
 }
 
-interface PublicProduct {
+export interface PublicProduct {
   id: string;
   name: string;
   description?: string;
@@ -40,6 +40,7 @@ interface PublicProduct {
 export class PublicAPI extends CypheraAPI {
   /**
    * Get a public product by ID
+   * Uses the public API key.
    * @param productId - The ID of the product to get
    * @returns Promise<PublicProduct>
    * @throws Error if the API call fails
@@ -51,11 +52,10 @@ export class PublicAPI extends CypheraAPI {
         headers: this.getPublicHeaders(),
         cache: 'no-store',
       });
-
       const data = await this.handleResponse<PublicProductResponse>(response);
       return this.transformPublicProductResponse(data);
     } catch (error) {
-      console.error('Product fetch failed:', error);
+      console.error('Public product fetch failed:', error);
       throw error;
     }
   }
@@ -96,7 +96,8 @@ export class PublicAPI extends CypheraAPI {
   }
 
   /**
-   * Creates a new account in the Cyphera system, requires system admin access
+   * Creates/registers an account in the Cyphera system.
+   * Requires system admin API Key access.
    * @param accountData - The account creation data
    * @returns Promise<FullAccountResponse>
    * @throws Error if the API call fails
@@ -105,16 +106,10 @@ export class PublicAPI extends CypheraAPI {
     try {
       const response = await fetch(`${this.baseUrl}/admin/accounts/signin`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-API-Key': this.apiKey,
-        },
+        headers: this.getPublicHeaders(),
         body: JSON.stringify(accountData),
       });
-
-      const data = await this.handleResponse<FullAccountResponse>(response);
-
-      return data;
+      return await this.handleResponse<FullAccountResponse>(response);
     } catch (error) {
       console.error('Account signin failed:', error);
       throw error;

@@ -1,4 +1,3 @@
-import type { CypheraSupabaseUser } from '@/types/supabase';
 import { CypheraAPI } from './api';
 import { UsersAPI } from './users';
 import { AccountsAPI } from './accounts';
@@ -27,6 +26,7 @@ export { CircleAPI } from './circle';
 
 /**
  * Combined API class that provides access to all API functionality
+ * This class itself is now STATELESS regarding user context.
  */
 export class CypheraAPIClient extends CypheraAPI {
   public readonly users: UsersAPI;
@@ -40,8 +40,10 @@ export class CypheraAPIClient extends CypheraAPI {
   public readonly subscriptions: SubscriptionsAPI;
   public readonly transactions: TransactionsAPI;
   public readonly circle: CircleAPI;
+
   constructor() {
     super();
+    // Sub-APIs are instantiated here but are also stateless
     this.users = new UsersAPI();
     this.accounts = new AccountsAPI();
     this.customers = new CustomersAPI();
@@ -53,23 +55,5 @@ export class CypheraAPIClient extends CypheraAPI {
     this.subscriptions = new SubscriptionsAPI();
     this.transactions = new TransactionsAPI();
     this.circle = new CircleAPI();
-  }
-
-  /**
-   * Sets the request data from the Supabase user for all API instances
-   */
-  setRequestData(user: CypheraSupabaseUser) {
-    super.setRequestData(user);
-    this.users.setRequestData(user);
-    this.accounts.setRequestData(user);
-    this.customers.setRequestData(user);
-    this.products.setRequestData(user);
-    this.networks.setRequestData(user);
-    this.wallets.setRequestData(user);
-    this.public.setRequestData(user);
-    this.subscribe.setRequestData(user);
-    this.subscriptions.setRequestData(user);
-    this.transactions.setRequestData(user);
-    this.circle.setRequestData(user);
   }
 }

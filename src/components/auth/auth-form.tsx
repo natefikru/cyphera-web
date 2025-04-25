@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
-import { createClient } from '@/lib/supabase/client';
+import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
 import { Button } from '@/components/ui/button';
 import {
   Form,
@@ -31,7 +31,7 @@ export function AuthForm() {
   const [isSignUp, setIsSignUp] = React.useState(false);
   const { toast } = useToast();
   const router = useRouter();
-  const supabase = createClient();
+  const supabase = createClientComponentClient();
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),

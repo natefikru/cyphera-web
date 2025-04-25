@@ -15,6 +15,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { useSmartAccount } from '@/lib/web3/hooks/useSmartAccount';
 import { createAndSignDelegation, formatDelegation } from '@/lib/web3/delegation/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { useEnvConfig } from '@/components/env/client';
 
 // Client-only icon component to prevent hydration mismatches
 function ClientOnlyIcon({ icon: Icon, ...props }: { icon: any; [key: string]: any }) {
@@ -37,11 +38,12 @@ interface DelegationButtonProps {
 }
 
 // Get delegate address from env or API
-async function getCypheraDelegateAddress(): Promise<`0x${string}`> {
+async function getCypheraDelegateAddress(envDelegateAddress?: string): Promise<`0x${string}`> {
   try {
-    const delegateAddress = process.env.NEXT_PUBLIC_CYPHERA_DELEGATE_ADDRESS;
-    if (delegateAddress?.startsWith('0x')) return delegateAddress as `0x${string}`;
+    // First check if we have the address from our environment config
+    if (envDelegateAddress?.startsWith('0x')) return envDelegateAddress as `0x${string}`;
 
+    // Fallback to API request if not available in config
     const response = await fetch('/api/config/delegate-address');
     const data = await response.json();
     if (!data.success || !data.address) throw new Error('Failed to get delegate address');
@@ -60,6 +62,7 @@ export function DelegationButton({
   const { isConnected } = useAccount();
   const { smartAccount, smartAccountAddress, isWalletCompatible, isMetaMask, createSmartAccount } =
     useSmartAccount();
+  const envConfig = useEnvConfig();
 
   const [showDelegationDialog, setShowDelegationDialog] = useState(false);
   const [signedDelegation, setSignedDelegation] = useState<string | null>(null);
@@ -111,7 +114,7 @@ export function DelegationButton({
 
       // Create delegation
       setStatus('signing');
-      const delegateAddress = await getCypheraDelegateAddress();
+      const delegateAddress = await getCypheraDelegateAddress(envConfig.delegateAddress);
       const delegation = await createAndSignDelegation(smartAccount, delegateAddress);
       const formattedDelegation = formatDelegation(delegation);
       setSignedDelegation(formattedDelegation);

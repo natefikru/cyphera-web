@@ -1,4 +1,4 @@
-import { CypheraAPI } from './api';
+import { CypheraAPI, UserRequestContext } from './api';
 import type {
   Product,
   ProductRequest,
@@ -29,7 +29,7 @@ interface PublishProductResponse {
 
 /**
  * Products API class for handling product-related API requests
- * Extends the base CypheraAPI class
+ * Extends the base CypheraAPI class (STATELESS regarding user)
  */
 export class ProductsAPI extends CypheraAPI {
   /**
@@ -47,39 +47,36 @@ export class ProductsAPI extends CypheraAPI {
 
   /**
    * Gets products for the current workspace with pagination
-   * @param params - Pagination parameters (limit and offset)
+   * @param context - The user request context (token, IDs)
+   * @param params - Pagination parameters
    * @returns Promise with the products response and pagination metadata
    * @throws Error if the request fails
    */
-  async getProducts(params?: ProductPaginationParams): Promise<{
+  async getProducts(
+    context: UserRequestContext,
+    params?: ProductPaginationParams
+  ): Promise<{
     products: Product[];
     hasMore: boolean;
     total: number;
   }> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
     const queryParams = new URLSearchParams();
     if (params?.limit) queryParams.append('limit', params.limit.toString());
     if (params?.page) queryParams.append('page', params.page.toString());
+    const url = `${this.baseUrl}/products?${queryParams.toString()}`;
 
     try {
-      const response = await fetch(`${this.baseUrl}/products?${queryParams.toString()}`, {
+      const response = await fetch(url, {
         method: 'GET',
-        headers: this.getHeaders(),
-        cache: 'no-store', // Disable caching as we want fresh data
+        headers: this.getHeaders(context),
+        cache: 'no-store',
       });
-
       const data = await this.handleResponse<PaginatedResponse<ProductResponse>>(response);
-
-      // Verify the response matches the expected structure
       if (data.object !== 'list') {
-        throw new Error('Invalid response format');
+        throw new Error('Invalid response format from getProducts');
       }
-
       return {
-        products: data.data.map((product) => this.transformProductResponse(product)),
+        products: data.data.map(this.transformProductResponse),
         hasMore: data.has_more,
         total: data.total,
       };
@@ -91,19 +88,16 @@ export class ProductsAPI extends CypheraAPI {
 
   /**
    * Gets a single product by ID
+   * @param context - The user request context (token, IDs)
    * @param productId - The ID of the product to fetch
    * @returns Promise with the product response
    * @throws Error if the request fails
    */
-  async getProductById(productId: string): Promise<Product> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+  async getProductById(context: UserRequestContext, productId: string): Promise<Product> {
     try {
       const response = await fetch(`${this.baseUrl}/products/${productId}`, {
         method: 'GET',
-        headers: this.getHeaders(),
+        headers: this.getHeaders(context),
         cache: 'no-store',
       });
 
@@ -117,26 +111,21 @@ export class ProductsAPI extends CypheraAPI {
 
   /**
    * Creates a new product
+   * @param context - The user request context (token, IDs)
    * @param productData - The product data to create
    * @returns Promise with the created product response
    * @throws Error if the request fails
    */
-  async createProduct(productData: ProductRequest): Promise<Product> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+  async createProduct(context: UserRequestContext, productData: ProductRequest): Promise<Product> {
     if (!productData.wallet_id) {
-      throw new Error('Wallet ID is required');
+      throw new Error('Wallet ID is required to create a product');
     }
-
     try {
       const response = await fetch(`${this.baseUrl}/products`, {
         method: 'POST',
-        headers: this.getHeaders(),
+        headers: this.getHeaders(context),
         body: JSON.stringify(productData),
       });
-
       const data = await this.handleResponse<ProductResponse>(response);
       return this.transformProductResponse(data);
     } catch (error) {
@@ -147,23 +136,23 @@ export class ProductsAPI extends CypheraAPI {
 
   /**
    * Updates a product
+   * @param context - The user request context (token, IDs)
    * @param productId - The ID of the product to update
    * @param productData - The product data to update
    * @returns Promise with the updated product response
    * @throws Error if the request fails
    */
-  async updateProduct(productId: string, productData: UpdateProductRequest): Promise<Product> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+  async updateProduct(
+    context: UserRequestContext,
+    productId: string,
+    productData: UpdateProductRequest
+  ): Promise<Product> {
     try {
       const response = await fetch(`${this.baseUrl}/products/${productId}`, {
         method: 'PUT',
-        headers: this.getHeaders(),
+        headers: this.getHeaders(context),
         body: JSON.stringify(productData),
       });
-
       const data = await this.handleResponse<ProductResponse>(response);
       return this.transformProductResponse(data);
     } catch (error) {
@@ -174,6 +163,7 @@ export class ProductsAPI extends CypheraAPI {
 
   /**
    * Updates a product token
+   * @param context - The user request context (token, IDs)
    * @param productId - The ID of the product
    * @param networkId - The ID of the network
    * @param tokenId - The ID of the token
@@ -182,25 +172,21 @@ export class ProductsAPI extends CypheraAPI {
    * @throws Error if the request fails
    */
   async updateProductToken(
+    context: UserRequestContext,
     productId: string,
     networkId: string,
     tokenId: string,
     tokenData: UpdateProductTokenRequest
   ): Promise<ProductTokenResponse> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
     try {
       const response = await fetch(
         `${this.baseUrl}/products/${productId}/networks/${networkId}/tokens/${tokenId}`,
         {
           method: 'PUT',
-          headers: this.getHeaders(),
+          headers: this.getHeaders(context),
           body: JSON.stringify(tokenData),
         }
       );
-
       return await this.handleResponse<ProductTokenResponse>(response);
     } catch (error) {
       console.error('Product token update failed:', error);
@@ -210,26 +196,18 @@ export class ProductsAPI extends CypheraAPI {
 
   /**
    * Deletes a product
+   * @param context - The user request context (token, IDs)
    * @param productId - The ID of the product to delete
    * @returns Promise<void>
    * @throws Error if the request fails
    */
-  async deleteProduct(productId: string): Promise<void> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+  async deleteProduct(context: UserRequestContext, productId: string): Promise<void> {
     try {
       const response = await fetch(`${this.baseUrl}/products/${productId}`, {
         method: 'DELETE',
-        headers: this.getHeaders(),
+        headers: this.getHeaders(context),
       });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
-      }
-      // Don't try to parse the response for DELETE operations
+      await this.handleResponse<void>(response);
     } catch (error) {
       console.error('Product deletion failed:', error);
       throw error;
@@ -238,6 +216,7 @@ export class ProductsAPI extends CypheraAPI {
 
   /**
    * Gets a product token by ID
+   * @param context - The user request context (token, IDs)
    * @param productId - The ID of the product
    * @param networkId - The ID of the network
    * @param tokenId - The ID of the token
@@ -245,24 +224,20 @@ export class ProductsAPI extends CypheraAPI {
    * @throws Error if the request fails
    */
   async getProductTokenById(
+    context: UserRequestContext,
     productId: string,
     networkId: string,
     tokenId: string
   ): Promise<ProductTokenResponse> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
     try {
       const response = await fetch(
         `${this.baseUrl}/products/${productId}/networks/${networkId}/tokens/${tokenId}`,
         {
           method: 'GET',
-          headers: this.getHeaders(),
+          headers: this.getHeaders(context),
           cache: 'no-store',
         }
       );
-
       return await this.handleResponse<ProductTokenResponse>(response);
     } catch (error) {
       console.error('Product token fetch failed:', error);
@@ -272,31 +247,28 @@ export class ProductsAPI extends CypheraAPI {
 
   /**
    * Deletes a product token
+   * @param context - The user request context (token, IDs)
    * @param productId - The ID of the product
    * @param networkId - The ID of the network
    * @param tokenId - The ID of the token
    * @returns Promise<void>
    * @throws Error if the request fails
    */
-  async deleteProductToken(productId: string, networkId: string, tokenId: string): Promise<void> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+  async deleteProductToken(
+    context: UserRequestContext,
+    productId: string,
+    networkId: string,
+    tokenId: string
+  ): Promise<void> {
     try {
       const response = await fetch(
         `${this.baseUrl}/products/${productId}/networks/${networkId}/tokens/${tokenId}`,
         {
           method: 'DELETE',
-          headers: this.getHeaders(),
+          headers: this.getHeaders(context),
         }
       );
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
-      }
-      // Don't try to parse the response for DELETE operations
+      await this.handleResponse<void>(response);
     } catch (error) {
       console.error('Product token deletion failed:', error);
       throw error;
@@ -305,30 +277,23 @@ export class ProductsAPI extends CypheraAPI {
 
   /**
    * Publishes a product
+   * @param context - The user request context (token, IDs)
    * @param productId - The ID of the product to publish
    * @returns Promise with the published product response
    * @throws Error if the request fails
    */
-
-  async publishProduct(productId: string): Promise<PublishProductResponse[]> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
+  async publishProduct(
+    context: UserRequestContext,
+    productId: string
+  ): Promise<PublishProductResponse[]> {
     try {
       const response = await fetch(`${this.baseUrl}/products/${productId}/publish`, {
         method: 'POST',
-        headers: this.getHeaders(),
+        headers: this.getHeaders(context),
       });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
-      }
-
       return await this.handleResponse<PublishProductResponse[]>(response);
-      // Don't try to parse the response for DELETE operations
     } catch (error) {
-      console.error('Product token deletion failed:', error);
+      console.error('Product publish failed:', error);
       throw error;
     }
   }

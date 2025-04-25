@@ -1,4 +1,4 @@
-import { CypheraAPI } from './api';
+import { CypheraAPI, UserRequestContext } from './api';
 import type {
   WalletResponse,
   WalletListResponse,
@@ -8,28 +8,23 @@ import type {
 
 /**
  * Wallets API class for handling wallet-related API requests
- * Extends the base CypheraAPI class
+ * Extends the base CypheraAPI class (STATELESS regarding user)
  */
 export class WalletsAPI extends CypheraAPI {
   /**
    * Gets all wallets for the authenticated account
    * including Circle wallets with their specific data
+   * @param context - The user request context (token, IDs)
    * @returns Promise with an array of wallets
    * @throws Error if the request fails
    */
-  async listWallets(): Promise<WalletResponse[]> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+  async listWallets(context: UserRequestContext): Promise<WalletResponse[]> {
     try {
-      // Get wallets with Circle data included
       const response = await fetch(`${this.baseUrl}/wallets?include_circle_data=true`, {
         method: 'GET',
-        headers: this.getHeaders(),
-        cache: 'no-store', // Disable caching as we want fresh data
+        headers: this.getHeaders(context),
+        cache: 'no-store',
       });
-
       const result = await this.handleResponse<WalletListResponse>(response);
       return result.data;
     } catch (error) {
@@ -40,21 +35,17 @@ export class WalletsAPI extends CypheraAPI {
 
   /**
    * Gets a wallet by ID, including Circle wallet data if available
+   * @param context - The user request context (token, IDs)
    * @param walletId - The ID of the wallet to retrieve
    * @returns Promise with the wallet response
    * @throws Error if the request fails
    */
-  async getWallet(walletId: string): Promise<WalletResponse> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+  async getWallet(context: UserRequestContext, walletId: string): Promise<WalletResponse> {
     try {
       const response = await fetch(`${this.baseUrl}/wallets/${walletId}?include_circle_data=true`, {
         method: 'GET',
-        headers: this.getHeaders(),
+        headers: this.getHeaders(context),
       });
-
       return await this.handleResponse<WalletResponse>(response);
     } catch (error) {
       console.error('Wallet fetch failed:', error);
@@ -64,22 +55,21 @@ export class WalletsAPI extends CypheraAPI {
 
   /**
    * Creates a new wallet for the authenticated account
+   * @param context - The user request context (token, IDs)
    * @param walletData - The wallet creation data
    * @returns Promise with the created wallet response
    * @throws Error if the request fails
    */
-  async createWallet(walletData: CreateWalletRequest): Promise<WalletResponse> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+  async createWallet(
+    context: UserRequestContext,
+    walletData: CreateWalletRequest
+  ): Promise<WalletResponse> {
     try {
       const response = await fetch(`${this.baseUrl}/wallets`, {
         method: 'POST',
-        headers: this.getHeaders(),
+        headers: this.getHeaders(context),
         body: JSON.stringify(walletData),
       });
-
       return await this.handleResponse<WalletResponse>(response);
     } catch (error) {
       console.error('Wallet creation failed:', error);
@@ -89,23 +79,23 @@ export class WalletsAPI extends CypheraAPI {
 
   /**
    * Updates a wallet by ID
+   * @param context - The user request context (token, IDs)
    * @param walletId - The ID of the wallet to update
    * @param walletData - The wallet update data
    * @returns Promise with the updated wallet response
    * @throws Error if the request fails
    */
-  async updateWallet(walletId: string, walletData: UpdateWalletRequest): Promise<WalletResponse> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+  async updateWallet(
+    context: UserRequestContext,
+    walletId: string,
+    walletData: UpdateWalletRequest
+  ): Promise<WalletResponse> {
     try {
       const response = await fetch(`${this.baseUrl}/wallets/${walletId}`, {
         method: 'PATCH',
-        headers: this.getHeaders(),
+        headers: this.getHeaders(context),
         body: JSON.stringify(walletData),
       });
-
       return await this.handleResponse<WalletResponse>(response);
     } catch (error) {
       console.error('Wallet update failed:', error);
@@ -115,26 +105,18 @@ export class WalletsAPI extends CypheraAPI {
 
   /**
    * Deletes a wallet by ID
+   * @param context - The user request context (token, IDs)
    * @param walletId - The ID of the wallet to delete
    * @returns Promise<void>
    * @throws Error if the request fails
    */
-  async deleteWallet(walletId: string): Promise<void> {
-    if (!this.access_token) {
-      throw new Error('No access token provided');
-    }
-
+  async deleteWallet(context: UserRequestContext, walletId: string): Promise<void> {
     try {
       const response = await fetch(`${this.baseUrl}/wallets/${walletId}`, {
         method: 'DELETE',
-        headers: this.getHeaders(),
+        headers: this.getHeaders(context),
       });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
-      }
-      // Don't try to parse the response for DELETE operations
+      await this.handleResponse<void>(response);
     } catch (error) {
       console.error('Wallet deletion failed:', error);
       throw error;

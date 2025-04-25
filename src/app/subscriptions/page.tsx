@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation';
+import { requireAuth } from '@/lib/auth/require-auth';
 import { MainSidebar } from '@/components/layout/main-sidebar';
 import { Button } from '@/components/ui/button';
 import { CreditCard, Calendar, MoreHorizontal } from 'lucide-react';
@@ -17,8 +17,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { getServerSession } from '@/lib/session';
-import { getAPI } from '@/lib/api-instance';
+import { getAPIContext } from '@/lib/cyphera-api/server-api';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { SubscriptionsPagination } from '@/components/subscriptions/subscriptions-pagination';
@@ -28,13 +27,10 @@ export const dynamic = 'force-dynamic'; // Opt out of static rendering
 const ITEMS_PER_PAGE = 10;
 
 async function getSubscriptions(page: number = 1) {
-  const session = await getServerSession();
-  if (!session?.user) {
-    redirect('/');
-  }
+  await requireAuth();
 
-  const api = await getAPI();
-  const result = await api.subscriptions.getSubscriptions({
+  const { api, userContext } = await getAPIContext();
+  const result = await api.subscriptions.getSubscriptions(userContext, {
     page,
     limit: ITEMS_PER_PAGE,
   });

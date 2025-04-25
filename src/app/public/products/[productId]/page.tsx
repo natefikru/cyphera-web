@@ -1,9 +1,9 @@
 import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import { getPublicAPI } from '@/lib/public-api-instance';
 import { ProductPaymentCard } from '@/components/public/product-payment-card';
 import dynamic from 'next/dynamic';
+import { PublicAPI } from '@/services/cyphera-api/public';
 
 // Dynamically import the ConnectWalletButton with SSR disabled
 const ConnectWalletButton = dynamic(
@@ -15,7 +15,9 @@ const ConnectWalletButton = dynamic(
 export const revalidate = 3600; // Revalidate every hour
 
 export default async function ProductPage({ params }: { params: { productId: string } }) {
-  const product = await getPublicAPI().getPublicProduct(params.productId);
+  // Use getAPIContext to get client and user context
+  const publicAPI = new PublicAPI();
+  const product = await publicAPI.getPublicProduct(params.productId);
 
   if (!product) {
     notFound();

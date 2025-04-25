@@ -1,9 +1,8 @@
-import { NextResponse } from 'next/server';
-import type { NextRequest } from 'next/server';
+'use strict';
+import { type NextRequest, NextResponse } from 'next/server';
 import { AccountType, FullAccountResponse } from '@/types/api';
-import { CypheraAPIClient } from '@/services/cyphera-api';
-import { getPublicAPI } from './lib/public-api-instance';
-import { createClient } from './lib/supabase-server';
+import { getPublicAPI } from '@/lib/cyphera-api/public-api-instance';
+import { createMiddlewareClient } from '@/lib/supabase/middleware';
 
 // Paths that can bypass middleware checks
 const systemPaths = [
@@ -45,6 +44,7 @@ export async function middleware(request: NextRequest) {
   }
 
   const response = NextResponse.next();
+  const supabase = createMiddlewareClient(request, response);
 
   // Simple rate limiting for auth requests
   const clientIp = request.ip || 'unknown';
@@ -73,22 +73,15 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // Create supabase client
-  const supabase = createClient(request, response);
-
   try {
     // Get session and user
-    const {
-      data: { session },
-      error: sessionError,
-    } = await supabase.auth.getSession();
     const {
       data: { user },
       error: userError,
     } = await supabase.auth.getUser();
 
     // Handle unauthenticated users
-    if (!session || !user || sessionError || userError) {
+    if (!user || userError) {
       // Allow access to root only
       if (request.nextUrl.pathname === '/') {
         return response;
@@ -183,20 +176,6 @@ async function signInOrRegister(supabase: any): Promise<FullAccountResponse> {
       ownerSupabaseId: user.id,
       email: user.email,
     },
-  });
-
-  const api = new CypheraAPIClient();
-  api.setRequestData({
-    ...user,
-    access_token: session.access_token,
-    account_id: account.account.id,
-    workspace_id: account.workspaces[0]?.id,
-    user_id: account.user.id,
-    id: user.id,
-    app_metadata: user.app_metadata,
-    user_metadata: user.user_metadata,
-    aud: user.aud,
-    created_at: user.created_at,
   });
 
   return account;

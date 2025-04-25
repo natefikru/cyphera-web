@@ -1,10 +1,10 @@
 'use client';
 
-import { createClient } from '@/lib/supabase/client';
+import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
 import { Button } from '@/components/ui/button';
 
 export function LoginButton() {
-  const supabase = createClient();
+  const supabase = createClientComponentClient();
 
   const handleGoogleLogin = async () => {
     await supabase.auth.signInWithOAuth({

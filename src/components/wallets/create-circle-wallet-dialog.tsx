@@ -39,7 +39,7 @@ import {
 } from '@/components/ui/select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { SetupPinDialog } from './setup-pin-dialog';
-import { CircleUserData } from '@/services/cyphera-api/circle';
+import { CircleUserData, CreateWalletsRequest } from '@/services/cyphera-api/circle';
 
 // Zod schema for validating Circle user response
 const circleUserDataSchema = z.object({
@@ -202,12 +202,12 @@ export function CreateCircleWalletDialog({
       if (!isAuthenticated) {
         setIsCreatingUser(true);
 
-        // Generate a unique external user ID
+        // // Generate a unique external user ID
         const externalUserId = uuidv4();
 
         try {
           // Create the Circle user through our API endpoint
-          const response = await fetch('/api/circle/users', {
+          const response = await fetch(`/api/circle/users`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -217,7 +217,7 @@ export function CreateCircleWalletDialog({
 
           if (!response.ok) {
             const errorData = await response.json();
-            throw new Error(errorData.error || 'Failed to create Circle user');
+            throw new Error(errorData.error || 'Failed to create circle user 2');
           }
 
           const userResponse = await response.json();
@@ -302,7 +302,7 @@ export function CreateCircleWalletDialog({
         } catch (userError) {
           console.error('Error creating Circle user:', userError);
           const userErrorMsg =
-            userError instanceof Error ? userError.message : 'Failed to create Circle user';
+            userError instanceof Error ? userError.message : 'Failed to create Circle user 3';
           setErrorMessage(userErrorMsg);
           throw new Error(userErrorMsg);
         } finally {
@@ -355,17 +355,11 @@ export function CreateCircleWalletDialog({
       const idempotencyKey = uuidv4();
 
       // Create the request payload
-      const walletPayload: {
-        idempotency_key: string;
-        blockchains: string[];
-        user_token?: string;
-        metadata: Array<{
-          name: string;
-          ref_id: string;
-        }>;
-      } = {
+      const walletPayload: CreateWalletsRequest = {
+        account_type: 'SCA',
         idempotency_key: idempotencyKey,
         blockchains: [circleBlockchainId],
+        user_token: validatedUserToken,
         metadata: [
           {
             name: data.name,
@@ -378,9 +372,6 @@ export function CreateCircleWalletDialog({
       if (validatedUserToken) {
         walletPayload.user_token = validatedUserToken;
       }
-
-      console.log('walletPayload', walletPayload);
-      console.log('validatedUserToken', validatedUserToken);
 
       // Create wallet through our API endpoint
       const walletResponse = await fetch('/api/circle/wallets', {

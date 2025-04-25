@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getAPI } from '@/lib/api-instance';
+import { getAPIContext } from '@/lib/cyphera-api/server-api';
 import type { CustomerRequest } from '@/types/api';
 
 /**
@@ -8,8 +8,8 @@ import type { CustomerRequest } from '@/types/api';
  */
 export async function GET() {
   try {
-    const api = await getAPI();
-    const customers = await api.customers.getCustomers();
+    const { api, userContext } = await getAPIContext();
+    const customers = await api.customers.getCustomers(userContext);
 
     return NextResponse.json(customers);
   } catch (error) {
@@ -29,8 +29,8 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json()) as CustomerRequest;
 
-    const api = await getAPI();
-    const customer = await api.customers.createCustomer(body);
+    const { api, userContext } = await getAPIContext();
+    const customer = await api.customers.createCustomer(userContext, body);
 
     return NextResponse.json(customer);
   } catch (error) {

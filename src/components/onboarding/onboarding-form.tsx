@@ -21,8 +21,7 @@ import { Loader2 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import Script from 'next/script';
 import dynamic from 'next/dynamic';
-
-const GOOGLE_MAPS_API_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+import { useEnvConfig } from '@/components/env/client';
 
 // Dynamically import the GooglePlacesAutocomplete with no SSR
 const DynamicGooglePlacesAutocomplete = dynamic(() => import('react-google-places-autocomplete'), {
@@ -35,9 +34,13 @@ export function OnboardingForm() {
   const [scriptError, setScriptError] = useState<string | null>(null);
   const router = useRouter();
   const { toast } = useToast();
+  const envConfig = useEnvConfig();
+
+  // Get Google Maps API key from environment config
+  const googleMapsApiKey = envConfig.googleMapsApiKey;
 
   useEffect(() => {
-    if (!GOOGLE_MAPS_API_KEY) {
+    if (!googleMapsApiKey) {
       setScriptError('Google Maps API key is not configured');
       toast({
         title: 'Configuration Error',
@@ -46,7 +49,7 @@ export function OnboardingForm() {
         variant: 'destructive',
       });
     }
-  }, [toast]);
+  }, [toast, googleMapsApiKey]);
 
   const form = useForm<OnboardingFormValues>({
     resolver: zodResolver(onboardingFormSchema),
@@ -201,9 +204,9 @@ export function OnboardingForm() {
 
   return (
     <>
-      {GOOGLE_MAPS_API_KEY && (
+      {googleMapsApiKey && (
         <Script
-          src={`https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&libraries=places`}
+          src={`https://maps.googleapis.com/maps/api/js?key=${googleMapsApiKey}&libraries=places`}
           onLoad={() => setIsGoogleLoaded(true)}
           onError={(e) => {
             console.error('Error loading Google Maps:', e);
@@ -267,9 +270,9 @@ export function OnboardingForm() {
                 <FormItem>
                   <FormLabel>Search Address</FormLabel>
                   <FormControl>
-                    {isGoogleLoaded && GOOGLE_MAPS_API_KEY && (
+                    {isGoogleLoaded && googleMapsApiKey && (
                       <DynamicGooglePlacesAutocomplete
-                        apiKey={GOOGLE_MAPS_API_KEY}
+                        apiKey={googleMapsApiKey}
                         selectProps={{
                           className: 'w-full',
                           placeholder: 'Start typing your address...',

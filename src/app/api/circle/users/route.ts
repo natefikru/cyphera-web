@@ -1,17 +1,14 @@
 import { NextResponse } from 'next/server';
-import { getAPI } from '@/lib/api-instance';
-import { requireAuth } from '@/lib/session';
+import { getAPIContext } from '@/lib/cyphera-api/server-api';
+import { requireAuth } from '@/lib/auth/require-auth';
 
 /**
  * POST /api/circle/users
- * Creates a new Circle user with PIN authentication using the provided external user ID
+ * Creates a new Circle user associated with the workspace.
+ * Calls the backend service which uses an Admin API Key.
  */
 export async function POST(request: Request) {
   try {
-    // Ensure user is authenticated
-    await requireAuth();
-
-    // Get external_user_id from the request body
     const { external_user_id } = await request.json();
     if (!external_user_id) {
       return NextResponse.json(
@@ -20,8 +17,22 @@ export async function POST(request: Request) {
       );
     }
 
-    const api = await getAPI();
-    const userResponse = await api.circle.createUser(external_user_id);
+    // Require frontend auth to get context (like account ID if needed by getAPIContext)
+    await requireAuth();
+
+    // Get the API client
+    const { api } = await getAPIContext();
+
+    const { userContext } = await getAPIContext();
+    const workspaceId = userContext?.workspace_id;
+    if (!workspaceId) {
+      return NextResponse.json({ error: 'Workspace ID is required in context' }, { status: 400 });
+    }
+
+    // Call createUser service method, passing both workspaceId and external_user_id
+    const userResponse = await api.circle.createUser(workspaceId, {
+      external_user_id: external_user_id,
+    });
 
     return NextResponse.json(userResponse);
   } catch (error) {
@@ -29,6 +40,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
     console.error('Error creating Circle user:', error);
-    return NextResponse.json({ error: 'Failed to create Circle user' }, { status: 500 });
+    const message = error instanceof Error ? error.message : 'Failed to create Circle user';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

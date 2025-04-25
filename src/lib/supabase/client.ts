@@ -1,8 +1,13 @@
-import { createBrowserClient } from '@supabase/ssr';
+'use client';
 
-export const createClient = () => {
-  return createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  );
-};
+import { createBrowserClient } from '@supabase/ssr';
+import { useEnvConfig } from '@/components/env/client';
+
+/**
+ * Hook to create a Supabase browser client with environment configuration
+ */
+export function useSupabaseBrowserClient() {
+  const envConfig = useEnvConfig();
+
+  return createBrowserClient(envConfig.supabaseUrl, envConfig.supabaseAnonKey);
+}
