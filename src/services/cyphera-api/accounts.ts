@@ -23,7 +23,7 @@ export class AccountsAPI extends CypheraAPI {
     accountData: Partial<AccountRequest>
   ): Promise<FullAccountResponse> {
     try {
-      const response = await fetch(`${this.baseUrl}/accounts/me`, {
+      const response = await fetch(`${this.baseUrl}/accounts`, {
         method: 'PUT',
         headers: this.getHeaders(context),
         body: JSON.stringify(accountData),
@@ -43,7 +43,7 @@ export class AccountsAPI extends CypheraAPI {
    */
   async getAccountDetails(context: UserRequestContext): Promise<FullAccountResponse> {
     try {
-      const response = await fetch(`${this.baseUrl}/accounts/me/details`, {
+      const response = await fetch(`${this.baseUrl}/accounts/details`, {
         method: 'GET',
         headers: this.getHeaders(context),
       });
@@ -66,7 +66,7 @@ export class AccountsAPI extends CypheraAPI {
     accountData: Partial<AccountOnboardingRequest>
   ): Promise<AccountMessageResponse> {
     try {
-      const response = await fetch(`${this.baseUrl}/accounts/me/onboard`, {
+      const response = await fetch(`${this.baseUrl}/accounts/onboard`, {
         method: 'POST',
         headers: this.getHeaders(context),
         body: JSON.stringify(accountData),
