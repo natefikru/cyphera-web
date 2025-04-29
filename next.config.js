@@ -1,21 +1,3 @@
-console.log('--- BUILD ENV VARIABLES ---');
-console.log(`CYPHERA_API_BASE_URL: ${process.env.CYPHERA_API_BASE_URL}`);
-console.log(`CYPHERA_API_KEY: ${process.env.CYPHERA_API_KEY ? 'Set' : 'NOT SET'}`);
-console.log(
-  `SUPABASE_SERVICE_ROLE_KEY: ${process.env.SUPABASE_SERVICE_ROLE_KEY ? 'Set' : 'NOT SET'}`
-);
-console.log(`NEXT_PUBLIC_SUPABASE_URL: ${process.env.NEXT_PUBLIC_SUPABASE_URL}`);
-console.log(
-  `NEXT_PUBLIC_SUPABASE_ANON_KEY: ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ? 'Set' : 'NOT SET'}`
-);
-console.log(
-  `NEXT_PUBLIC_CIRCLE_APP_ID: ${process.env.NEXT_PUBLIC_CIRCLE_APP_ID ? 'Set' : 'NOT SET'}`
-);
-console.log(`NEXT_PUBLIC_USDC_CONTRACT_ADDRESS: ${process.env.NEXT_PUBLIC_USDC_CONTRACT_ADDRESS}`);
-console.log(`INFURA_API_KEY: ${process.env.INFURA_API_KEY ? 'Set' : 'NOT SET'}`);
-console.log(`CYPHERA_DELEGATE_ADDRESS: ${process.env.CYPHERA_DELEGATE_ADDRESS}`);
-console.log('---------------------------');
-
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: {

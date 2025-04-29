@@ -44,12 +44,13 @@ export function AuthForm() {
   const onSubmit = async (data: FormData) => {
     setIsLoading(true);
     try {
+      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
       const { error } = isSignUp
         ? await supabase.auth.signUp({
             email: data.email,
             password: data.password,
             options: {
-              emailRedirectTo: `${window.location.origin}/auth/callback`,
+              emailRedirectTo: `${siteUrl}/auth/callback`,
             },
           })
         : await supabase.auth.signInWithPassword({
@@ -88,11 +89,12 @@ export function AuthForm() {
 
   const handleGoogleLogin = async () => {
     setIsLoading(true);
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: `${siteUrl}/auth/callback`,
         },
       });
 
