@@ -4,7 +4,7 @@
   "private": true,
   "// NOTE": "Use npm instead of pnpm for this project, especially for MetaMask private packages",
   "scripts": {
-    "dev": "WATCHPACK_POLLING=true next dev --turbo",
+    "dev": "concurrently \"npx supabase start\" \"WATCHPACK_POLLING=true next dev --turbo\"",
     "build": "NODE_OPTIONS='--no-deprecation' next build",
     "start": "NODE_OPTIONS='--no-deprecation' next start",
     "lint": "next lint",
@@ -75,6 +75,7 @@
     "@typescript-eslint/eslint-plugin": "^8.22.0",
     "@typescript-eslint/parser": "^8.22.0",
     "autoprefixer": "^10.4.17",
+    "concurrently": "^9.1.2",
     "crypto-browserify": "^3.12.1",
     "eslint": "^8.56.0",
     "eslint-config-next": "14.1.0",
@@ -84,6 +85,7 @@
     "pino-pretty": "^13.0.0",
     "postcss": "^8.4.31",
     "prettier": "^3.4.2",
+    "supabase": "^2.22.6",
     "tailwindcss": "^3.4.1",
     "typescript": "^5.3.3"
   },

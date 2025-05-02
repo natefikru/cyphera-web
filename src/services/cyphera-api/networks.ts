@@ -1,4 +1,4 @@
-import { CypheraAPI, UserRequestContext } from './api';
+import { CypheraAPI } from './api';
 import type { NetworkResponse } from '@/types/api';
 /**
  * Networks API class for handling network-related API requests
@@ -11,18 +11,45 @@ export class NetworksAPI extends CypheraAPI {
    * @returns Promise with an array of networks and their tokens
    * @throws Error if the request fails
    */
-  async getNetworksWithTokens(context: UserRequestContext): Promise<NetworkResponse[]> {
+  async getNetworksWithTokens(params: {
+    active: boolean;
+    testnet: boolean;
+  }): Promise<NetworkResponse[]> {
     try {
-      const response = await fetch(`${this.baseUrl}/networks/tokens`, {
-        method: 'GET',
-        headers: this.getHeaders(context),
-        cache: 'no-store',
-      });
+      const response = await fetch(
+        `${this.baseUrl}/networks?active=${params.active}&testnet=${params.testnet}`,
+        {
+          method: 'GET',
+          headers: this.getPublicHeaders(),
+          cache: 'no-store',
+        }
+      );
 
       const result = await this.handleResponse<{ data: NetworkResponse[] }>(response);
       return result.data;
     } catch (error) {
       console.error('Networks with tokens fetch failed:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Gets a specific network by ID
+   * @param context - The user request context
+   * @param networkId - The ID of the network to fetch
+   */
+  async getNetworkById(networkId: string): Promise<NetworkResponse> {
+    try {
+      const response = await fetch(`${this.baseUrl}/networks/${networkId}`, {
+        method: 'GET',
+        headers: this.getPublicHeaders(),
+        cache: 'no-store',
+      });
+
+      const result = await this.handleResponse<{ data: NetworkResponse }>(response);
+      return result.data;
+    } catch (error) {
+      console.error(`Network fetch failed for ID ${networkId}:`, error);
       throw error;
     }
   }

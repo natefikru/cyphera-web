@@ -1,135 +1,147 @@
-import { useState, useEffect } from 'react';
-import { Address, formatUnits } from 'viem';
+'use client';
+
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { Address, formatUnits, erc20Abi } from 'viem';
 import { useReadContract, useAccount } from 'wagmi';
 
-// The specific token contract address we want to check
-const TOKEN_CONTRACT_ADDRESS = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238';
+// Removed hardcoded TOKEN_CONTRACT_ADDRESS
 
-// ERC20 token ABI for balance checking
-const TOKEN_ABI = [
-  {
-    constant: true,
-    inputs: [{ name: 'owner', type: 'address' }],
-    name: 'balanceOf',
-    outputs: [{ name: '', type: 'uint256' }],
-    type: 'function',
-  },
-  {
-    constant: true,
-    inputs: [],
-    name: 'decimals',
-    outputs: [{ name: '', type: 'uint8' }],
-    type: 'function',
-  },
-  {
-    constant: true,
-    inputs: [],
-    name: 'symbol',
-    outputs: [{ name: '', type: 'string' }],
-    type: 'function',
-  },
-  {
-    constant: true,
-    inputs: [],
-    name: 'name',
-    outputs: [{ name: '', type: 'string' }],
-    type: 'function',
-  },
-] as const;
+interface UseTokenBalanceArgs {
+  userAddress?: Address; // Address of the wallet owner
+  tokenAddress?: Address; // Address of the ERC20 token contract
+}
 
 interface UseTokenBalanceReturn {
   balance: bigint | undefined;
   formattedBalance: string;
+  decimals: number | undefined;
   tokenSymbol: string | undefined;
   tokenName: string | undefined;
   isLoading: boolean;
-  refetch: () => void;
+  refetch: () => void; // Combined refetch for all reads
+  error: Error | null;
 }
 
 /**
- * Hook to get the balance of a specific token for a given address
- * @param address The address to check the balance for
- * @returns The token balance information
+ * Hook to get the balance and metadata of a specific ERC20 token for a given address
+ * on the currently connected network.
+ * @param userAddress The address to check the balance for
+ * @param tokenAddress The ERC20 contract address
+ * @returns The token balance and metadata
  */
-export function useTokenBalance(address?: Address): UseTokenBalanceReturn {
+export function useTokenBalance({
+  userAddress,
+  tokenAddress,
+}: UseTokenBalanceArgs): UseTokenBalanceReturn {
   const { isConnected } = useAccount();
-  const [tokenSymbol, setTokenSymbol] = useState<string | undefined>(undefined);
-  const [tokenName, setTokenName] = useState<string | undefined>(undefined);
-  const [decimals, setDecimals] = useState<number>(18); // Default to 18 decimals
+  const [error, setError] = useState<Error | null>(null);
+
+  // Determine if hook should be enabled
+  const enabled = !!userAddress && !!tokenAddress && isConnected;
 
   // Read token balance
   const {
     data: balanceData,
     isLoading: isLoadingBalance,
     refetch: refetchBalance,
+    error: balanceError,
   } = useReadContract({
-    address: TOKEN_CONTRACT_ADDRESS as Address,
-    abi: TOKEN_ABI,
+    address: tokenAddress, // Use dynamic address
+    abi: erc20Abi,
     functionName: 'balanceOf',
-    args: address ? [address] : undefined,
+    args: userAddress ? [userAddress] : undefined,
     query: {
-      enabled: !!address && isConnected,
-      refetchInterval: 30000, // Refetch every 30 seconds
+      enabled,
+      refetchInterval: 30000,
     },
   });
 
   // Read token decimals
-  const { data: decimalsData, isLoading: isLoadingDecimals } = useReadContract({
-    address: TOKEN_CONTRACT_ADDRESS as Address,
-    abi: TOKEN_ABI,
+  const {
+    data: decimalsData,
+    isLoading: isLoadingDecimals,
+    refetch: refetchDecimals,
+    error: decimalsError,
+  } = useReadContract({
+    address: tokenAddress, // Use dynamic address
+    abi: erc20Abi,
     functionName: 'decimals',
     query: {
-      enabled: isConnected,
+      enabled: !!tokenAddress && isConnected, // Only need token address and connection
     },
   });
 
   // Read token symbol
-  const { data: symbolData, isLoading: isLoadingSymbol } = useReadContract({
-    address: TOKEN_CONTRACT_ADDRESS as Address,
-    abi: TOKEN_ABI,
+  const {
+    data: symbolData,
+    isLoading: isLoadingSymbol,
+    refetch: refetchSymbol,
+    error: symbolError,
+  } = useReadContract({
+    address: tokenAddress, // Use dynamic address
+    abi: erc20Abi,
     functionName: 'symbol',
     query: {
-      enabled: isConnected,
+      enabled: !!tokenAddress && isConnected,
     },
   });
 
   // Read token name
-  const { data: nameData, isLoading: isLoadingName } = useReadContract({
-    address: TOKEN_CONTRACT_ADDRESS as Address,
-    abi: TOKEN_ABI,
+  const {
+    data: nameData,
+    isLoading: isLoadingName,
+    refetch: refetchName,
+    error: nameError,
+  } = useReadContract({
+    address: tokenAddress, // Use dynamic address
+    abi: erc20Abi,
     functionName: 'name',
     query: {
-      enabled: isConnected,
+      enabled: !!tokenAddress && isConnected,
     },
   });
 
-  // Update token metadata when data is loaded
-  useEffect(() => {
-    if (decimalsData !== undefined) {
-      setDecimals(Number(decimalsData));
-    }
-    if (symbolData !== undefined) {
-      setTokenSymbol(symbolData as string);
-    }
-    if (nameData !== undefined) {
-      setTokenName(nameData as string);
-    }
-  }, [decimalsData, symbolData, nameData]);
-
-  // Ensure balance is properly typed as bigint
-  const balance = balanceData as bigint | undefined;
-
-  // Format balance with the correct number of decimals
-  const formattedBalance = balance ? formatUnits(balance, decimals) : '0.00';
-
+  // Combine loading states
   const isLoading = isLoadingBalance || isLoadingDecimals || isLoadingSymbol || isLoadingName;
+
+  // Combine errors
+  useEffect(() => {
+    const firstError = balanceError || decimalsError || symbolError || nameError;
+    setError(firstError || null);
+    if (firstError) {
+      console.error('Token Balance Hook Error:', firstError);
+    }
+  }, [balanceError, decimalsError, symbolError, nameError]);
+
+  // Memoize derived values
+  const decimals = useMemo(
+    () => (decimalsData !== undefined ? Number(decimalsData) : undefined),
+    [decimalsData]
+  );
+  const balance = useMemo(() => balanceData as bigint | undefined, [balanceData]);
+  const formattedBalance = useMemo(() => {
+    if (balance === undefined || decimals === undefined) return '0.00';
+    return formatUnits(balance, decimals);
+  }, [balance, decimals]);
+  const tokenSymbol = useMemo(() => symbolData as string | undefined, [symbolData]);
+  const tokenName = useMemo(() => nameData as string | undefined, [nameData]);
+
+  // Combined refetch function
+  const refetch = useCallback(() => {
+    refetchBalance();
+    refetchDecimals();
+    refetchSymbol();
+    refetchName();
+  }, [refetchBalance, refetchDecimals, refetchSymbol, refetchName]);
 
   return {
     balance,
     formattedBalance,
+    decimals,
     tokenSymbol,
     tokenName,
     isLoading,
-    refetch: refetchBalance,
+    refetch,
+    error,
   };
 }

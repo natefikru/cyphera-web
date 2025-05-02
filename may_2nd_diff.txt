@@ -1,0 +1,2257 @@
+diff --git a/.gitignore b/.gitignore
+index 4175d9e..45bdb90 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -62,4 +62,5 @@ pnpm-lock.yaml
+ pnpm-lock.yaml.bak
+ pnpm-lock.yaml.bak.bak
+ 
+-.vscode
+\ No newline at end of file
++.vscode
++supabase/
+\ No newline at end of file
+diff --git a/package-lock.json b/package-lock.json
+index 43c5465..7f21665 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -70,6 +70,7 @@
+         "@typescript-eslint/eslint-plugin": "^8.22.0",
+         "@typescript-eslint/parser": "^8.22.0",
+         "autoprefixer": "^10.4.17",
++        "concurrently": "^9.1.2",
+         "crypto-browserify": "^3.12.1",
+         "eslint": "^8.56.0",
+         "eslint-config-next": "14.1.0",
+@@ -79,6 +80,7 @@
+         "pino-pretty": "^13.0.0",
+         "postcss": "^8.4.31",
+         "prettier": "^3.4.2",
++        "supabase": "^2.22.6",
+         "tailwindcss": "^3.4.1",
+         "typescript": "^5.3.3"
+       }
+@@ -1395,6 +1397,19 @@
+         "url": "https://github.com/chalk/strip-ansi?sponsor=1"
+       }
+     },
++    "node_modules/@isaacs/fs-minipass": {
++      "version": "4.0.1",
++      "resolved": "https://registry.npmjs.org/@isaacs/fs-minipass/-/fs-minipass-4.0.1.tgz",
++      "integrity": "sha512-wgm9Ehl2jpeqP3zw/7mo3kRHFp5MEDhqAdwy1fTGkHAwnkGOVsgpvQhL8B5n1qlb01jV3n/bI0ZfZp5lWA1k4w==",
++      "dev": true,
++      "license": "ISC",
++      "dependencies": {
++        "minipass": "^7.0.4"
++      },
++      "engines": {
++        "node": ">=18.0.0"
++      }
++    },
+     "node_modules/@jridgewell/gen-mapping": {
+       "version": "0.3.8",
+       "resolved": "https://registry.npmjs.org/@jridgewell/gen-mapping/-/gen-mapping-0.3.8.tgz",
+@@ -6579,6 +6594,16 @@
+         "acorn": "^6.0.0 || ^7.0.0 || ^8.0.0"
+       }
+     },
++    "node_modules/agent-base": {
++      "version": "7.1.3",
++      "resolved": "https://registry.npmjs.org/agent-base/-/agent-base-7.1.3.tgz",
++      "integrity": "sha512-jRR5wdylq8CkOe6hei19GGZnxM6rBGwFl3Bg0YItGDimvjGtAvdZk4Pu6Cl4u4Igsws4a1fd1Vq3ezrhn4KmFw==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">= 14"
++      }
++    },
+     "node_modules/ajv": {
+       "version": "6.12.6",
+       "resolved": "https://registry.npmjs.org/ajv/-/ajv-6.12.6.tgz",
+@@ -7070,6 +7095,23 @@
+         "node": "*"
+       }
+     },
++    "node_modules/bin-links": {
++      "version": "5.0.0",
++      "resolved": "https://registry.npmjs.org/bin-links/-/bin-links-5.0.0.tgz",
++      "integrity": "sha512-sdleLVfCjBtgO5cNjA2HVRvWBJAHs4zwenaCPMNJAJU0yNxpzj80IpjOIimkpkr+mhlA+how5poQtt53PygbHA==",
++      "dev": true,
++      "license": "ISC",
++      "dependencies": {
++        "cmd-shim": "^7.0.0",
++        "npm-normalize-package-bin": "^4.0.0",
++        "proc-log": "^5.0.0",
++        "read-cmd-shim": "^5.0.0",
++        "write-file-atomic": "^6.0.0"
++      },
++      "engines": {
++        "node": "^18.17.0 || >=20.5.0"
++      }
++    },
+     "node_modules/binary-extensions": {
+       "version": "2.3.0",
+       "resolved": "https://registry.npmjs.org/binary-extensions/-/binary-extensions-2.3.0.tgz",
+@@ -7563,6 +7605,16 @@
+         "node": ">= 6"
+       }
+     },
++    "node_modules/chownr": {
++      "version": "3.0.0",
++      "resolved": "https://registry.npmjs.org/chownr/-/chownr-3.0.0.tgz",
++      "integrity": "sha512-+IxzY9BZOQd/XuYPRmrvEVjF/nqj5kgT4kEq7VofrDoM1MxoRjEWkrCC3EtLi59TVawxTAn+orJwFQcrqEN1+g==",
++      "dev": true,
++      "license": "BlueOak-1.0.0",
++      "engines": {
++        "node": ">=18"
++      }
++    },
+     "node_modules/cipher-base": {
+       "version": "1.0.6",
+       "resolved": "https://registry.npmjs.org/cipher-base/-/cipher-base-1.0.6.tgz",
+@@ -7789,6 +7841,16 @@
+         "node": ">=6"
+       }
+     },
++    "node_modules/cmd-shim": {
++      "version": "7.0.0",
++      "resolved": "https://registry.npmjs.org/cmd-shim/-/cmd-shim-7.0.0.tgz",
++      "integrity": "sha512-rtpaCbr164TPPh+zFdkWpCyZuKkjpAzODfaZCf/SVJZzJN+4bHQb/LP3Jzq5/+84um3XXY8r548XiWKSborwVw==",
++      "dev": true,
++      "license": "ISC",
++      "engines": {
++        "node": "^18.17.0 || >=20.5.0"
++      }
++    },
+     "node_modules/cmdk": {
+       "version": "1.1.1",
+       "resolved": "https://registry.npmjs.org/cmdk/-/cmdk-1.1.1.tgz",
+@@ -7847,6 +7909,94 @@
+       "dev": true,
+       "license": "MIT"
+     },
++    "node_modules/concurrently": {
++      "version": "9.1.2",
++      "resolved": "https://registry.npmjs.org/concurrently/-/concurrently-9.1.2.tgz",
++      "integrity": "sha512-H9MWcoPsYddwbOGM6difjVwVZHl63nwMEwDJG/L7VGtuaJhb12h2caPG2tVPWs7emuYix252iGfqOyrz1GczTQ==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "chalk": "^4.1.2",
++        "lodash": "^4.17.21",
++        "rxjs": "^7.8.1",
++        "shell-quote": "^1.8.1",
++        "supports-color": "^8.1.1",
++        "tree-kill": "^1.2.2",
++        "yargs": "^17.7.2"
++      },
++      "bin": {
++        "conc": "dist/bin/concurrently.js",
++        "concurrently": "dist/bin/concurrently.js"
++      },
++      "engines": {
++        "node": ">=18"
++      },
++      "funding": {
++        "url": "https://github.com/open-cli-tools/concurrently?sponsor=1"
++      }
++    },
++    "node_modules/concurrently/node_modules/ansi-styles": {
++      "version": "4.3.0",
++      "resolved": "https://registry.npmjs.org/ansi-styles/-/ansi-styles-4.3.0.tgz",
++      "integrity": "sha512-zbB9rCJAT1rbjiVDb2hqKFHNYLxgtk8NURxZ3IZwD3F6NtxbXZQCnnSi1Lkx+IDohdPlFp222wVALIheZJQSEg==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "color-convert": "^2.0.1"
++      },
++      "engines": {
++        "node": ">=8"
++      },
++      "funding": {
++        "url": "https://github.com/chalk/ansi-styles?sponsor=1"
++      }
++    },
++    "node_modules/concurrently/node_modules/chalk": {
++      "version": "4.1.2",
++      "resolved": "https://registry.npmjs.org/chalk/-/chalk-4.1.2.tgz",
++      "integrity": "sha512-oKnbhFyRIXpUuez8iBMmyEa4nbj4IOQyuhc/wy9kY7/WVPcwIO9VA668Pu8RkO7+0G76SLROeyw9CpQ061i4mA==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "ansi-styles": "^4.1.0",
++        "supports-color": "^7.1.0"
++      },
++      "engines": {
++        "node": ">=10"
++      },
++      "funding": {
++        "url": "https://github.com/chalk/chalk?sponsor=1"
++      }
++    },
++    "node_modules/concurrently/node_modules/chalk/node_modules/supports-color": {
++      "version": "7.2.0",
++      "resolved": "https://registry.npmjs.org/supports-color/-/supports-color-7.2.0.tgz",
++      "integrity": "sha512-qpCAvRl9stuOHveKsn7HncJRvv501qIacKzQlO/+Lwxc9+0q2wLyv4Dfvt80/DPn2pqOBsJdDiogXGR9+OvwRw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "has-flag": "^4.0.0"
++      },
++      "engines": {
++        "node": ">=8"
++      }
++    },
++    "node_modules/concurrently/node_modules/supports-color": {
++      "version": "8.1.1",
++      "resolved": "https://registry.npmjs.org/supports-color/-/supports-color-8.1.1.tgz",
++      "integrity": "sha512-MpUEN2OodtUzxvKQl72cUF7RQ5EiHsGvSsVG0ia9c5RbWGL2CI4C7EpPS8UTBIplnlzZiNuV56w+FuNxy3ty2Q==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "has-flag": "^4.0.0"
++      },
++      "engines": {
++        "node": ">=10"
++      },
++      "funding": {
++        "url": "https://github.com/chalk/supports-color?sponsor=1"
++      }
++    },
+     "node_modules/convert-source-map": {
+       "version": "1.9.0",
+       "resolved": "https://registry.npmjs.org/convert-source-map/-/convert-source-map-1.9.0.tgz",
+@@ -10507,6 +10657,20 @@
+       "integrity": "sha512-Pysuw9XpUq5dVc/2SMHpuTY01RFl8fttgcyunjL7eEMhGM3cI4eOmiCycJDVCo/7O7ClfQD3SaI6ftDzqOXYMA==",
+       "license": "MIT"
+     },
++    "node_modules/https-proxy-agent": {
++      "version": "7.0.6",
++      "resolved": "https://registry.npmjs.org/https-proxy-agent/-/https-proxy-agent-7.0.6.tgz",
++      "integrity": "sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "agent-base": "^7.1.2",
++        "debug": "4"
++      },
++      "engines": {
++        "node": ">= 14"
++      }
++    },
+     "node_modules/human-signals": {
+       "version": "2.1.0",
+       "resolved": "https://registry.npmjs.org/human-signals/-/human-signals-2.1.0.tgz",
+@@ -11839,6 +12003,13 @@
+         "url": "https://github.com/sponsors/sindresorhus"
+       }
+     },
++    "node_modules/lodash": {
++      "version": "4.17.21",
++      "resolved": "https://registry.npmjs.org/lodash/-/lodash-4.17.21.tgz",
++      "integrity": "sha512-v2kDEe57lecTulaDIuNTPy3Ry4gLGJ6Z1O3vE1krgXZNrsQ+LFTGHVxVjcXPs17LhbZVGedAJv8XZ1tvj5FvSg==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/lodash.camelcase": {
+       "version": "4.3.0",
+       "resolved": "https://registry.npmjs.org/lodash.camelcase/-/lodash.camelcase-4.3.0.tgz",
+@@ -12229,6 +12400,19 @@
+         "node": ">=16 || 14 >=14.17"
+       }
+     },
++    "node_modules/minizlib": {
++      "version": "3.0.2",
++      "resolved": "https://registry.npmjs.org/minizlib/-/minizlib-3.0.2.tgz",
++      "integrity": "sha512-oG62iEk+CYt5Xj2YqI5Xi9xWUeZhDI8jjQmC5oThVH5JGCTgIjr7ciJDzC7MBzYd//WvR1OTmP5Q38Q8ShQtVA==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "minipass": "^7.1.2"
++      },
++      "engines": {
++        "node": ">= 18"
++      }
++    },
+     "node_modules/mipd": {
+       "version": "0.0.7",
+       "resolved": "https://registry.npmjs.org/mipd/-/mipd-0.0.7.tgz",
+@@ -12248,6 +12432,22 @@
+         }
+       }
+     },
++    "node_modules/mkdirp": {
++      "version": "3.0.1",
++      "resolved": "https://registry.npmjs.org/mkdirp/-/mkdirp-3.0.1.tgz",
++      "integrity": "sha512-+NsyUUAZDmo6YVHzL/stxSu3t9YS1iljliy3BSDrXJ/dkn1KYdmtZODGGjLcc9XLgVVpH4KshHB8XmZgMhaBXg==",
++      "dev": true,
++      "license": "MIT",
++      "bin": {
++        "mkdirp": "dist/cjs/src/bin.js"
++      },
++      "engines": {
++        "node": ">=10"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/isaacs"
++      }
++    },
+     "node_modules/motion": {
+       "version": "10.16.2",
+       "resolved": "https://registry.npmjs.org/motion/-/motion-10.16.2.tgz",
+@@ -12490,6 +12690,16 @@
+         "node": ">=0.10.0"
+       }
+     },
++    "node_modules/npm-normalize-package-bin": {
++      "version": "4.0.0",
++      "resolved": "https://registry.npmjs.org/npm-normalize-package-bin/-/npm-normalize-package-bin-4.0.0.tgz",
++      "integrity": "sha512-TZKxPvItzai9kN9H/TkmCtx/ZN/hvr3vUycjlfmH0ootY9yFBzNOpiXAdIn1Iteqsvk4lQn6B5PTrt+n6h8k/w==",
++      "dev": true,
++      "license": "ISC",
++      "engines": {
++        "node": "^18.17.0 || >=20.5.0"
++      }
++    },
+     "node_modules/npm-run-path": {
+       "version": "4.0.1",
+       "resolved": "https://registry.npmjs.org/npm-run-path/-/npm-run-path-4.0.1.tgz",
+@@ -13427,6 +13637,16 @@
+         "url": "https://github.com/prettier/prettier?sponsor=1"
+       }
+     },
++    "node_modules/proc-log": {
++      "version": "5.0.0",
++      "resolved": "https://registry.npmjs.org/proc-log/-/proc-log-5.0.0.tgz",
++      "integrity": "sha512-Azwzvl90HaF0aCz1JrDdXQykFakSSNPaPoiZ9fm5qJIMHioDZEi7OAdRwSm6rSoPtY3Qutnm3L7ogmg3dc+wbQ==",
++      "dev": true,
++      "license": "ISC",
++      "engines": {
++        "node": "^18.17.0 || >=20.5.0"
++      }
++    },
+     "node_modules/process-nextick-args": {
+       "version": "2.0.1",
+       "resolved": "https://registry.npmjs.org/process-nextick-args/-/process-nextick-args-2.0.1.tgz",
+@@ -13984,6 +14204,16 @@
+         "node": ">=0.10.0"
+       }
+     },
++    "node_modules/read-cmd-shim": {
++      "version": "5.0.0",
++      "resolved": "https://registry.npmjs.org/read-cmd-shim/-/read-cmd-shim-5.0.0.tgz",
++      "integrity": "sha512-SEbJV7tohp3DAAILbEMPXavBjAnMN0tVnh4+9G8ihV4Pq3HYF9h8QNez9zkJ1ILkv9G2BjdzwctznGZXgu/HGw==",
++      "dev": true,
++      "license": "ISC",
++      "engines": {
++        "node": "^18.17.0 || >=20.5.0"
++      }
++    },
+     "node_modules/readable-stream": {
+       "version": "3.6.2",
+       "resolved": "https://registry.npmjs.org/readable-stream/-/readable-stream-3.6.2.tgz",
+@@ -14286,6 +14516,16 @@
+         "queue-microtask": "^1.2.2"
+       }
+     },
++    "node_modules/rxjs": {
++      "version": "7.8.2",
++      "resolved": "https://registry.npmjs.org/rxjs/-/rxjs-7.8.2.tgz",
++      "integrity": "sha512-dhKf903U/PQZY6boNNtAGdWbG85WAbjT/1xYoZIC7FAY0yWapOBQVsVrDl58W86//e1VpMNBtRV4MaXfdMySFA==",
++      "dev": true,
++      "license": "Apache-2.0",
++      "dependencies": {
++        "tslib": "^2.1.0"
++      }
++    },
+     "node_modules/safe-array-concat": {
+       "version": "1.1.3",
+       "resolved": "https://registry.npmjs.org/safe-array-concat/-/safe-array-concat-1.1.3.tgz",
+@@ -14509,6 +14749,19 @@
+         "node": ">=8"
+       }
+     },
++    "node_modules/shell-quote": {
++      "version": "1.8.2",
++      "resolved": "https://registry.npmjs.org/shell-quote/-/shell-quote-1.8.2.tgz",
++      "integrity": "sha512-AzqKpGKjrj7EM6rKVQEPpB288oCfnrEIuyoT9cyF4nmGa7V8Zk6f7RRqYisX8X9m+Q7bd632aZW4ky7EhbQztA==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">= 0.4"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/ljharb"
++      }
++    },
+     "node_modules/side-channel": {
+       "version": "1.1.0",
+       "resolved": "https://registry.npmjs.org/side-channel/-/side-channel-1.1.0.tgz",
+@@ -15128,6 +15381,26 @@
+         "node": ">= 6"
+       }
+     },
++    "node_modules/supabase": {
++      "version": "2.22.6",
++      "resolved": "https://registry.npmjs.org/supabase/-/supabase-2.22.6.tgz",
++      "integrity": "sha512-W/A5JlKqrp0pxSaFRYwlWpk+aCql9xUp1ZeLVarRVtqsT6QPLqLsLPIwES0005lQKS3QBbdWDgYThEStPM1kxQ==",
++      "dev": true,
++      "hasInstallScript": true,
++      "license": "MIT",
++      "dependencies": {
++        "bin-links": "^5.0.0",
++        "https-proxy-agent": "^7.0.2",
++        "node-fetch": "^3.3.2",
++        "tar": "7.4.3"
++      },
++      "bin": {
++        "supabase": "bin/supabase"
++      },
++      "engines": {
++        "npm": ">=8"
++      }
++    },
+     "node_modules/superstruct": {
+       "version": "1.0.4",
+       "resolved": "https://registry.npmjs.org/superstruct/-/superstruct-1.0.4.tgz",
+@@ -15254,6 +15527,24 @@
+         }
+       }
+     },
++    "node_modules/tar": {
++      "version": "7.4.3",
++      "resolved": "https://registry.npmjs.org/tar/-/tar-7.4.3.tgz",
++      "integrity": "sha512-5S7Va8hKfV7W5U6g3aYxXmlPoZVAwUMy9AOKyF2fVuZa2UD3qZjg578OrLRt8PcNN1PleVaL/5/yYATNL0ICUw==",
++      "dev": true,
++      "license": "ISC",
++      "dependencies": {
++        "@isaacs/fs-minipass": "^4.0.0",
++        "chownr": "^3.0.0",
++        "minipass": "^7.1.2",
++        "minizlib": "^3.0.1",
++        "mkdirp": "^3.0.1",
++        "yallist": "^5.0.0"
++      },
++      "engines": {
++        "node": ">=18"
++      }
++    },
+     "node_modules/text-encoding-utf-8": {
+       "version": "1.0.2",
+       "resolved": "https://registry.npmjs.org/text-encoding-utf-8/-/text-encoding-utf-8-1.0.2.tgz",
+@@ -15363,6 +15654,16 @@
+       "integrity": "sha512-N3WMsuqV66lT30CrXNbEjx4GEwlow3v6rr4mCcv6prnfwhS01rkgyFdjPNBYd9br7LpXV1+Emh01fHnq2Gdgrw==",
+       "license": "MIT"
+     },
++    "node_modules/tree-kill": {
++      "version": "1.2.2",
++      "resolved": "https://registry.npmjs.org/tree-kill/-/tree-kill-1.2.2.tgz",
++      "integrity": "sha512-L0Orpi8qGpRG//Nd+H90vFB+3iHnue1zSSGmNOOCh1GLJ7rUKVwV2HvijphGQS2UmhUZewS9VgvxYIdgr+fG1A==",
++      "dev": true,
++      "license": "MIT",
++      "bin": {
++        "tree-kill": "cli.js"
++      }
++    },
+     "node_modules/ts-api-utils": {
+       "version": "2.1.0",
+       "resolved": "https://registry.npmjs.org/ts-api-utils/-/ts-api-utils-2.1.0.tgz",
+@@ -16421,6 +16722,33 @@
+       "integrity": "sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==",
+       "license": "ISC"
+     },
++    "node_modules/write-file-atomic": {
++      "version": "6.0.0",
++      "resolved": "https://registry.npmjs.org/write-file-atomic/-/write-file-atomic-6.0.0.tgz",
++      "integrity": "sha512-GmqrO8WJ1NuzJ2DrziEI2o57jKAVIQNf8a18W3nCYU3H7PNWqCCVTeH6/NQE93CIllIgQS98rrmVkYgTX9fFJQ==",
++      "dev": true,
++      "license": "ISC",
++      "dependencies": {
++        "imurmurhash": "^0.1.4",
++        "signal-exit": "^4.0.1"
++      },
++      "engines": {
++        "node": "^18.17.0 || >=20.5.0"
++      }
++    },
++    "node_modules/write-file-atomic/node_modules/signal-exit": {
++      "version": "4.1.0",
++      "resolved": "https://registry.npmjs.org/signal-exit/-/signal-exit-4.1.0.tgz",
++      "integrity": "sha512-bzyZ1e88w9O1iNJbKnOlvYTrWPDl46O1bG0D3XInv+9tkPrxrN8jUUTiFlDkkmKWgn1M6CfIA13SuGqOa9Korw==",
++      "dev": true,
++      "license": "ISC",
++      "engines": {
++        "node": ">=14"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/isaacs"
++      }
++    },
+     "node_modules/ws": {
+       "version": "8.18.1",
+       "resolved": "https://registry.npmjs.org/ws/-/ws-8.18.1.tgz",
+@@ -16467,6 +16795,16 @@
+         "node": ">=10"
+       }
+     },
++    "node_modules/yallist": {
++      "version": "5.0.0",
++      "resolved": "https://registry.npmjs.org/yallist/-/yallist-5.0.0.tgz",
++      "integrity": "sha512-YgvUTfwqyc7UXVMrB+SImsVYSmTS8X/tSrtdNZMImM+n7+QTriRXyXim0mBrTXNeqzVF0KWGgHPeiyViFFrNDw==",
++      "dev": true,
++      "license": "BlueOak-1.0.0",
++      "engines": {
++        "node": ">=18"
++      }
++    },
+     "node_modules/yaml": {
+       "version": "2.7.1",
+       "resolved": "https://registry.npmjs.org/yaml/-/yaml-2.7.1.tgz",
+diff --git a/package.json b/package.json
+index 661ab1d..6488393 100644
+--- a/package.json
++++ b/package.json
+@@ -4,7 +4,7 @@
+   "private": true,
+   "// NOTE": "Use npm instead of pnpm for this project, especially for MetaMask private packages",
+   "scripts": {
+-    "dev": "WATCHPACK_POLLING=true next dev --turbo",
++    "dev": "concurrently \"npx supabase start\" \"WATCHPACK_POLLING=true next dev --turbo\"",
+     "build": "NODE_OPTIONS='--no-deprecation' next build",
+     "start": "NODE_OPTIONS='--no-deprecation' next start",
+     "lint": "next lint",
+@@ -75,6 +75,7 @@
+     "@typescript-eslint/eslint-plugin": "^8.22.0",
+     "@typescript-eslint/parser": "^8.22.0",
+     "autoprefixer": "^10.4.17",
++    "concurrently": "^9.1.2",
+     "crypto-browserify": "^3.12.1",
+     "eslint": "^8.56.0",
+     "eslint-config-next": "14.1.0",
+@@ -84,6 +85,7 @@
+     "pino-pretty": "^13.0.0",
+     "postcss": "^8.4.31",
+     "prettier": "^3.4.2",
++    "supabase": "^2.22.6",
+     "tailwindcss": "^3.4.1",
+     "typescript": "^5.3.3"
+   },
+diff --git a/src/app/api/networks/route.ts b/src/app/api/networks/route.ts
+index 875b384..b1d3db1 100644
+--- a/src/app/api/networks/route.ts
++++ b/src/app/api/networks/route.ts
+@@ -1,26 +1,39 @@
+-import { NextResponse } from 'next/server';
+-import { requireAuth } from '@/lib/auth/require-auth';
+-import { getAPIContext } from '@/lib/cyphera-api/server-api';
++import { NextRequest, NextResponse } from 'next/server';
++import { NetworksAPI } from '@/services/cyphera-api/networks';
+ 
+ /**
+- * GET handler for networks endpoint
+- * Fetches all networks with their tokens from the API
++ * GET handler for public networks endpoint
++ * Fetches networks with filtering options (active, testnet)
+  */
+-export async function GET() {
++export async function GET(request: NextRequest) {
+   try {
+-    // Verify user is authenticated
+-    await requireAuth();
++    // Instantiate the NetworksAPI service
++    const networksApi = new NetworksAPI();
+ 
+-    // Get API client and user context
+-    const { api, userContext } = await getAPIContext();
+-    // Pass userContext to the API call
+-    const networks = await api.networks.getNetworksWithTokens(userContext);
++    // Get query parameters
++    const { searchParams } = new URL(request.url);
++    const testnetParam = searchParams.get('testnet');
++
++    // Parse boolean params (defaulting to fetch all if params not provided or invalid)
++    const isActive = true;
++    const isTestnet = testnetParam === 'false';
++
++    // Prepare params for the API call
++    const apiParams = {
++      active: isActive,
++      testnet: isTestnet,
++    };
++
++    // Call the public API method
++    const networks = await networksApi.getNetworksWithTokens(apiParams);
+ 
+     // Return networks as JSON
++    // Wrap in { data: ... } to match expected backend structure if needed by frontend
++    // Assuming handleResponse in CypheraAPI already returns { data: ... }
+     return NextResponse.json(networks);
+-  } catch (error: any) {
+-    console.error('Networks API error:', error);
+ 
++  } catch (error: any) {
++    console.error('Public Networks API route error:', error);
+     return NextResponse.json(
+       { error: error.message || 'Failed to fetch networks' },
+       { status: 500 }
+diff --git a/src/app/api/rpc-proxy/route.ts b/src/app/api/rpc-proxy/route.ts
+deleted file mode 100644
+index 6271744..0000000
+--- a/src/app/api/rpc-proxy/route.ts
++++ /dev/null
+@@ -1,65 +0,0 @@
+-import { NextResponse } from 'next/server';
+-import type { NextRequest } from 'next/server';
+-
+-// Ensure this is treated as a dynamic route
+-export const dynamic = 'force-dynamic';
+-
+-// The actual Infura RPC endpoint URL for Sepolia
+-const INFURA_API_KEY = process.env.INFURA_API_KEY;
+-const SEPOLIA_RPC_URL = `https://sepolia.infura.io/v3/${INFURA_API_KEY}`;
+-
+-export async function POST(request: NextRequest) {
+-  if (!INFURA_API_KEY) {
+-    console.error('INFURA_API_KEY is not set in environment variables.');
+-    return NextResponse.json(
+-      { error: 'Server configuration error: INFURA_API_KEY is missing.' },
+-      { status: 500 }
+-    );
+-  }
+-
+-  try {
+-    // Read the raw JSON-RPC request body from the client
+-    const requestBody = await request.json();
+-
+-    // Forward the request to the actual Infura endpoint
+-    const infuraResponse = await fetch(SEPOLIA_RPC_URL, {
+-      method: 'POST',
+-      headers: {
+-        'Content-Type': 'application/json',
+-        // Forward any other relevant headers if necessary,
+-        // but avoid forwarding auth headers meant for *your* API.
+-      },
+-      body: JSON.stringify(requestBody),
+-    });
+-
+-    // Check if the fetch itself failed (network error, etc.)
+-    if (!infuraResponse.ok) {
+-      // Try to get error details from Infura's response if possible
+-      let errorBody = 'Failed to fetch from Infura RPC endpoint.';
+-      try {
+-        errorBody = await infuraResponse.text(); // Use text() as it might not be JSON
+-      } catch {
+-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+-        // Ignore parsing error, stick with the generic message
+-      }
+-      console.error(`Infura request failed with status ${infuraResponse.status}: ${errorBody}`);
+-      return NextResponse.json(
+-        { error: `Upstream RPC error: ${infuraResponse.statusText}`, details: errorBody },
+-        { status: infuraResponse.status } // Return Infura's status code
+-      );
+-    }
+-
+-    // Parse the JSON response from Infura
+-    const infuraResponseBody = await infuraResponse.json();
+-
+-    // Send the Infura response back to the client
+-    return NextResponse.json(infuraResponseBody);
+-  } catch (error) {
+-    console.error('Error processing RPC request:', error);
+-    const errorMessage = error instanceof Error ? error.message : 'Internal server error';
+-    return NextResponse.json(
+-      { error: 'Internal server error processing RPC request', details: errorMessage },
+-      { status: 500 }
+-    );
+-  }
+-}
+diff --git a/src/app/transactions/page.tsx b/src/app/transactions/page.tsx
+index fd1f955..510b8c9 100644
+--- a/src/app/transactions/page.tsx
++++ b/src/app/transactions/page.tsx
+@@ -20,8 +20,10 @@ import { getAPIContext } from '@/lib/cyphera-api/server-api';
+ import { format } from 'date-fns';
+ import { Badge } from '@/components/ui/badge';
+ import { TransactionsPagination } from '@/components/transactions/transactions-pagination';
+-import { SubscriptionEventType } from '@/types/api';
++import { SubscriptionEventType, NetworkResponse } from '@/types/api';
+ import { requireAuth } from '@/lib/auth/require-auth';
++import { NetworksAPI } from '@/services/cyphera-api/networks';
++import { generateExplorerLink } from '@/lib/utils/explorers';
+ 
+ export const dynamic = 'force-dynamic'; // Opt out of static rendering
+ 
+@@ -43,13 +45,29 @@ async function getTransactions(page: number = 1) {
+   };
+ }
+ 
++async function getNetworks(): Promise<NetworkResponse[]> {
++  try {
++    const networksApi = new NetworksAPI();
++    const networks = await networksApi.getNetworksWithTokens({ active: true, testnet: true });
++    return networks;
++  } catch (error) {
++    console.error("Failed to fetch networks for explorer links:", error);
++    return [];
++  }
++}
++
+ export default async function TransactionsPage({
+   searchParams,
+ }: {
+   searchParams: { page?: string };
+ }) {
+   const currentPage = Number(searchParams.page) || 1;
+-  const { transactions, hasMore, total } = await getTransactions(currentPage);
++  const [transactionsData, networks] = await Promise.all([
++    getTransactions(currentPage),
++    getNetworks(),
++  ]);
++
++  const { transactions, hasMore, total } = transactionsData;
+ 
+   const startItem = total === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
+   const endItem = Math.min(currentPage * ITEMS_PER_PAGE, total);
+@@ -80,28 +98,6 @@ export default async function TransactionsPage({
+     }
+   }
+ 
+-  function getEtherscanLink(transactionHash: string | null, chainId: number): string | null {
+-    if (!transactionHash) return null;
+-
+-    // Determine the correct Etherscan domain based on the chain ID
+-    let domain = 'etherscan.io';
+-    if (chainId === 11155111) {
+-      domain = 'sepolia.etherscan.io';
+-    } else if (chainId === 5) {
+-      domain = 'goerli.etherscan.io';
+-    } else if (chainId === 80001) {
+-      return `https://mumbai.polygonscan.com/tx/${transactionHash}`;
+-    } else if (chainId === 137) {
+-      return `https://polygonscan.com/tx/${transactionHash}`;
+-    } else if (chainId !== 1) {
+-      // Not mainnet, sepolia, goerli, polygon or mumbai - check if it's an EVM chain
+-      // For other testnets, we'd have to add specific domains
+-      return null;
+-    }
+-
+-    return `https://${domain}/tx/${transactionHash}`;
+-  }
+-
+   return (
+     <div className="flex h-screen bg-white dark:bg-neutral-900">
+       <MainSidebar />
+@@ -132,87 +128,94 @@ export default async function TransactionsPage({
+                 </TableRow>
+               </TableHeader>
+               <TableBody>
+-                {transactions.map((transaction) => (
+-                  <TableRow key={transaction.id}>
+-                    <TableCell>
+-                      {transaction.transaction_hash ? (
+-                        <a
+-                          href={
+-                            getEtherscanLink(transaction.transaction_hash, transaction.chain_id) ||
+-                            '#'
+-                          }
+-                          target="_blank"
+-                          rel="noopener noreferrer"
+-                          className="flex items-center text-blue-600 hover:underline"
+-                        >
+-                          <span className="text-sm truncate max-w-[120px]">
+-                            {transaction.transaction_hash.substring(0, 8)}...
+-                            {transaction.transaction_hash.substring(
+-                              transaction.transaction_hash.length - 6
+-                            )}
++                {transactions.map((transaction) => {
++                  const explorerLink = generateExplorerLink(
++                    networks,
++                    transaction.chain_id,
++                    'tx',
++                    transaction.transaction_hash
++                  );
++
++                  return (
++                    <TableRow key={transaction.id}>
++                      <TableCell>
++                        {transaction.transaction_hash ? (
++                          <a
++                            href={explorerLink || '#'}
++                            target="_blank"
++                            rel="noopener noreferrer"
++                            className={`flex items-center ${explorerLink ? 'text-blue-600 hover:underline' : 'text-muted-foreground cursor-not-allowed'}`}
++                            title={explorerLink ? 'View on explorer' : 'Explorer link unavailable'}
++                          >
++                            <span className="text-sm truncate max-w-[120px]">
++                              {transaction.transaction_hash.substring(0, 8)}...
++                              {transaction.transaction_hash.substring(
++                                transaction.transaction_hash.length - 6
++                              )}
++                            </span>
++                            {explorerLink && <ExternalLink className="h-3 w-3 ml-1" />}
++                          </a>
++                        ) : (
++                          <span className="text-sm text-muted-foreground">No transaction</span>
++                        )}
++                        {transaction.error_message && (
++                          <div className="text-xs text-red-500 mt-1">
++                            Error: {transaction.error_message}
++                          </div>
++                        )}
++                      </TableCell>
++                      <TableCell>
++                        <Badge className={getEventTypeColor(transaction.event_type)}>
++                          {getEventTypeLabel(transaction.event_type)}
++                        </Badge>
++                      </TableCell>
++                      <TableCell>
++                        <div className="flex items-center gap-1">
++                          <Calendar className="h-3 w-3" />
++                          <span className="text-sm">
++                            {format(new Date(transaction.occurred_at), 'MMM d, yyyy HH:mm')}
++                          </span>
++                        </div>
++                      </TableCell>
++                      <TableCell>
++                        <div className="flex flex-col">
++                          <span className="font-medium">
++                            {transaction.customer_name || 'Unknown'}
++                          </span>
++                          <span className="text-sm text-muted-foreground">
++                            {transaction.customer_email || 'No email'}
+                           </span>
+-                          <ExternalLink className="h-3 w-3 ml-1" />
+-                        </a>
+-                      ) : (
+-                        <span className="text-sm text-muted-foreground">No transaction</span>
+-                      )}
+-                      {transaction.error_message && (
+-                        <div className="text-xs text-red-500 mt-1">
+-                          Error: {transaction.error_message}
+                         </div>
+-                      )}
+-                    </TableCell>
+-                    <TableCell>
+-                      <Badge className={getEventTypeColor(transaction.event_type)}>
+-                        {getEventTypeLabel(transaction.event_type)}
+-                      </Badge>
+-                    </TableCell>
+-                    <TableCell>
+-                      <div className="flex items-center gap-1">
+-                        <Calendar className="h-3 w-3" />
+-                        <span className="text-sm">
+-                          {format(new Date(transaction.occurred_at), 'MMM d, yyyy HH:mm')}
+-                        </span>
+-                      </div>
+-                    </TableCell>
+-                    <TableCell>
+-                      <div className="flex flex-col">
+-                        <span className="font-medium">
+-                          {transaction.customer_name || 'Unknown'}
+-                        </span>
+-                        <span className="text-sm text-muted-foreground">
+-                          {transaction.customer_email || 'No email'}
+-                        </span>
+-                      </div>
+-                    </TableCell>
+-                    <TableCell>
+-                      <div className="flex flex-col">
+-                        <span className="font-medium">{transaction.product_name}</span>
+-                        <span className="text-sm text-muted-foreground">
+-                          {transaction.token_symbol} on {transaction.network_name}
+-                        </span>
+-                      </div>
+-                    </TableCell>
+-                    <TableCell className="text-right font-medium">
+-                      ${(transaction.amount_in_cents / 100).toFixed(2)}
+-                    </TableCell>
+-                    <TableCell>
+-                      <DropdownMenu>
+-                        <DropdownMenuTrigger asChild>
+-                          <Button variant="ghost" size="icon" className="h-8 w-8">
+-                            <MoreHorizontal className="h-4 w-4" />
+-                          </Button>
+-                        </DropdownMenuTrigger>
+-                        <DropdownMenuContent align="end">
+-                          <DropdownMenuItem>View Details</DropdownMenuItem>
+-                          {transaction.event_type === 'redeemed' && (
+-                            <DropdownMenuItem>Issue Refund</DropdownMenuItem>
+-                          )}
+-                        </DropdownMenuContent>
+-                      </DropdownMenu>
+-                    </TableCell>
+-                  </TableRow>
+-                ))}
++                      </TableCell>
++                      <TableCell>
++                        <div className="flex flex-col">
++                          <span className="font-medium">{transaction.product_name}</span>
++                          <span className="text-sm text-muted-foreground">
++                            {transaction.token_symbol} on {transaction.network_name}
++                          </span>
++                        </div>
++                      </TableCell>
++                      <TableCell className="text-right font-medium">
++                        ${(transaction.amount_in_cents / 100).toFixed(2)}
++                      </TableCell>
++                      <TableCell>
++                        <DropdownMenu>
++                          <DropdownMenuTrigger asChild>
++                            <Button variant="ghost" size="icon" className="h-8 w-8">
++                              <MoreHorizontal className="h-4 w-4" />
++                            </Button>
++                          </DropdownMenuTrigger>
++                          <DropdownMenuContent align="end">
++                            <DropdownMenuItem>View Details</DropdownMenuItem>
++                            {transaction.event_type === 'redeemed' && (
++                              <DropdownMenuItem>Issue Refund</DropdownMenuItem>
++                            )}
++                          </DropdownMenuContent>
++                        </DropdownMenu>
++                      </TableCell>
++                    </TableRow>
++                  );
++                })}
+               </TableBody>
+             </Table>
+           </div>
+@@ -225,7 +228,6 @@ export default async function TransactionsPage({
+           ) : null}
+         </div>
+ 
+-        {/* Only show pagination when we have transactions */}
+         {transactions.length > 0 && total > 0 && (
+           <div className="container mx-auto px-8 pb-8">
+             <TransactionsPagination
+diff --git a/src/components/onboarding/onboarding-form.tsx b/src/components/onboarding/onboarding-form.tsx
+index d8e7570..a4be2cc 100644
+--- a/src/components/onboarding/onboarding-form.tsx
++++ b/src/components/onboarding/onboarding-form.tsx
+@@ -401,7 +401,7 @@ export function OnboardingForm() {
+                         />
+                       </FormControl>
+                       <FormDescription className="flex flex-col gap-1">
+-                        <span>Your Ethereum wallet address for receiving payments</span>
++                        <span>Your Wallet address for receiving payments</span>
+                         <span className="text-xs text-muted-foreground">
+                           Must start with &ldquo;0x&rdquo; followed by 40 hexadecimal characters
+                         </span>
+diff --git a/src/components/providers/web3-provider.tsx b/src/components/providers/web3-provider.tsx
+index 2590d74..cbe9e8b 100644
+--- a/src/components/providers/web3-provider.tsx
++++ b/src/components/providers/web3-provider.tsx
+@@ -1,25 +1,20 @@
+ 'use client';
+ 
++import { ReactNode, useState, useEffect } from 'react';
++import { WagmiProvider, type State } from 'wagmi';
+ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+-import { State, WagmiProvider } from 'wagmi';
+-import { useWeb3Config } from '@/lib/web3/hooks/useWeb3Config';
+-import type { ReactNode } from 'react';
+-import { useEffect } from 'react';
+-
+-// Create query client with specific options to prevent excessive requests
+-const queryClient = new QueryClient({
+-  defaultOptions: {
+-    queries: {
+-      retry: false, // Disable retries by default
+-      refetchOnWindowFocus: false, // Disable refetching on window focus
+-      staleTime: 60 * 1000, // Consider data fresh for 1 minute
+-    },
+-  },
+-});
+-
+-interface MetaMaskError extends Error {
+-  code: number;
+-}
++
++import { createWagmiConfigFromNetworks, createBaseConfig } from '@/lib/web3/config';
++import type { NetworkResponse } from '@/types/api';
++import { NetworksAPI } from '@/services/cyphera-api/networks'; // Import the specific API
++import { NetworkProvider } from '@/contexts/network-context'; // Import NetworkProvider
++
++// Instantiate API client - Constructor takes no arguments
++const networksApi = new NetworksAPI();
++
++// Create a TanStack Query client
++// Consider moving this to a more global provider if used elsewhere
++const queryClient = new QueryClient();
+ 
+ interface Web3ProviderProps {
+   children: ReactNode;
+@@ -27,104 +22,160 @@ interface Web3ProviderProps {
+ }
+ 
+ export function Web3Provider({ children, initialState }: Web3ProviderProps) {
+-  // Get config with environment variables from our hook
+-  const config = useWeb3Config();
++  const [config, setConfig] = useState<ReturnType<typeof createBaseConfig> | null>(
++    null
++  );
++  // Add state for the fetched networks
++  const [fetchedNetworks, setFetchedNetworks] = useState<NetworkResponse[]>([]);
++  const [isInitializing, setIsInitializing] = useState(true);
++  const [error, setError] = useState<Error | null>(null);
++  const [isMetaMaskMissing, setIsMetaMaskMissing] = useState(false);
+ 
++  // Effect for MetaMask detection and event listeners
+   useEffect(() => {
+-    // Check if MetaMask is installed
+-    const isMetaMaskInstalled =
+-      typeof window !== 'undefined' &&
+-      typeof window.ethereum !== 'undefined' &&
+-      window.ethereum.isMetaMask;
+-
+-    if (!isMetaMaskInstalled) {
+-      // Only log once during initialization, not on every render
+-      console.warn('MetaMask is not installed. Some features may not work correctly.');
+-      return; // Return early if MetaMask is not installed
+-    }
+-
+-    // Function to check for pending requests
+-    const checkForPendingRequests = async () => {
++    // Check only runs on the client
++    if (typeof window !== 'undefined') {
+       if (window.ethereum && window.ethereum.isMetaMask) {
+-        try {
+-          // Try to get accounts - this will fail with code -32002 if there's a pending request
+-          await window.ethereum.request({ method: 'eth_accounts' });
+-          // Don't log success - reduce noise
+-        } catch (error) {
+-          const metamaskError = error as MetaMaskError;
+-          if (metamaskError.code === -32002) {
+-            console.warn(
+-              'Detected pending MetaMask request. Please check your MetaMask extension.'
+-            );
+-
+-            // Try to clear the cached provider if possible
+-            try {
+-              if (window.ethereum._metamask?.clearCachedProvider) {
+-                await window.ethereum._metamask.clearCachedProvider();
+-                // Don't log success - reduce noise
+-              }
+-            } catch (clearError) {
+-              console.error('Error clearing cached provider:', clearError);
+-            }
++        setIsMetaMaskMissing(false);
++        console.log('MetaMask detected.');
++
++        const handleAccountsChanged = (accounts: string[]) => {
++          console.log('MetaMask accounts changed:', accounts);
++          // Potentially update app state or trigger actions based on account change
++          if (accounts.length === 0) {
++            console.log('MetaMask disconnected or locked.');
+           }
+-        }
+-      }
+-    };
+-
+-    // Check for pending requests on mount
+-    checkForPendingRequests();
+-
+-    // Add listeners for MetaMask events only if it's installed
+-    const handleAccountsChanged = (accounts: string[]) => {
+-      // Only log if accounts array is empty (disconnected) to reduce noise
+-      if (accounts.length === 0) {
+-        console.log('MetaMask disconnected');
+-      }
+-    };
+-
+-    const handleChainChanged = () => {
+-      // Reload the page when the chain changes as recommended by MetaMask
+-      window.location.reload();
+-    };
+-
+-    const handleConnect = () => {
+-      // Don't log connect events to reduce noise
+-    };
++        };
+ 
+-    const handleDisconnect = () => {
+-      console.log('MetaMask disconnected');
+-    };
++        const handleChainChanged = (chainId: string) => {
++          console.log('MetaMask chain changed to:', chainId);
++          // Reload the page when the chain changes as recommended by MetaMask docs
++          window.location.reload();
++        };
+ 
+-    if (window.ethereum) {
+-      try {
++        // Add listeners
+         window.ethereum.on('accountsChanged', handleAccountsChanged);
+         window.ethereum.on('chainChanged', handleChainChanged);
+-        window.ethereum.on('connect', handleConnect);
+-        window.ethereum.on('disconnect', handleDisconnect);
+-      } catch (error) {
+-        console.error('Error setting up MetaMask event listeners:', error);
++
++        // Cleanup function
++        return () => {
++          if (window.ethereum) {
++            window.ethereum.removeListener(
++              'accountsChanged',
++              handleAccountsChanged
++            );
++            window.ethereum.removeListener('chainChanged', handleChainChanged);
++          }
++        };
++      } else {
++        console.warn('MetaMask not detected.');
++        setIsMetaMaskMissing(true);
++        setIsInitializing(false); // Stop initialization if MM is missing
+       }
++    } else {
++      // Cannot detect on server, assume missing for initial state perhaps?
++      // Or rely on client-side check only.
++      // For now, we let client-side effect handle it.
+     }
++    // Only depend on window.ethereum properties potentially changing?
++    // Empty array ensures it runs once on mount like before.
++  }, []);
++
++  // Effect for fetching network config (only if MetaMask was detected)
++  useEffect(() => {
++    // Do not proceed if MetaMask is required but missing
++    if (isMetaMaskMissing) return;
++
++    async function initializeConfig() {
++      // Renamed isLoading to isInitializing to avoid conflict
++      setIsInitializing(true);
++      setError(null);
++      setFetchedNetworks([]); // Reset networks on re-init
++      try {
++        // Removed userContext as it's no longer needed for public endpoint
+ 
+-    // Clean up event listeners
+-    return () => {
+-      if (window.ethereum) {
+-        try {
+-          window.ethereum.removeListener('accountsChanged', handleAccountsChanged);
+-          window.ethereum.removeListener('chainChanged', handleChainChanged);
+-          window.ethereum.removeListener('connect', handleConnect);
+-          window.ethereum.removeListener('disconnect', handleDisconnect);
+-        } catch (error) {
+-          console.error('Error removing MetaMask event listeners:', error);
++        // Call getNetworksWithTokens with only the params object
++        const networks: NetworkResponse[] = await networksApi.getNetworksWithTokens(
++          { active: true, testnet: false } // Fetch active mainnets by default
++        );
++
++        const validNetworks = networks.filter((n) => n.chain_id);
++
++        if (validNetworks.length === 0) {
++          throw new Error(
++            'No valid active mainnet networks received from the backend.'
++          );
+         }
++
++        // Store the fetched networks for the NetworkProvider
++        setFetchedNetworks(validNetworks);
++
++        const { chains, transports } = createWagmiConfigFromNetworks(validNetworks);
++        const wagmiConfig = createBaseConfig({ chains, transports });
++        setConfig(wagmiConfig);
++      } catch (err) {
++        console.error('Failed to initialize Web3 config:', err);
++        setError(
++          err instanceof Error ? err : new Error('Unknown error initializing Web3')
++        );
++      } finally {
++        setIsInitializing(false);
+       }
+-    };
+-  }, []);
++    }
+ 
+-  // Don't block rendering, always return the provider
+-  return (
+-    <WagmiProvider config={config} initialState={initialState}>
+-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+-    </WagmiProvider>
+-  );
++    // Only initialize if MetaMask check passed (isMetaMaskMissing is false)
++    if (!isMetaMaskMissing) {
++      void initializeConfig();
++    }
++    // Depend on isMetaMaskMissing to re-trigger or skip
++  }, [isMetaMaskMissing]);
++
++  // Render state: MetaMask Missing
++  if (isMetaMaskMissing) {
++    return (
++      <div>
++        <h2>MetaMask Required</h2>
++        <p>
++          This application requires the MetaMask browser extension to function.
++          Please install or enable MetaMask and refresh the page.
++        </p>
++        {/* Optionally add a link to MetaMask */}
++        <a
++          href="https://metamask.io/download/"
++          target="_blank"
++          rel="noopener noreferrer"
++        >
++          Install MetaMask
++        </a>
++      </div>
++    );
++  }
++
++  // Render state: Initializing Config
++  if (isInitializing) {
++    // TODO: Implement a proper loading skeleton/spinner
++    return <div>Loading Web3 Configuration...</div>;
++  }
++
++  // Render state: Error during initialization
++  if (error) {
++    // TODO: Implement a proper error boundary or display component
++    return <div>Error initializing Web3: {error.message}</div>;
++  }
++
++  // Render state: Config successfully created
++  if (config) {
++    return (
++      <QueryClientProvider client={queryClient}>
++        <NetworkProvider networks={fetchedNetworks}>
++          <WagmiProvider config={config} initialState={initialState}>
++            {children}
++          </WagmiProvider>
++        </NetworkProvider>
++      </QueryClientProvider>
++    );
++  }
++
++  // Fallback render state (should not typically be reached)
++  return <div>Unexpected error initializing Web3 provider.</div>;
+ }
+diff --git a/src/components/wallets/initialize-circle-user.tsx b/src/components/wallets/initialize-circle-user.tsx
+index b63a8e1..5920f09 100644
+--- a/src/components/wallets/initialize-circle-user.tsx
++++ b/src/components/wallets/initialize-circle-user.tsx
+@@ -18,8 +18,6 @@ import { v4 as uuidv4 } from 'uuid';
+ import { SetupPinDialog } from './setup-pin-dialog';
+ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+ import { Skeleton } from '@/components/ui/skeleton';
+-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+-import { TESTNET_BLOCKCHAINS } from '@/lib/blockchain/constants';
+ import type { CircleUserData, InitializeUserRequest } from '@/services/cyphera-api/circle';
+ import type { UserRequestContext } from '@/services/cyphera-api/api';
+ 
+@@ -169,7 +167,7 @@ export function InitializeCircleUser({
+       // Prepare the request body
+       const initRequestBody: InitializeUserRequest = {
+         idempotency_key: idempotencyKey,
+-        blockchains: Array.from(TESTNET_BLOCKCHAINS) as string[],
++        blockchains: ['ETH-TESTNET-SEPOLIA', 'MATIC-AMOY'] as string[], // TEMP: Hardcoded for now
+         account_type: 'SCA', // Or your desired account type
+       };
+ 
+@@ -332,6 +330,8 @@ export function InitializeCircleUser({
+         </ul>
+ 
+         <p className="text-sm text-muted-foreground mb-2">Supported blockchain networks:</p>
++        {/* TODO: Fetch networks dynamically and display them */}
++        {/*
+         <div className="flex flex-wrap gap-2 mb-4">
+           {Array.from(TESTNET_BLOCKCHAINS).map((blockchain) => {
+             // Split the ID into readable parts
+@@ -354,6 +354,14 @@ export function InitializeCircleUser({
+             );
+           })}
+         </div>
++        */}
++        <div className="flex flex-wrap gap-2 mb-4">
++           <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary/10 text-primary">ETH</span>
++            <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary/10 text-primary">MATIC</span>
++             <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary/10 text-primary">ARB</span>
++              <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary/10 text-primary">BASE</span>
++              <span className="text-xs text-muted-foreground">(Testnets)</span>
++        </div>
+       </CardContent>
+       <CardFooter>
+         <Button onClick={handleInitializeUser} disabled={isInitializing} className="w-full">
+diff --git a/src/lib/blockchain/constants.ts b/src/lib/blockchain/constants.ts
+deleted file mode 100644
+index 7eda881..0000000
+--- a/src/lib/blockchain/constants.ts
++++ /dev/null
+@@ -1,167 +0,0 @@
+-/**
+- * Circle blockchain constants and utility functions
+- */
+-
+-export type BlockchainType = 'ETH' | 'MATIC' | 'ARB' | 'BASE';
+-export type BlockchainEnvironment = 'MAINNET' | 'TESTNET';
+-
+-export interface BlockchainInfo {
+-  id: string;
+-  name: string;
+-  symbol: string;
+-  isTestnet: boolean;
+-  explorerBaseUrl: string;
+-}
+-
+-/**
+- * Supported blockchain networks for Circle wallets
+- */
+-export const CIRCLE_BLOCKCHAINS = {
+-  // Mainnets
+-  'ETH-MAINNET': {
+-    id: 'ETH-MAINNET',
+-    name: 'Ethereum',
+-    symbol: 'ETH',
+-    isTestnet: false,
+-    explorerBaseUrl: 'https://etherscan.io',
+-  },
+-  'MATIC-MAINNET': {
+-    id: 'MATIC-MAINNET',
+-    name: 'Polygon',
+-    symbol: 'MATIC',
+-    isTestnet: false,
+-    explorerBaseUrl: 'https://polygonscan.com',
+-  },
+-  'ARB-MAINNET': {
+-    id: 'ARB-MAINNET',
+-    name: 'Arbitrum',
+-    symbol: 'ARB',
+-    isTestnet: false,
+-    explorerBaseUrl: 'https://arbiscan.io',
+-  },
+-  'BASE-MAINNET': {
+-    id: 'BASE-MAINNET',
+-    name: 'Base',
+-    symbol: 'ETH',
+-    isTestnet: false,
+-    explorerBaseUrl: 'https://basescan.org',
+-  },
+-
+-  // Testnets
+-  'ETH-TESTNET-SEPOLIA': {
+-    id: 'ETH-TESTNET-SEPOLIA',
+-    name: 'Ethereum Sepolia',
+-    symbol: 'ETH',
+-    isTestnet: true,
+-    explorerBaseUrl: 'https://sepolia.etherscan.io',
+-  },
+-  'MATIC-MUMBAI': {
+-    id: 'MATIC-MUMBAI',
+-    name: 'Polygon Mumbai',
+-    symbol: 'MATIC',
+-    isTestnet: true,
+-    explorerBaseUrl: 'https://mumbai.polygonscan.com',
+-  },
+-  'ARB-TESTNET-SEPOLIA': {
+-    id: 'ARB-TESTNET-SEPOLIA',
+-    name: 'Arbitrum Sepolia',
+-    symbol: 'ARB',
+-    isTestnet: true,
+-    explorerBaseUrl: 'https://sepolia.arbiscan.io',
+-  },
+-  'BASE-TESTNET-SEPOLIA': {
+-    id: 'BASE-TESTNET-SEPOLIA',
+-    name: 'Base Sepolia',
+-    symbol: 'ETH',
+-    isTestnet: true,
+-    explorerBaseUrl: 'https://sepolia.basescan.org',
+-  },
+-} as const;
+-
+-/**
+- * Array of blockchain IDs for testnet networks
+- */
+-export const TESTNET_BLOCKCHAINS = [
+-  'ETH-TESTNET-SEPOLIA',
+-  'MATIC-MUMBAI',
+-  'ARB-TESTNET-SEPOLIA',
+-  'BASE-TESTNET-SEPOLIA',
+-] as const;
+-
+-/**
+- * Array of blockchain IDs for mainnet networks
+- */
+-export const MAINNET_BLOCKCHAINS = [
+-  'ETH-MAINNET',
+-  'MATIC-MAINNET',
+-  'ARB-MAINNET',
+-  'BASE-MAINNET',
+-] as const;
+-
+-/**
+- * Type for all blockchain IDs
+- */
+-export type CircleBlockchainId = keyof typeof CIRCLE_BLOCKCHAINS;
+-
+-/**
+- * Get the blockchain information object from a blockchain ID
+- * @param blockchainId - The blockchain ID to lookup
+- * @returns The blockchain information object or undefined if not found
+- */
+-export function getBlockchainInfo(blockchainId: string): BlockchainInfo | undefined {
+-  return CIRCLE_BLOCKCHAINS[blockchainId as CircleBlockchainId];
+-}
+-
+-/**
+- * Get the explorer URL for a transaction on a specific blockchain
+- * @param blockchainId - The blockchain ID
+- * @param txHash - The transaction hash
+- * @returns The explorer URL for the transaction
+- */
+-export function getExplorerUrl(blockchainId: string, txHash: string): string {
+-  const blockchain = getBlockchainInfo(blockchainId);
+-  if (!blockchain) return '';
+-
+-  return `${blockchain.explorerBaseUrl}/tx/${txHash}`;
+-}
+-
+-/**
+- * Get the explorer URL for an address on a specific blockchain
+- * @param blockchainId - The blockchain ID
+- * @param address - The wallet address
+- * @returns The explorer URL for the address
+- */
+-export function getAddressExplorerUrl(blockchainId: string, address: string): string {
+-  const blockchain = getBlockchainInfo(blockchainId);
+-  if (!blockchain) return '';
+-
+-  return `${blockchain.explorerBaseUrl}/address/${address}`;
+-}
+-
+-/**
+- * Format a wallet address for display (shortening with ellipsis)
+- * @param address - The wallet address to format
+- * @param prefixLength - Number of characters to show at the start
+- * @param suffixLength - Number of characters to show at the end
+- * @returns The formatted address
+- */
+-export function formatAddress(
+-  address: string,
+-  prefixLength: number = 6,
+-  suffixLength: number = 4
+-): string {
+-  if (!address) return '';
+-  if (address.length <= prefixLength + suffixLength) return address;
+-
+-  return `${address.substring(0, prefixLength)}...${address.substring(address.length - suffixLength)}`;
+-}
+-
+-/**
+- * Extract blockchain identifier from a Circle wallet ID
+- * @param walletId - Circle wallet ID (e.g., "ETH-SEPOLIA:0x1234...")
+- * @returns The blockchain identifier or empty string if not found
+- */
+-export function getBlockchainFromWalletId(walletId: string): string {
+-  if (!walletId || !walletId.includes(':')) return '';
+-  return walletId.split(':')[0];
+-}
+diff --git a/src/lib/web3/config.ts b/src/lib/web3/config.ts
+index 2b11b04..6a06bcb 100644
+--- a/src/lib/web3/config.ts
++++ b/src/lib/web3/config.ts
+@@ -1,18 +1,118 @@
+ 'use client';
+ 
+ import { createConfig, http } from 'wagmi';
+-import { sepolia } from 'wagmi/chains';
+ import type { Chain } from 'viem';
+ import { injected } from 'wagmi/connectors';
++import type { NetworkResponse, TokenResponse as ApiTokenResponse } from '@/types/api';
+ 
+-// Define supported chain IDs
+-export const SUPPORTED_CHAIN_IDS = [sepolia.id] as const;
+-export type SupportedChainId = (typeof SUPPORTED_CHAIN_IDS)[number];
++// Extend backend types locally if needed for missing fields during transformation
++interface NetworkResponseWithExtras extends NetworkResponse {
++  // rpc_urls is no longer expected from backend for URL generation
++  block_explorer?: { name: string; url: string };
++}
+ 
+-// Map of chain IDs to their respective chains
+-export const supportedChains: Record<SupportedChainId, Chain> = {
+-  [sepolia.id]: sepolia,
+-};
++interface TokenResponseWithExtras extends ApiTokenResponse {
++  decimals?: number; // Add decimals as optional
++}
++
++const DIN_RPC_BASE_URL = 'https://ingress.din.dev';
++
++// Helper function to format network name for DIN RPC URL
++function formatNetworkNameForRpc(name: string): string {
++  if (!name) return '';
++  return name.toLowerCase().replace(/\s+/g, '-');
++}
++
++// Helper function to transform backend network data to Wagmi Chain format
++function transformNetworkToWagmiChain(
++  network: NetworkResponseWithExtras
++): Chain | null {
++  // Find the native currency (gas token) from the tokens array
++  const nativeCurrencyToken: TokenResponseWithExtras | undefined = network.tokens.find(
++    (token) => token.gas_token // Use gas_token field
++  );
++
++  if (!nativeCurrencyToken) {
++    console.warn(
++      `Native currency (gas_token=true) not found for network: ${network.name} (ID: ${network.id}). Skipping chain.`
++    );
++    return null;
++  }
++
++  // Format name and construct dynamic RPC URL
++  const formattedName = formatNetworkNameForRpc(network.name);
++  if (!formattedName) {
++    console.warn(
++      `Could not format network name for RPC URL: ${network.name}. Skipping chain.`
++    );
++    return null;
++  }
++  const dynamicRpcUrl = `${DIN_RPC_BASE_URL}/${formattedName}`;
++
++  // Removed validation for network.rpc_urls?.default
++
++  return {
++    id: network.chain_id,
++    name: network.name,
++    nativeCurrency: {
++      name: nativeCurrencyToken.name,
++      symbol: nativeCurrencyToken.symbol,
++      decimals: nativeCurrencyToken.decimals || 18,
++    },
++    // Use the dynamically generated URL for default and public
++    rpcUrls: {
++      default: { http: [dynamicRpcUrl] },
++      public: { http: [dynamicRpcUrl] },
++    },
++    blockExplorers: {
++      default: {
++        name: network.block_explorer?.name || 'Explorer',
++        url: network.block_explorer?.url || '',
++      },
++    },
++    testnet: network.is_testnet,
++  } as const;
++}
++
++// Helper to create chains and transports for Wagmi config
++export function createWagmiConfigFromNetworks(networks: NetworkResponse[]): {
++  chains: readonly [Chain, ...Chain[]];
++  transports: Record<number, ReturnType<typeof http>>;
++} {
++  if (!networks || networks.length === 0) {
++    throw new Error('No networks provided for Wagmi config');
++  }
++
++  const chains = networks
++    .map((n) => transformNetworkToWagmiChain(n as NetworkResponseWithExtras))
++    .filter((chain): chain is Chain => chain !== null);
++
++  if (chains.length === 0) {
++    throw new Error(
++      'Failed to create any valid chains for Wagmi config. Check network data (name format, gas tokens).'
++    );
++  }
++
++  const transports: Record<number, ReturnType<typeof http>> = {};
++  chains.forEach((chain) => {
++    // Pull the dynamic URL directly from the transformed chain object
++    const rpcUrl = chain.rpcUrls.default.http[0];
++    if (rpcUrl) {
++      transports[chain.id] = http(rpcUrl);
++    } else {
++      // This case should theoretically not happen due to filtering earlier
++      // but adding a warning just in case.
++      console.warn(`Missing RPC URL for chain ${chain.name}, transport not created.`);
++    }
++  });
++
++  const finalChains = chains as [Chain, ...Chain[]];
++
++  return {
++    chains: finalChains,
++    transports,
++  };
++}
+ 
+ // Create a custom injected connector with specific options
+ const metaMaskConnector = injected({
+@@ -20,22 +120,23 @@ const metaMaskConnector = injected({
+   shimDisconnect: true,
+ });
+ 
+-// Static configuration pointing to our local RPC proxy
+-export const createBaseConfig = () => {
+-  // Local RPC Proxy URL
+-  const sepoliaRpcUrl = '/api/rpc-proxy';
+-
+-  // Create a transport with the URL
+-  const sepoliaTransport = http(sepoliaRpcUrl);
+-
++// Modified function to accept chains and transports
++export const createBaseConfig = ({
++  chains,
++  transports,
++}: {
++  chains: readonly [Chain, ...Chain[]];
++  transports: Record<number, ReturnType<typeof http>>;
++}) => {
+   return createConfig({
+-    chains: [sepolia],
+-    transports: {
+-      [sepolia.id]: sepoliaTransport,
+-    },
++    chains,
++    transports,
+     connectors: [metaMaskConnector],
++    // ssr: true, // Consider adding if passing config via RSC/SSR
+   });
+ };
+ 
+-// Default config
+-export const config = createBaseConfig();
++// Default config export is removed or conditional
++// The config should now be created dynamically where network data is available
++// Example (remove or adapt this): Place this in a Provider component
++// export const config = createBaseConfig({ chains: [/* default chain? */], transports: {/* default transport? */} });
+diff --git a/src/lib/web3/hooks/useSmartAccount.ts b/src/lib/web3/hooks/useSmartAccount.ts
+index d83c716..cdb600a 100644
+--- a/src/lib/web3/hooks/useSmartAccount.ts
++++ b/src/lib/web3/hooks/useSmartAccount.ts
+@@ -1,7 +1,6 @@
+ import { useState, useEffect } from 'react';
+-import { useAccount, useWalletClient } from 'wagmi';
+-import { type Address, createPublicClient, http, type SignableMessage } from 'viem';
+-import { sepolia } from 'viem/chains';
++import { useAccount, useWalletClient, usePublicClient } from 'wagmi';
++import { type Address, type PublicClient, type SignableMessage } from 'viem';
+ import { toMetaMaskSmartAccount, Implementation } from '@metamask/delegation-toolkit';
+ import { useToast } from '@/components/ui/use-toast';
+ 
+@@ -23,20 +22,17 @@ interface UseSmartAccountReturn {
+   isWalletCompatible: boolean;
+   isMetaMask: boolean;
+   createSmartAccount: () => Promise<void>;
++  publicClient: PublicClient | undefined;
+ }
+ 
+-// Constants
+-const PUBLIC_CLIENT = createPublicClient({
+-  chain: sepolia,
+-  transport: http(),
+-});
+-
+ export function useSmartAccount(): UseSmartAccountReturn {
+   const { address, isConnected } = useAccount();
+   const { data: walletClient } = useWalletClient();
+   const { toast } = useToast();
+ 
+-  // State
++  // Get public client directly from Wagmi
++  const publicClient = usePublicClient();
++
+   const [state, setState] = useState<SmartAccountState>({
+     address: null,
+     instance: null,
+@@ -82,11 +78,12 @@ export function useSmartAccount(): UseSmartAccountReturn {
+     };
+ 
+     checkWalletCompatibility();
++
+   }, [isConnected, walletClient, toast]);
+ 
+   // Effect: Reset state on disconnect
+   useEffect(() => {
+-    if (!isConnected) {
++     if (!isConnected) {
+       setState({
+         address: null,
+         instance: null,
+@@ -106,11 +103,12 @@ export function useSmartAccount(): UseSmartAccountReturn {
+       state.isMetaMask &&
+       !state.instance &&
+       !state.isCreating &&
+-      !state.error
++      !state.error &&
++      publicClient
+     ) {
+       createSmartAccount();
+     }
+-  }, [isConnected, state.isWalletCompatible, state.isMetaMask]);
++  }, [isConnected, state.isWalletCompatible, state.isMetaMask, publicClient, state.instance, state.isCreating, state.error]);
+ 
+   // Main function: Create smart account
+   const createSmartAccount = async () => {
+@@ -120,16 +118,15 @@ export function useSmartAccount(): UseSmartAccountReturn {
+       !state.isWalletCompatible ||
+       !state.isMetaMask ||
+       state.isCreating ||
+-      !walletClient
++      !walletClient ||
++      !publicClient
+     )
+       return;
+ 
+     try {
+       setState((prev) => ({ ...prev, isCreating: true, error: null }));
++      console.log('Creating smart account for EOA:', address, 'on chain:', publicClient.chain.id);
+ 
+-      console.log('Creating smart account for EOA:', address);
+-
+-      // Create a proper account object with signing methods
+       const account = {
+         address,
+         signMessage: async (params: { message: SignableMessage }) => {
+@@ -141,16 +138,17 @@ export function useSmartAccount(): UseSmartAccountReturn {
+       };
+ 
+       const newSmartAccount = await toMetaMaskSmartAccount({
+-        client: PUBLIC_CLIENT,
++        client: publicClient,
+         implementation: Implementation.Hybrid,
+         deployParams: [address, [], [], []],
+-        deploySalt: '0x', // Using fixed salt as requested
++        deploySalt: '0x',
+         signatory: { account },
+       });
+ 
+       console.log('Smart account created:', {
+         smartAccountAddress: newSmartAccount.address,
+         connectedEOA: address,
++        chainId: publicClient.chain.id,
+       });
+ 
+       setState((prev) => ({
+@@ -159,7 +157,7 @@ export function useSmartAccount(): UseSmartAccountReturn {
+         instance: newSmartAccount,
+       }));
+     } catch (err) {
+-      console.error('Error creating smart account:', err);
++       console.error('Error creating smart account:', err);
+       const error = err instanceof Error ? err : new Error('Failed to create smart account');
+ 
+       setState((prev) => ({ ...prev, error }));
+@@ -207,5 +205,6 @@ export function useSmartAccount(): UseSmartAccountReturn {
+     isWalletCompatible: state.isWalletCompatible,
+     isMetaMask: state.isMetaMask,
+     createSmartAccount,
++    publicClient,
+   };
+ }
+diff --git a/src/lib/web3/hooks/useTokenBalance.ts b/src/lib/web3/hooks/useTokenBalance.ts
+index 5b9c56d..9dbf5c8 100644
+--- a/src/lib/web3/hooks/useTokenBalance.ts
++++ b/src/lib/web3/hooks/useTokenBalance.ts
+@@ -1,135 +1,144 @@
+-import { useState, useEffect } from 'react';
+-import { Address, formatUnits } from 'viem';
++'use client';
++
++import { useState, useEffect, useMemo, useCallback } from 'react';
++import { Address, formatUnits, erc20Abi } from 'viem';
+ import { useReadContract, useAccount } from 'wagmi';
+ 
+-// The specific token contract address we want to check
+-const TOKEN_CONTRACT_ADDRESS = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238';
++// Removed hardcoded TOKEN_CONTRACT_ADDRESS
+ 
+-// ERC20 token ABI for balance checking
+-const TOKEN_ABI = [
+-  {
+-    constant: true,
+-    inputs: [{ name: 'owner', type: 'address' }],
+-    name: 'balanceOf',
+-    outputs: [{ name: '', type: 'uint256' }],
+-    type: 'function',
+-  },
+-  {
+-    constant: true,
+-    inputs: [],
+-    name: 'decimals',
+-    outputs: [{ name: '', type: 'uint8' }],
+-    type: 'function',
+-  },
+-  {
+-    constant: true,
+-    inputs: [],
+-    name: 'symbol',
+-    outputs: [{ name: '', type: 'string' }],
+-    type: 'function',
+-  },
+-  {
+-    constant: true,
+-    inputs: [],
+-    name: 'name',
+-    outputs: [{ name: '', type: 'string' }],
+-    type: 'function',
+-  },
+-] as const;
++interface UseTokenBalanceArgs {
++  userAddress?: Address; // Address of the wallet owner
++  tokenAddress?: Address; // Address of the ERC20 token contract
++}
+ 
+ interface UseTokenBalanceReturn {
+   balance: bigint | undefined;
+   formattedBalance: string;
++  decimals: number | undefined;
+   tokenSymbol: string | undefined;
+   tokenName: string | undefined;
+   isLoading: boolean;
+-  refetch: () => void;
++  refetch: () => void; // Combined refetch for all reads
++  error: Error | null;
+ }
+ 
+ /**
+- * Hook to get the balance of a specific token for a given address
+- * @param address The address to check the balance for
+- * @returns The token balance information
++ * Hook to get the balance and metadata of a specific ERC20 token for a given address
++ * on the currently connected network.
++ * @param userAddress The address to check the balance for
++ * @param tokenAddress The ERC20 contract address
++ * @returns The token balance and metadata
+  */
+-export function useTokenBalance(address?: Address): UseTokenBalanceReturn {
++export function useTokenBalance({
++  userAddress,
++  tokenAddress,
++}: UseTokenBalanceArgs): UseTokenBalanceReturn {
+   const { isConnected } = useAccount();
+-  const [tokenSymbol, setTokenSymbol] = useState<string | undefined>(undefined);
+-  const [tokenName, setTokenName] = useState<string | undefined>(undefined);
+-  const [decimals, setDecimals] = useState<number>(18); // Default to 18 decimals
++  const [error, setError] = useState<Error | null>(null);
++
++  // Determine if hook should be enabled
++  const enabled = !!userAddress && !!tokenAddress && isConnected;
+ 
+   // Read token balance
+   const {
+     data: balanceData,
+     isLoading: isLoadingBalance,
+     refetch: refetchBalance,
++    error: balanceError,
+   } = useReadContract({
+-    address: TOKEN_CONTRACT_ADDRESS as Address,
+-    abi: TOKEN_ABI,
++    address: tokenAddress, // Use dynamic address
++    abi: erc20Abi,
+     functionName: 'balanceOf',
+-    args: address ? [address] : undefined,
++    args: userAddress ? [userAddress] : undefined,
+     query: {
+-      enabled: !!address && isConnected,
+-      refetchInterval: 30000, // Refetch every 30 seconds
++      enabled,
++      refetchInterval: 30000,
+     },
+   });
+ 
+   // Read token decimals
+-  const { data: decimalsData, isLoading: isLoadingDecimals } = useReadContract({
+-    address: TOKEN_CONTRACT_ADDRESS as Address,
+-    abi: TOKEN_ABI,
++  const {
++    data: decimalsData,
++    isLoading: isLoadingDecimals,
++    refetch: refetchDecimals,
++    error: decimalsError,
++  } = useReadContract({
++    address: tokenAddress, // Use dynamic address
++    abi: erc20Abi,
+     functionName: 'decimals',
+     query: {
+-      enabled: isConnected,
++      enabled: !!tokenAddress && isConnected, // Only need token address and connection
+     },
+   });
+ 
+   // Read token symbol
+-  const { data: symbolData, isLoading: isLoadingSymbol } = useReadContract({
+-    address: TOKEN_CONTRACT_ADDRESS as Address,
+-    abi: TOKEN_ABI,
++  const {
++    data: symbolData,
++    isLoading: isLoadingSymbol,
++    refetch: refetchSymbol,
++    error: symbolError,
++  } = useReadContract({
++    address: tokenAddress, // Use dynamic address
++    abi: erc20Abi,
+     functionName: 'symbol',
+     query: {
+-      enabled: isConnected,
++      enabled: !!tokenAddress && isConnected,
+     },
+   });
+ 
+   // Read token name
+-  const { data: nameData, isLoading: isLoadingName } = useReadContract({
+-    address: TOKEN_CONTRACT_ADDRESS as Address,
+-    abi: TOKEN_ABI,
++  const {
++    data: nameData,
++    isLoading: isLoadingName,
++    refetch: refetchName,
++    error: nameError,
++  } = useReadContract({
++    address: tokenAddress, // Use dynamic address
++    abi: erc20Abi,
+     functionName: 'name',
+     query: {
+-      enabled: isConnected,
++      enabled: !!tokenAddress && isConnected,
+     },
+   });
+ 
+-  // Update token metadata when data is loaded
++  // Combine loading states
++  const isLoading = isLoadingBalance || isLoadingDecimals || isLoadingSymbol || isLoadingName;
++
++  // Combine errors
+   useEffect(() => {
+-    if (decimalsData !== undefined) {
+-      setDecimals(Number(decimalsData));
+-    }
+-    if (symbolData !== undefined) {
+-      setTokenSymbol(symbolData as string);
++    const firstError = balanceError || decimalsError || symbolError || nameError;
++    setError(firstError || null);
++    if (firstError) {
++      console.error('Token Balance Hook Error:', firstError);
+     }
+-    if (nameData !== undefined) {
+-      setTokenName(nameData as string);
+-    }
+-  }, [decimalsData, symbolData, nameData]);
+-
+-  // Ensure balance is properly typed as bigint
+-  const balance = balanceData as bigint | undefined;
++  }, [balanceError, decimalsError, symbolError, nameError]);
+ 
+-  // Format balance with the correct number of decimals
+-  const formattedBalance = balance ? formatUnits(balance, decimals) : '0.00';
++  // Memoize derived values
++  const decimals = useMemo(() => (decimalsData !== undefined ? Number(decimalsData) : undefined), [decimalsData]);
++  const balance = useMemo(() => balanceData as bigint | undefined, [balanceData]);
++  const formattedBalance = useMemo(() => {
++    if (balance === undefined || decimals === undefined) return '0.00';
++    return formatUnits(balance, decimals);
++  }, [balance, decimals]);
++  const tokenSymbol = useMemo(() => symbolData as string | undefined, [symbolData]);
++  const tokenName = useMemo(() => nameData as string | undefined, [nameData]);
+ 
+-  const isLoading = isLoadingBalance || isLoadingDecimals || isLoadingSymbol || isLoadingName;
++  // Combined refetch function
++  const refetch = useCallback(() => {
++    refetchBalance();
++    refetchDecimals();
++    refetchSymbol();
++    refetchName();
++  }, [refetchBalance, refetchDecimals, refetchSymbol, refetchName]);
+ 
+   return {
+     balance,
+     formattedBalance,
++    decimals,
+     tokenSymbol,
+     tokenName,
+     isLoading,
+-    refetch: refetchBalance,
++    refetch,
++    error,
+   };
+ }
+diff --git a/src/lib/web3/hooks/useUSDCBalance.ts b/src/lib/web3/hooks/useUSDCBalance.ts
+index b5e1def..ccf2483 100644
+--- a/src/lib/web3/hooks/useUSDCBalance.ts
++++ b/src/lib/web3/hooks/useUSDCBalance.ts
+@@ -1,9 +1,10 @@
+ 'use client';
+ 
+-import { useState, useEffect } from 'react';
++import { useState, useEffect, useMemo } from 'react';
+ import { Address, formatUnits } from 'viem';
+ import { useReadContract, useAccount } from 'wagmi';
+ import { useToast } from '@/components/ui/use-toast';
++import { useNetworkContext } from '@/contexts/network-context';
+ 
+ // Rate limiting: one request per hour
+ const FAUCET_RATE_LIMIT_MS = 60 * 60 * 1000; // 1 hour
+@@ -19,6 +20,8 @@ interface UseUSDCBalanceReturn {
+   canRequestFaucet: boolean;
+   timeUntilNextRequest: number | null;
+   error: Error | null;
++  usdcAddress: Address | undefined;
++  isFaucetAvailableOnCurrentNetwork: boolean;
+ }
+ 
+ // USDC contract ABI for balance checking
+@@ -35,6 +38,8 @@ const USDC_ABI = [
+ export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
+   const { toast } = useToast();
+   const { isConnected } = useAccount();
++  const { getUsdcContractAddress, currentNetwork } = useNetworkContext();
++
+   const [isRequestingFaucet, setIsRequestingFaucet] = useState(false);
+   const [lastFaucetRequest, setLastFaucetRequest] = useState<Date | null>(() => {
+     if (typeof window !== 'undefined') {
+@@ -46,79 +51,82 @@ export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
+   const [timeUntilNextRequest, setTimeUntilNextRequest] = useState<number | null>(null);
+   const [error, setError] = useState<Error | null>(null);
+ 
+-  // Get USDC contract address from environment config
+-  const usdcContractAddress = process.env.NEXT_PUBLIC_USDC_CONTRACT_ADDRESS as Address;
++  const usdcAddress = getUsdcContractAddress();
++
++  const isFaucetAvailableOnCurrentNetwork = useMemo(() => {
++    return !!(
++      currentNetwork &&
++      currentNetwork.is_testnet &&
++      usdcAddress &&
++      currentNetwork.circle_network_type
++    );
++  }, [currentNetwork, usdcAddress]);
+ 
+-  // Read USDC balance
+   const {
+     data: balanceData,
+     isLoading,
+     refetch,
+     error: readError,
+   } = useReadContract({
+-    address: usdcContractAddress,
++    address: usdcAddress,
+     abi: USDC_ABI,
+     functionName: 'balanceOf',
+     args: address ? [address] : undefined,
+     query: {
+-      enabled: !!address && isConnected && !!usdcContractAddress,
+-      refetchInterval: 30000, // Refetch every 30 seconds
++      enabled: !!address && isConnected && !!usdcAddress,
++      refetchInterval: 30000,
+     },
+   });
+ 
+   useEffect(() => {
+     if (readError) {
+       setError(readError);
++      console.error('USDC Balance Read Error:', readError);
+     }
+   }, [readError]);
+ 
+-  // Ensure balance is properly typed as bigint
+   const balance = balanceData as bigint | undefined;
+-
+-  // Format balance with 6 decimals (USDC has 6 decimals)
+   const formattedBalance = balance ? formatUnits(balance, 6) : '0.00';
+ 
+-  // Check if user can request from faucet
+   const canRequestFaucet =
+     !lastFaucetRequest || Date.now() - lastFaucetRequest.getTime() >= FAUCET_RATE_LIMIT_MS;
+ 
+-  // Update countdown timer
+   useEffect(() => {
+     if (!lastFaucetRequest || canRequestFaucet) {
+       setTimeUntilNextRequest(null);
+       return;
+     }
+-
+     const interval = setInterval(() => {
+       const timeLeft = FAUCET_RATE_LIMIT_MS - (Date.now() - lastFaucetRequest.getTime());
+       setTimeUntilNextRequest(timeLeft > 0 ? timeLeft : null);
+-
+       if (timeLeft <= 0) {
+         clearInterval(interval);
+       }
+     }, 1000);
+-
+     return () => clearInterval(interval);
+   }, [lastFaucetRequest, canRequestFaucet]);
+ 
+-  // Request USDC from faucet
+   const requestFaucet = async (address: Address) => {
+-    if (!address) {
++    if (!isFaucetAvailableOnCurrentNetwork) {
+       toast({
+-        title: 'Error',
+-        description: 'No address provided',
++        title: 'Faucet Unavailable',
++        description: 'The faucet is not available for the currently connected network.',
+         variant: 'destructive',
+       });
+       return;
+     }
+ 
++    if (!address) {
++      toast({ title: 'Error', description: 'No address provided', variant: 'destructive' });
++      return;
++    }
++
+     if (!canRequestFaucet) {
+       const timeLeft = lastFaucetRequest
+         ? Math.ceil(
+             (FAUCET_RATE_LIMIT_MS - (Date.now() - lastFaucetRequest.getTime())) / (60 * 1000)
+           )
+         : 0;
+-
+       toast({
+         title: 'Rate Limited',
+         description: `You can request USDC again in ${timeLeft} minutes`,
+@@ -130,7 +138,8 @@ export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
+     try {
+       setIsRequestingFaucet(true);
+ 
+-      // Call our API endpoint which will then call Circle's faucet API
++      const blockchainIdentifier = currentNetwork!.circle_network_type;
++
+       const response = await fetch('/api/faucet', {
+         method: 'POST',
+         headers: {
+@@ -138,18 +147,16 @@ export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
+         },
+         body: JSON.stringify({
+           address,
+-          blockchain: 'ETH-SEPOLIA',
++          blockchain: blockchainIdentifier,
+           usdc: true,
+         }),
+       });
+ 
+       const data = await response.json();
+-
+       if (!response.ok) {
+         throw new Error(data.message || 'Failed to request USDC from faucet');
+       }
+ 
+-      // Update last request time
+       const now = new Date();
+       setLastFaucetRequest(now);
+       localStorage.setItem('lastFaucetRequest', now.toISOString());
+@@ -157,17 +164,16 @@ export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
+       toast({
+         title: 'Success',
+         description:
+-          'USDC tokens requested successfully. They should arrive in your wallet shortly.',
++          'USDC tokens requested successfully. They should arrive shortly.',
+       });
+ 
+-      // Refetch balance after a short delay to allow the transaction to be processed
+       setTimeout(() => {
+         refetch();
+       }, 5000);
+     } catch (error) {
+       toast({
+         title: 'Error',
+-        description: error instanceof Error ? error.message : 'Failed to request USDC from faucet',
++        description: error instanceof Error ? error.message : 'Failed to request faucet',
+         variant: 'destructive',
+       });
+     } finally {
+@@ -186,5 +192,7 @@ export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
+     canRequestFaucet,
+     timeUntilNextRequest,
+     error,
++    usdcAddress,
++    isFaucetAvailableOnCurrentNetwork,
+   };
+ }
+diff --git a/src/lib/web3/hooks/useWeb3Config.ts b/src/lib/web3/hooks/useWeb3Config.ts
+deleted file mode 100644
+index fb96303..0000000
+--- a/src/lib/web3/hooks/useWeb3Config.ts
++++ /dev/null
+@@ -1,15 +0,0 @@
+-'use client';
+-
+-import { useMemo } from 'react';
+-import { createBaseConfig } from '../config';
+-
+-/**
+- * Hook that creates a Wagmi config with environment variables
+- */
+-export function useWeb3Config() {
+-  // Use memoization to avoid recreating the config on every render
+-  return useMemo(() => {
+-    // createBaseConfig now reads the proxy URL directly
+-    return createBaseConfig();
+-  }, []); // No dependencies needed
+-}
+diff --git a/src/services/cyphera-api/networks.ts b/src/services/cyphera-api/networks.ts
+index 2975918..f3c1010 100644
+--- a/src/services/cyphera-api/networks.ts
++++ b/src/services/cyphera-api/networks.ts
+@@ -1,4 +1,4 @@
+-import { CypheraAPI, UserRequestContext } from './api';
++import { CypheraAPI } from './api';
+ import type { NetworkResponse } from '@/types/api';
+ /**
+  * Networks API class for handling network-related API requests
+@@ -11,18 +11,47 @@ export class NetworksAPI extends CypheraAPI {
+    * @returns Promise with an array of networks and their tokens
+    * @throws Error if the request fails
+    */
+-  async getNetworksWithTokens(context: UserRequestContext): Promise<NetworkResponse[]> {
++  async getNetworksWithTokens(
++    params: {
++      active: boolean;
++      testnet: boolean;
++    }
++  ): Promise<NetworkResponse[]> {
+     try {
+-      const response = await fetch(`${this.baseUrl}/networks/tokens`, {
++      const response = await fetch(
++        `${this.baseUrl}/networks?active=${params.active}&testnet=${params.testnet}`,
++        {
++          method: 'GET',
++          headers: this.getPublicHeaders(),
++          cache: 'no-store',
++        }
++      );
++
++      const result = await this.handleResponse<{ data: NetworkResponse[] }>(response);
++      return result.data;
++    } catch (error) {
++      console.error('Networks with tokens fetch failed:', error);
++      throw error;
++    }
++  }
++
++  /**
++   * Gets a specific network by ID
++   * @param context - The user request context
++   * @param networkId - The ID of the network to fetch
++   */
++  async getNetworkById(networkId: string): Promise<NetworkResponse> {
++    try {
++      const response = await fetch(`${this.baseUrl}/networks/${networkId}`, {
+         method: 'GET',
+-        headers: this.getHeaders(context),
++        headers: this.getPublicHeaders(),
+         cache: 'no-store',
+       });
+ 
+-      const result = await this.handleResponse<{ data: NetworkResponse[] }>(response);
++      const result = await this.handleResponse<{ data: NetworkResponse }>(response);
+       return result.data;
+     } catch (error) {
+-      console.error('Networks with tokens fetch failed:', error);
++      console.error(`Network fetch failed for ID ${networkId}:`, error);
+       throw error;
+     }
+   }
+diff --git a/src/types/api.ts b/src/types/api.ts
+index 82ffff8..fddf66b 100644
+--- a/src/types/api.ts
++++ b/src/types/api.ts
+@@ -327,6 +327,7 @@ export interface NetworkResponse {
+   type: string;
+   network_type: string;
+   circle_network_type: string;
++  block_explorer_url: string;
+   is_testnet: boolean;
+   chain_id: number;
+   active: boolean;

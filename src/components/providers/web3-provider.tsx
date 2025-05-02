@@ -1,25 +1,20 @@
 'use client';
 
+import { ReactNode, useState, useEffect } from 'react';
+import { WagmiProvider, type State } from 'wagmi';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { State, WagmiProvider } from 'wagmi';
-import { useWeb3Config } from '@/lib/web3/hooks/useWeb3Config';
-import type { ReactNode } from 'react';
-import { useEffect } from 'react';
 
-// Create query client with specific options to prevent excessive requests
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: false, // Disable retries by default
-      refetchOnWindowFocus: false, // Disable refetching on window focus
-      staleTime: 60 * 1000, // Consider data fresh for 1 minute
-    },
-  },
-});
+import { createWagmiConfigFromNetworks, createBaseConfig } from '@/lib/web3/config';
+import type { NetworkResponse } from '@/types/api';
+import { NetworksAPI } from '@/services/cyphera-api/networks'; // Import the specific API
+import { NetworkProvider } from '@/contexts/network-context'; // Import NetworkProvider
 
-interface MetaMaskError extends Error {
-  code: number;
-}
+// Instantiate API client - Constructor takes no arguments
+const networksApi = new NetworksAPI();
+
+// Create a TanStack Query client
+// Consider moving this to a more global provider if used elsewhere
+const queryClient = new QueryClient();
 
 interface Web3ProviderProps {
   children: ReactNode;
@@ -27,104 +22,147 @@ interface Web3ProviderProps {
 }
 
 export function Web3Provider({ children, initialState }: Web3ProviderProps) {
-  // Get config with environment variables from our hook
-  const config = useWeb3Config();
+  const [config, setConfig] = useState<ReturnType<typeof createBaseConfig> | null>(null);
+  // Add state for the fetched networks
+  const [fetchedNetworks, setFetchedNetworks] = useState<NetworkResponse[]>([]);
+  const [isInitializing, setIsInitializing] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
+  const [isMetaMaskMissing, setIsMetaMaskMissing] = useState(false);
 
+  // Effect for MetaMask detection and event listeners
   useEffect(() => {
-    // Check if MetaMask is installed
-    const isMetaMaskInstalled =
-      typeof window !== 'undefined' &&
-      typeof window.ethereum !== 'undefined' &&
-      window.ethereum.isMetaMask;
-
-    if (!isMetaMaskInstalled) {
-      // Only log once during initialization, not on every render
-      console.warn('MetaMask is not installed. Some features may not work correctly.');
-      return; // Return early if MetaMask is not installed
-    }
-
-    // Function to check for pending requests
-    const checkForPendingRequests = async () => {
+    // Check only runs on the client
+    if (typeof window !== 'undefined') {
       if (window.ethereum && window.ethereum.isMetaMask) {
-        try {
-          // Try to get accounts - this will fail with code -32002 if there's a pending request
-          await window.ethereum.request({ method: 'eth_accounts' });
-          // Don't log success - reduce noise
-        } catch (error) {
-          const metamaskError = error as MetaMaskError;
-          if (metamaskError.code === -32002) {
-            console.warn(
-              'Detected pending MetaMask request. Please check your MetaMask extension.'
-            );
+        setIsMetaMaskMissing(false);
+        console.log('MetaMask detected.');
 
-            // Try to clear the cached provider if possible
-            try {
-              if (window.ethereum._metamask?.clearCachedProvider) {
-                await window.ethereum._metamask.clearCachedProvider();
-                // Don't log success - reduce noise
-              }
-            } catch (clearError) {
-              console.error('Error clearing cached provider:', clearError);
-            }
+        const handleAccountsChanged = (accounts: string[]) => {
+          console.log('MetaMask accounts changed:', accounts);
+          // Potentially update app state or trigger actions based on account change
+          if (accounts.length === 0) {
+            console.log('MetaMask disconnected or locked.');
           }
-        }
-      }
-    };
+        };
 
-    // Check for pending requests on mount
-    checkForPendingRequests();
+        const handleChainChanged = (chainId: string) => {
+          console.log('MetaMask chain changed to:', chainId);
+          // Reload the page when the chain changes as recommended by MetaMask docs
+          window.location.reload();
+        };
 
-    // Add listeners for MetaMask events only if it's installed
-    const handleAccountsChanged = (accounts: string[]) => {
-      // Only log if accounts array is empty (disconnected) to reduce noise
-      if (accounts.length === 0) {
-        console.log('MetaMask disconnected');
-      }
-    };
-
-    const handleChainChanged = () => {
-      // Reload the page when the chain changes as recommended by MetaMask
-      window.location.reload();
-    };
-
-    const handleConnect = () => {
-      // Don't log connect events to reduce noise
-    };
-
-    const handleDisconnect = () => {
-      console.log('MetaMask disconnected');
-    };
-
-    if (window.ethereum) {
-      try {
+        // Add listeners
         window.ethereum.on('accountsChanged', handleAccountsChanged);
         window.ethereum.on('chainChanged', handleChainChanged);
-        window.ethereum.on('connect', handleConnect);
-        window.ethereum.on('disconnect', handleDisconnect);
-      } catch (error) {
-        console.error('Error setting up MetaMask event listeners:', error);
+
+        // Cleanup function
+        return () => {
+          if (window.ethereum) {
+            window.ethereum.removeListener('accountsChanged', handleAccountsChanged);
+            window.ethereum.removeListener('chainChanged', handleChainChanged);
+          }
+        };
+      } else {
+        console.warn('MetaMask not detected.');
+        setIsMetaMaskMissing(true);
+        setIsInitializing(false); // Stop initialization if MM is missing
+      }
+    } else {
+      // Cannot detect on server, assume missing for initial state perhaps?
+      // Or rely on client-side check only.
+      // For now, we let client-side effect handle it.
+    }
+    // Only depend on window.ethereum properties potentially changing?
+    // Empty array ensures it runs once on mount like before.
+  }, []);
+
+  // Effect for fetching network config (only if MetaMask was detected)
+  useEffect(() => {
+    // Do not proceed if MetaMask is required but missing
+    if (isMetaMaskMissing) return;
+
+    async function initializeConfig() {
+      // Renamed isLoading to isInitializing to avoid conflict
+      setIsInitializing(true);
+      setError(null);
+      setFetchedNetworks([]); // Reset networks on re-init
+      try {
+        // Removed userContext as it's no longer needed for public endpoint
+
+        // Call getNetworksWithTokens with only the params object
+        const networks: NetworkResponse[] = await networksApi.getNetworksWithTokens(
+          { active: true, testnet: false } // Fetch active mainnets by default
+        );
+
+        const validNetworks = networks.filter((n) => n.chain_id);
+
+        if (validNetworks.length === 0) {
+          throw new Error('No valid active mainnet networks received from the backend.');
+        }
+
+        // Store the fetched networks for the NetworkProvider
+        setFetchedNetworks(validNetworks);
+
+        const { chains, transports } = createWagmiConfigFromNetworks(validNetworks);
+        const wagmiConfig = createBaseConfig({ chains, transports });
+        setConfig(wagmiConfig);
+      } catch (err) {
+        console.error('Failed to initialize Web3 config:', err);
+        setError(err instanceof Error ? err : new Error('Unknown error initializing Web3'));
+      } finally {
+        setIsInitializing(false);
       }
     }
 
-    // Clean up event listeners
-    return () => {
-      if (window.ethereum) {
-        try {
-          window.ethereum.removeListener('accountsChanged', handleAccountsChanged);
-          window.ethereum.removeListener('chainChanged', handleChainChanged);
-          window.ethereum.removeListener('connect', handleConnect);
-          window.ethereum.removeListener('disconnect', handleDisconnect);
-        } catch (error) {
-          console.error('Error removing MetaMask event listeners:', error);
-        }
-      }
-    };
-  }, []);
+    // Only initialize if MetaMask check passed (isMetaMaskMissing is false)
+    if (!isMetaMaskMissing) {
+      void initializeConfig();
+    }
+    // Depend on isMetaMaskMissing to re-trigger or skip
+  }, [isMetaMaskMissing]);
 
-  // Don't block rendering, always return the provider
-  return (
-    <WagmiProvider config={config} initialState={initialState}>
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    </WagmiProvider>
-  );
+  // Render state: MetaMask Missing
+  if (isMetaMaskMissing) {
+    return (
+      <div>
+        <h2>MetaMask Required</h2>
+        <p>
+          This application requires the MetaMask browser extension to function. Please install or
+          enable MetaMask and refresh the page.
+        </p>
+        {/* Optionally add a link to MetaMask */}
+        <a href="https://metamask.io/download/" target="_blank" rel="noopener noreferrer">
+          Install MetaMask
+        </a>
+      </div>
+    );
+  }
+
+  // Render state: Initializing Config
+  if (isInitializing) {
+    // TODO: Implement a proper loading skeleton/spinner
+    return <div>Loading Web3 Configuration...</div>;
+  }
+
+  // Render state: Error during initialization
+  if (error) {
+    // TODO: Implement a proper error boundary or display component
+    return <div>Error initializing Web3: {error.message}</div>;
+  }
+
+  // Render state: Config successfully created
+  if (config) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <NetworkProvider networks={fetchedNetworks}>
+          <WagmiProvider config={config} initialState={initialState}>
+            {children}
+          </WagmiProvider>
+        </NetworkProvider>
+      </QueryClientProvider>
+    );
+  }
+
+  // Fallback render state (should not typically be reached)
+  return <div>Unexpected error initializing Web3 provider.</div>;
 }

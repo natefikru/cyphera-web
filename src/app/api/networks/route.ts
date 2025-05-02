@@ -1,26 +1,38 @@
-import { NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth/require-auth';
-import { getAPIContext } from '@/lib/cyphera-api/server-api';
+import { NextRequest, NextResponse } from 'next/server';
+import { NetworksAPI } from '@/services/cyphera-api/networks';
 
 /**
- * GET handler for networks endpoint
- * Fetches all networks with their tokens from the API
+ * GET handler for public networks endpoint
+ * Fetches networks with filtering options (active, testnet)
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    // Verify user is authenticated
-    await requireAuth();
+    // Instantiate the NetworksAPI service
+    const networksApi = new NetworksAPI();
 
-    // Get API client and user context
-    const { api, userContext } = await getAPIContext();
-    // Pass userContext to the API call
-    const networks = await api.networks.getNetworksWithTokens(userContext);
+    // Get query parameters
+    const { searchParams } = new URL(request.url);
+    const testnetParam = searchParams.get('testnet');
+
+    // Parse boolean params (defaulting to fetch all if params not provided or invalid)
+    const isActive = true;
+    const isTestnet = testnetParam === 'false';
+
+    // Prepare params for the API call
+    const apiParams = {
+      active: isActive,
+      testnet: isTestnet,
+    };
+
+    // Call the public API method
+    const networks = await networksApi.getNetworksWithTokens(apiParams);
 
     // Return networks as JSON
+    // Wrap in { data: ... } to match expected backend structure if needed by frontend
+    // Assuming handleResponse in CypheraAPI already returns { data: ... }
     return NextResponse.json(networks);
   } catch (error: any) {
-    console.error('Networks API error:', error);
-
+    console.error('Public Networks API route error:', error);
     return NextResponse.json(
       { error: error.message || 'Failed to fetch networks' },
       { status: 500 }

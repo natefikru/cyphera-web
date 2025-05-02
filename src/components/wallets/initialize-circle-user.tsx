@@ -18,8 +18,6 @@ import { v4 as uuidv4 } from 'uuid';
 import { SetupPinDialog } from './setup-pin-dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { TESTNET_BLOCKCHAINS } from '@/lib/blockchain/constants';
 import type { CircleUserData, InitializeUserRequest } from '@/services/cyphera-api/circle';
 import type { UserRequestContext } from '@/services/cyphera-api/api';
 
@@ -169,7 +167,7 @@ export function InitializeCircleUser({
       // Prepare the request body
       const initRequestBody: InitializeUserRequest = {
         idempotency_key: idempotencyKey,
-        blockchains: Array.from(TESTNET_BLOCKCHAINS) as string[],
+        blockchains: ['ETH-TESTNET-SEPOLIA', 'MATIC-AMOY'] as string[], // TEMP: Hardcoded for now
         account_type: 'SCA', // Or your desired account type
       };
 
@@ -332,6 +330,8 @@ export function InitializeCircleUser({
         </ul>
 
         <p className="text-sm text-muted-foreground mb-2">Supported blockchain networks:</p>
+        {/* TODO: Fetch networks dynamically and display them */}
+        {/*
         <div className="flex flex-wrap gap-2 mb-4">
           {Array.from(TESTNET_BLOCKCHAINS).map((blockchain) => {
             // Split the ID into readable parts
@@ -353,6 +353,22 @@ export function InitializeCircleUser({
               </TooltipProvider>
             );
           })}
+        </div>
+        */}
+        <div className="flex flex-wrap gap-2 mb-4">
+          <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary/10 text-primary">
+            ETH
+          </span>
+          <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary/10 text-primary">
+            MATIC
+          </span>
+          <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary/10 text-primary">
+            ARB
+          </span>
+          <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary/10 text-primary">
+            BASE
+          </span>
+          <span className="text-xs text-muted-foreground">(Testnets)</span>
         </div>
       </CardContent>
       <CardFooter>

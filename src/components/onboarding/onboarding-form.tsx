@@ -401,7 +401,7 @@ export function OnboardingForm() {
                         />
                       </FormControl>
                       <FormDescription className="flex flex-col gap-1">
-                        <span>Your Ethereum wallet address for receiving payments</span>
+                        <span>Your Wallet address for receiving payments</span>
                         <span className="text-xs text-muted-foreground">
                           Must start with &ldquo;0x&rdquo; followed by 40 hexadecimal characters
                         </span>
