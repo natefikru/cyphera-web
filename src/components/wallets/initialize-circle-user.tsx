@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -20,6 +20,8 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { CircleUserData, InitializeUserRequest } from '@/services/cyphera-api/circle';
 import type { UserRequestContext } from '@/services/cyphera-api/api';
+import type { NetworkResponse } from '@/types/api';
+import { Badge } from '@/components/ui/badge';
 
 /** Type for the status update callback */
 interface CircleInitializationStatus {
@@ -32,6 +34,7 @@ interface CircleInitializationStatus {
  */
 interface InitializeCircleUserProps {
   workspaceId: string;
+  networks: NetworkResponse[];
   /** Callback triggered when initialization status is checked or updated */
   onStatusUpdate?: (status: CircleInitializationStatus) => void;
 }
@@ -44,7 +47,8 @@ interface InitializeCircleUserProps {
  */
 export function InitializeCircleUser({
   workspaceId,
-  onStatusUpdate, // Destructure the new prop
+  networks = [],
+  onStatusUpdate,
 }: InitializeCircleUserProps) {
   const [isInitialized, setIsInitialized] = useState<boolean | null>(null);
   const [isChecking, setIsChecking] = useState(true);
@@ -56,6 +60,11 @@ export function InitializeCircleUser({
   const [userData, setUserData] = useState<CircleUserData | null>(null);
   const { toast } = useToast();
   const { client, isInitialized: isSDKInitialized } = useCircleSDK();
+
+  // Filter networks to get Circle-compatible testnets
+  const circleTestnetNetworks = useMemo(() => {
+    return networks.filter((network) => network.is_testnet && network.circle_network_type);
+  }, [networks]);
 
   // Helper to create UserRequestContext
   const getUserRequestContext = (): UserRequestContext | null => {
@@ -146,6 +155,20 @@ export function InitializeCircleUser({
       return;
     }
 
+    // Use the filtered networks for the API call
+    const circleNetworkIds = circleTestnetNetworks
+      .map((n) => n.circle_network_type)
+      .filter((id): id is string => !!id); // Filter out potential null/undefined
+
+    if (circleNetworkIds.length === 0) {
+      toast({
+        title: 'Error',
+        description: 'No compatible Circle testnet networks found in configuration.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
     try {
       const context = getUserRequestContext();
       if (!context) {
@@ -161,17 +184,17 @@ export function InitializeCircleUser({
       setErrorMessage(null);
       const circleApi = new CircleAPI();
 
-      // Generate a unique idempotency key
       const idempotencyKey = uuidv4();
 
-      // Prepare the request body
+      // Prepare the request body with dynamically filtered blockchain IDs
       const initRequestBody: InitializeUserRequest = {
         idempotency_key: idempotencyKey,
-        blockchains: ['ETH-TESTNET-SEPOLIA', 'MATIC-AMOY'] as string[], // TEMP: Hardcoded for now
-        account_type: 'SCA', // Or your desired account type
+        blockchains: circleNetworkIds,
+        account_type: 'SCA',
       };
 
-      // Call the service method with context and request body
+      console.log('Initializing Circle user with blockchains:', circleNetworkIds);
+
       const initResponse = await circleApi.initializeUser(context, initRequestBody);
 
       if (initResponse && initResponse.data && initResponse.data.challengeId) {
@@ -330,49 +353,25 @@ export function InitializeCircleUser({
         </ul>
 
         <p className="text-sm text-muted-foreground mb-2">Supported blockchain networks:</p>
-        {/* TODO: Fetch networks dynamically and display them */}
-        {/*
+        {/* Display filtered networks dynamically */}
         <div className="flex flex-wrap gap-2 mb-4">
-          {Array.from(TESTNET_BLOCKCHAINS).map((blockchain) => {
-            // Split the ID into readable parts
-            const parts = blockchain.split('-');
-            const primaryPart = parts[0]; // ETH, MATIC, etc.
-
-            return (
-              <TooltipProvider key={blockchain}>
-                <Tooltip>
-                  <TooltipTrigger>
-                    <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary/10 text-primary">
-                      {primaryPart}
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>{blockchain}</p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            );
-          })}
-        </div>
-        */}
-        <div className="flex flex-wrap gap-2 mb-4">
-          <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary/10 text-primary">
-            ETH
-          </span>
-          <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary/10 text-primary">
-            MATIC
-          </span>
-          <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary/10 text-primary">
-            ARB
-          </span>
-          <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary/10 text-primary">
-            BASE
-          </span>
-          <span className="text-xs text-muted-foreground">(Testnets)</span>
+          {circleTestnetNetworks.length > 0 ? (
+            circleTestnetNetworks.map((network) => (
+              <Badge key={network.id} variant="secondary">
+                {network.name}
+              </Badge>
+            ))
+          ) : (
+            <Badge variant="outline">No compatible testnets configured</Badge>
+          )}
         </div>
       </CardContent>
       <CardFooter>
-        <Button onClick={handleInitializeUser} disabled={isInitializing} className="w-full">
+        <Button
+          onClick={handleInitializeUser}
+          disabled={isInitializing || circleTestnetNetworks.length === 0}
+          className="w-full"
+        >
           {isInitializing ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />

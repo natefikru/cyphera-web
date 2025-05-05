@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,6 +14,12 @@ import { Plus, CircleIcon, WalletIcon } from 'lucide-react';
 import { AddWalletDialog } from './connect-wallet-dialog';
 import { CreateCircleWalletDialog } from './create-circle-wallet-dialog';
 import { useRouter } from 'next/navigation';
+import type { NetworkResponse } from '@/types/api';
+
+// Define props interface
+interface WalletActionsProps {
+  networks: NetworkResponse[];
+}
 
 /**
  * WalletActions component
@@ -22,7 +28,7 @@ import { useRouter } from 'next/navigation';
  * - Connecting an existing wallet
  * - Creating a Circle wallet
  */
-export function WalletActions() {
+export function WalletActions({ networks }: WalletActionsProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [showConnectWallet, setShowConnectWallet] = useState(false);
   const [showCreateCircle, setShowCreateCircle] = useState(false);
@@ -30,14 +36,16 @@ export function WalletActions() {
 
   // Handle wallet creation callback
   const handleWalletCreated = async () => {
-    // Force a complete refresh to show the new wallet
     router.refresh();
-
-    // For a more forceful refresh, can also use window.location.reload
     setTimeout(() => {
       window.location.reload();
     }, 200);
   };
+
+  // Filter networks for Circle compatibility
+  const circleCompatibleNetworks = useMemo(() => {
+    return networks.filter((network) => !!network.circle_network_type);
+  }, [networks]);
 
   return (
     <div className="flex justify-end items-center">
@@ -78,12 +86,14 @@ export function WalletActions() {
         isOpen={showConnectWallet}
         onOpenChange={setShowConnectWallet}
         onWalletCreated={handleWalletCreated}
+        networks={networks}
       />
 
       <CreateCircleWalletDialog
         isOpen={showCreateCircle}
         onOpenChange={setShowCreateCircle}
         onWalletCreated={handleWalletCreated}
+        networks={circleCompatibleNetworks}
       />
     </div>
   );

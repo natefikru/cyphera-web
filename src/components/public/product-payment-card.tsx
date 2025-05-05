@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/card';
 import { useAccount } from 'wagmi';
 import { Button } from '@/components/ui/button';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { cn } from '@/lib/utils';
 import { Loader2, AlertTriangle, Copy, Check, ExternalLink, RefreshCw } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
@@ -20,11 +20,15 @@ import { useTokenBalance } from '@/lib/web3/hooks/useTokenBalance';
 import dynamic from 'next/dynamic';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { formatEther } from 'viem';
+import { formatEther, type Address } from 'viem';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useUSDCBalance } from '@/lib/web3/hooks/useUSDCBalance';
 import { formatDistanceToNow } from 'date-fns';
 import { PublicProduct } from '@/services/cyphera-api/public';
+import { useNetworkContext } from '@/contexts/network-context';
+import { generateExplorerLink } from '@/lib/utils/explorers';
+import { formatAddress } from '@/lib/utils/circle';
+import { Skeleton } from '@/components/ui/skeleton';
 // Dynamically import the ConnectWalletButton with SSR disabled
 const ConnectWalletButton = dynamic(
   () => import('@/components/public/connect-wallet-button').then((mod) => mod.ConnectWalletButton),
@@ -50,7 +54,7 @@ interface ProductPaymentCardProps {
 }
 
 export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
-  const { isConnected } = useAccount();
+  const { isConnected, address } = useAccount();
   const {
     smartAccountAddress,
     isCreatingSmartAccount,
@@ -59,23 +63,74 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
     createSmartAccount,
   } = useSmartAccount();
   const {
-    formattedBalance,
-    isLoading: isLoadingBalance,
+    formattedBalance: usdcFormattedBalance,
+    isLoading: isLoadingUSDC,
     isRequestingFaucet,
     requestFaucet,
-    refetch: refetchBalance,
+    refetch: refetchUSDC,
     canRequestFaucet,
     lastFaucetRequest,
     timeUntilNextRequest,
-  } = useUSDCBalance(smartAccountAddress || undefined);
+    usdcAddress,
+  } = useUSDCBalance(address);
 
-  // We keep the hook call but don't use its return values
-  useTokenBalance(smartAccountAddress || undefined);
+  // Step 6: Update Token Balance Hook
+  const primaryTokenAddress = useMemo(
+    () => product.paymentOptions?.[0]?.token?.address as Address | undefined,
+    [product.paymentOptions]
+  );
+
+  const {
+    formattedBalance: primaryTokenBalance,
+    tokenSymbol: primaryTokenSymbol,
+    isLoading: isLoadingPrimaryToken,
+    refetch: refetchPrimaryToken,
+    error: primaryTokenError,
+  } = useTokenBalance({ userAddress: address, tokenAddress: primaryTokenAddress });
+
+  // Network Context Integration
+  const { networks, currentNetwork, switchChainAsync, isSwitchingNetwork } = useNetworkContext();
+
+  // Step 7: Network Check & Switching Logic
+  const requiredChainId = useMemo(() => {
+    const chainIdStr = product.paymentOptions?.[0]?.network?.chainId;
+    return chainIdStr ? parseInt(String(chainIdStr), 10) : undefined;
+  }, [product.paymentOptions]);
+
+  const isCorrectNetwork = useMemo(() => {
+    if (requiredChainId === undefined || !currentNetwork) return false;
+    return currentNetwork.chain_id === requiredChainId;
+  }, [currentNetwork, requiredChainId]);
+
+  const handleSwitchNetwork = async () => {
+    if (requiredChainId === undefined || !switchChainAsync) {
+      toast({
+        title: 'Error',
+        description: 'Cannot determine required network or switch function unavailable.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    try {
+      await switchChainAsync({ chainId: requiredChainId });
+      toast({
+        title: 'Network Switch Initialized',
+        description: 'Please confirm the switch in your wallet.',
+      });
+    } catch (error) {
+      // Catch errors from switchChainAsync
+      console.error('Failed to switch network:', error);
+      // Wagmi/MetaMask usually shows its own errors, but we can add a fallback.
+      toast({
+        title: 'Network Switch Failed',
+        description: 'Please try switching networks manually in your wallet.',
+        variant: 'destructive',
+      });
+    }
+  };
 
   const [isCopied, setIsCopied] = useState(false);
   const { toast } = useToast();
-
-  // Add state to handle hydration
   const [isMounted, setIsMounted] = useState(false);
 
   // Set isMounted to true once component mounts
@@ -83,7 +138,18 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
     setIsMounted(true);
   }, []);
 
-  const currency = product.paymentOptions?.[0]?.currency || 'ETH';
+  // Step 2: Identify Primary Payment Option
+  const primaryPaymentOption = useMemo(() => product.paymentOptions?.[0], [product.paymentOptions]);
+
+  // Step 4: Update Smart Account Explorer Link
+  const smartAccountExplorerLink = useMemo(() => {
+    return generateExplorerLink(
+      networks,
+      currentNetwork?.chain_id, // Use wallet's connected chain ID
+      'address',
+      smartAccountAddress // The address to link to
+    );
+  }, [networks, currentNetwork, smartAccountAddress]);
 
   const formatPrice = () => {
     if (typeof product.price === 'string') {
@@ -95,9 +161,10 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
         return `${product.price} ETH`;
       }
     } else {
+      const priceSymbol = primaryPaymentOption?.token?.symbol || 'USD';
       const priceValue =
         typeof product.price === 'number' ? product.price.toFixed(2) : product.price;
-      return `${priceValue} ${currency}`;
+      return `${priceValue} ${priceSymbol}`;
     }
   };
 
@@ -153,13 +220,6 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
       });
   };
 
-  const getExplorerUrl = (address: string | null) => {
-    if (!address) return '';
-    // Using Sepolia explorer as default
-    return `https://sepolia.etherscan.io/address/${address}`;
-  };
-
-  // Format time until next request
   const formatTimeRemaining = () => {
     if (!timeUntilNextRequest) return null;
 
@@ -174,20 +234,10 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
     await requestFaucet(smartAccountAddress);
   };
 
-  // Get network name from product
-  const getNetworkName = () => {
-    // Always return Ethereum Sepolia for clarity
-    return 'Ethereum Sepolia';
-  };
-
-  // Get token symbol from product
-  const getTokenSymbol = () => {
-    // Return the token symbol from the first payment option if available
-    return product.paymentOptions?.[0]?.token?.symbol || 'USDC';
-  };
-
   // If not mounted yet, render a simplified version for SSR
   if (!isMounted) {
+    // Derive primary option for SSR display (won't have hooks)
+    const ssrPrimaryOption = product.paymentOptions?.[0];
     return (
       <Card className="w-full max-w-md mx-auto">
         <CardHeader>
@@ -222,13 +272,13 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
             <div className="flex items-center justify-between">
               <div className="font-medium">Network</div>
               <Badge variant="outline" className="font-normal bg-muted/50">
-                {getNetworkName()}
+                {ssrPrimaryOption?.network?.name || 'N/A'}
               </Badge>
             </div>
             <div className="flex items-center justify-between">
               <div className="font-medium">Token</div>
               <Badge variant="outline" className="font-normal bg-muted/50">
-                {getTokenSymbol()}
+                {ssrPrimaryOption?.token?.symbol || 'N/A'}
               </Badge>
             </div>
 
@@ -280,13 +330,13 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
           <div className="flex items-center justify-between">
             <div className="font-medium">Network</div>
             <Badge variant="outline" className="font-normal bg-muted/50">
-              {getNetworkName()}
+              {primaryPaymentOption?.network?.name || 'N/A'}
             </Badge>
           </div>
           <div className="flex items-center justify-between">
             <div className="font-medium">Token</div>
             <Badge variant="outline" className="font-normal bg-muted/50">
-              {getTokenSymbol()}
+              {primaryPaymentOption?.token?.symbol || 'N/A'}
             </Badge>
           </div>
 
@@ -357,12 +407,23 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                     </Button>
 
                     <a
-                      href={getExplorerUrl(smartAccountAddress)}
+                      href={smartAccountExplorerLink || '#'}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex"
+                      className={cn(
+                        'inline-flex',
+                        !smartAccountExplorerLink && 'opacity-50 cursor-not-allowed'
+                      )}
+                      title={
+                        smartAccountExplorerLink ? 'View on explorer' : 'Explorer link unavailable'
+                      }
                     >
-                      <Button variant="ghost" size="icon" className="h-6 w-6">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        disabled={!smartAccountExplorerLink}
+                      >
                         <ClientOnlyIcon icon={ExternalLink} className="h-3 w-3" />
                       </Button>
                     </a>
@@ -376,45 +437,97 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                           className="font-mono text-sm truncate max-w-[200px]"
                           suppressHydrationWarning
                         >
-                          {smartAccountAddress}
+                          {/* No smart account address in SSR version */}
                         </span>
                       </TooltipTrigger>
                       <TooltipContent>
-                        <p suppressHydrationWarning>{smartAccountAddress}</p>
+                        <p suppressHydrationWarning>
+                          {/* No smart account address in SSR version */}
+                        </p>
                       </TooltipContent>
                     </Tooltip>
                   </TooltipProvider>
                 </div>
               </div>
 
-              {/* Single Balance Card */}
-              <div className="rounded-md border bg-muted/50 p-4">
+              {/* Combined Balance Card */}
+              <div className="rounded-md border bg-muted/50 p-4 space-y-3">
                 {/* USDC Balance */}
-                <div className="mb-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="text-sm font-medium">USDC Balance:</div>
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <div className="text-sm font-medium flex items-center">
+                      USDC Balance
+                      {usdcAddress && (
+                        <Badge variant="secondary" className="ml-2 text-xs font-normal">
+                          {formatAddress(usdcAddress, 4, 4)}
+                        </Badge>
+                      )}
+                    </div>
                     <Button
                       variant="ghost"
                       size="icon"
                       className="h-6 w-6"
-                      onClick={() => refetchBalance()}
-                      disabled={isLoadingBalance}
+                      onClick={() => refetchUSDC()}
+                      disabled={isLoadingUSDC}
                       title="Refresh USDC balance"
                     >
                       <ClientOnlyIcon
                         icon={RefreshCw}
-                        className={`h-3 w-3 ${isLoadingBalance ? 'animate-spin' : ''}`}
+                        className={`h-3 w-3 ${isLoadingUSDC ? 'animate-spin' : ''}`}
                       />
                     </Button>
                   </div>
-                  <div className="text-xl font-bold" suppressHydrationWarning>
-                    {formattedBalance} USDC
+                  <div className="text-lg font-semibold" suppressHydrationWarning>
+                    {isLoadingUSDC ? (
+                      <Skeleton className="h-6 w-24" />
+                    ) : (
+                      `${usdcFormattedBalance} USDC`
+                    )}
                   </div>
                 </div>
 
-                <Separator className="my-4" />
+                {/* Primary Product Token Balance */}
+                {primaryTokenAddress && (
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <div className="text-sm font-medium flex items-center">
+                        {primaryTokenSymbol || 'Token'} Balance
+                        <Badge variant="secondary" className="ml-2 text-xs font-normal">
+                          {formatAddress(primaryTokenAddress, 4, 4)}
+                        </Badge>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        onClick={() => refetchPrimaryToken()}
+                        disabled={isLoadingPrimaryToken}
+                        title={`Refresh ${primaryTokenSymbol || 'Token'} balance`}
+                      >
+                        <ClientOnlyIcon
+                          icon={RefreshCw}
+                          className={`h-3 w-3 ${isLoadingPrimaryToken ? 'animate-spin' : ''}`}
+                        />
+                      </Button>
+                    </div>
+                    {primaryTokenError ? (
+                      <div className="text-xs text-red-500">Error loading balance</div>
+                    ) : (
+                      <div className="text-lg font-semibold" suppressHydrationWarning>
+                        {isLoadingPrimaryToken ? (
+                          <Skeleton className="h-6 w-24" />
+                        ) : (
+                          `${primaryTokenBalance} ${primaryTokenSymbol || 'Tokens'}`
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
 
-                {/* Faucet Request Button */}
+                <Separator />
+
+                {/* Faucet Request Button (conditional based on network/token?) */}
+                {/* TODO: Re-evaluate faucet logic - should it work for the product token? */}
                 <div>
                   {isRequestingFaucet ? (
                     <Button size="sm" className="w-full" disabled={true}>
@@ -426,9 +539,9 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                       size="sm"
                       className="w-full"
                       onClick={handleRequestFaucet}
-                      disabled={!smartAccountAddress}
+                      disabled={!smartAccountAddress} // Maybe also check if currentNetwork is testnet?
                     >
-                      Request USDC from Faucet
+                      Request Testnet USDC
                     </Button>
                   ) : null}
 
@@ -456,28 +569,53 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
           )}
         </div>
       </CardContent>
-      <CardFooter className="w-full">
-        {isConnected && smartAccountAddress && (
-          <div className="w-full">
-            <DelegationButton
-              disabled={isCreatingSmartAccount}
-              productId={product.id}
-              productTokenId={product.paymentOptions?.[0]?.id}
-            />
-          </div>
+      <CardFooter className="w-full flex flex-col items-center gap-2 pt-4">
+        {/* === Action Button Logic === */}
+        {isConnected && smartAccountAddress && isCorrectNetwork && (
+          // Correct network: Show Delegation Button
+          <DelegationButton
+            disabled={isCreatingSmartAccount || isSwitchingNetwork} // Disable if switching
+            productId={product.id}
+            productTokenId={primaryPaymentOption?.id}
+            requiredChainId={requiredChainId} // Pass the requiredChainId
+          />
+        )}
+
+        {isConnected && smartAccountAddress && !isCorrectNetwork && (
+          // Wrong network: Show Switch Button
+          <Button
+            onClick={handleSwitchNetwork}
+            disabled={isSwitchingNetwork || requiredChainId === undefined}
+            className="w-full py-6 text-base"
+          >
+            {isSwitchingNetwork ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Switching Network...
+              </>
+            ) : (
+              `Switch to ${primaryPaymentOption?.network?.name || 'Required Network'}`
+            )}
+          </Button>
         )}
 
         {isConnected && !smartAccountAddress && !isCreatingSmartAccount && (
-          <div className="w-full">
-            <Button
-              onClick={createSmartAccount}
-              className="w-full py-6 text-base"
-              disabled={!isWalletCompatible || !isMetaMask}
-            >
-              Connect Smart Account
-            </Button>
-          </div>
+          // Not yet created smart account: Show Connect Smart Account Button
+          <Button
+            onClick={createSmartAccount}
+            className="w-full py-6 text-base"
+            disabled={!isWalletCompatible || !isMetaMask}
+          >
+            Connect Smart Account
+          </Button>
         )}
+
+        {!isConnected && (
+          // Not connected: Show Connect Wallet Button (rendered inside CardContent above)
+          // Optionally add a message here if needed, or rely on the button above.
+          <div className="text-sm text-muted-foreground">Connect wallet to proceed</div>
+        )}
+        {/* === End Action Button Logic === */}
       </CardFooter>
     </Card>
   );

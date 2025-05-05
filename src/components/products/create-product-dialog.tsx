@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -37,36 +37,31 @@ import { useToast } from '@/components/ui/use-toast';
 import { ProductRequest } from '@/types/api';
 import { PRODUCT_TYPES, INTERVAL_TYPES } from '@/lib/constants/products';
 import { NetworkTokenSelector } from './network-token-selector';
-import { NetworkOption } from '@/lib/utils/networks';
 import { cn } from '@/lib/utils';
-import type { WalletResponse } from '@/types/api';
+import type { WalletResponse, NetworkResponse } from '@/types/api';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AlertCircle, Check } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { NetworkOption } from '@/lib/utils/networks';
 
 interface CreateProductDialogProps {
   trigger: React.ReactNode;
-  networks: NetworkOption[];
+  networks: NetworkResponse[];
   wallets: WalletResponse[];
 }
 
 const productFormSchema = z
   .object({
     name: z.string().min(1, 'Name is required'),
-    wallet_id: z.string(),
+    wallet_id: z.string().optional(),
     new_wallet_address: z
       .string()
       .optional()
-      .refine(
-        (val) => {
-          if (!val) return true;
-          return /^0x[a-fA-F0-9]{40}$/.test(val);
-        },
-        {
-          message:
-            'Invalid Ethereum address format. Must start with 0x followed by 40 hexadecimal characters.',
-        }
-      )
-      .transform((val) => (val ? val.toLowerCase() : val)),
+      .refine((val) => !val || /^0x[a-fA-F0-9]{40}$/.test(val), {
+        message: 'Invalid address format. Must start with 0x followed by 40 hex characters.',
+      })
+      .transform((val) => (val ? val.toLowerCase() : undefined)),
+    new_wallet_network_id: z.string().optional(),
     description: z.string().optional(),
     product_type: z.enum([PRODUCT_TYPES.RECURRING, PRODUCT_TYPES.ONE_OFF]),
     interval_type: z
@@ -79,18 +74,18 @@ const productFormSchema = z
         INTERVAL_TYPES.YEARLY,
       ])
       .optional(),
-    term_length: z.number().optional(),
-    price_in_pennies: z.number().min(0, 'Price must be greater than or equal to 0'),
-    image_url: z.string().optional(),
-    url: z.string().optional(),
+    term_length: z.coerce.number().positive('Term length must be positive').optional(),
+    price_in_pennies: z.coerce.number().min(0, 'Price must be >= 0'),
+    image_url: z.string().url('Invalid URL').optional().or(z.literal('')),
+    url: z.string().url('Invalid URL').optional().or(z.literal('')),
     merchant_paid_gas: z.boolean(),
     metadata: z.record(z.unknown()).optional(),
-    product_tokens: z.array(z.string()),
+    product_tokens: z.array(z.string()).min(1, 'At least one payment option is required'),
   })
   .refine(
     (data) => {
       if (data.product_type === PRODUCT_TYPES.RECURRING) {
-        return data.interval_type && data.term_length;
+        return !!data.interval_type && !!data.term_length;
       }
       return true;
     },
@@ -99,16 +94,33 @@ const productFormSchema = z
       path: ['interval_type'],
     }
   )
-  .refine(
-    (data) => {
-      // Either wallet_id or new_wallet_address must be provided
-      return data.wallet_id !== '' || (data.new_wallet_address && data.new_wallet_address !== '');
-    },
-    {
-      message: 'Either select an existing wallet or enter a new wallet address',
-      path: ['wallet_id'],
+  .superRefine((data, ctx) => {
+    const hasExistingWallet = !!data.wallet_id;
+    const hasNewWalletAddress = !!data.new_wallet_address;
+    const hasNewWalletNetwork = !!data.new_wallet_network_id;
+
+    if (!hasExistingWallet && !hasNewWalletAddress) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Select an existing wallet or enter a new wallet address.',
+        path: ['wallet_id'],
+      });
     }
-  );
+    if (hasExistingWallet && hasNewWalletAddress) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Cannot select an existing wallet and add a new one.',
+        path: ['new_wallet_address'],
+      });
+    }
+    if (hasNewWalletAddress && !hasNewWalletNetwork) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Network selection is required for a new wallet address.',
+        path: ['new_wallet_network_id'],
+      });
+    }
+  });
 
 type ProductFormValues = z.infer<typeof productFormSchema>;
 
@@ -116,8 +128,9 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const { toast } = useToast();
-  const [isCreatingWallet, setIsCreatingWallet] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const hasWallets = wallets.length > 0;
+  const [activeTab, setActiveTab] = useState(hasWallets ? 'existing' : 'new');
 
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productFormSchema),
@@ -132,108 +145,175 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
       wallet_id: '',
       merchant_paid_gas: false,
       new_wallet_address: '',
+      new_wallet_network_id: '',
+      image_url: '',
+      url: '',
     },
   });
 
-  async function createWallet(address: string) {
+  useEffect(() => {
+    if (activeTab === 'existing') {
+      form.setValue('new_wallet_address', undefined);
+      form.setValue('new_wallet_network_id', undefined);
+      form.trigger(['wallet_id', 'new_wallet_address', 'new_wallet_network_id']);
+    } else {
+      form.setValue('wallet_id', undefined);
+      form.trigger(['wallet_id', 'new_wallet_address', 'new_wallet_network_id']);
+    }
+  }, [activeTab, form]);
+
+  const networkOptionsForSelector: NetworkOption[] = useMemo(() => {
+    return networks.map((network) => ({
+      networkId: network.id,
+      networkName: network.name,
+      chainId: network.chain_id,
+      type: network.type,
+      tokens: network.tokens.map((token) => ({
+        tokenId: token.id,
+        tokenName: token.name,
+        symbol: token.symbol,
+        contractAddress: token.contract_address,
+        gasToken: token.gas_token,
+      })),
+    }));
+  }, [networks]);
+
+  async function createWallet(address: string, networkId: string): Promise<string> {
+    setIsSubmitting(true);
     try {
       const response = await fetch('/api/wallets', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           wallet_address: address,
-          network_type: 'evm',
+          network_id: networkId,
           is_primary: false,
           verified: false,
         }),
       });
 
       if (!response.ok) {
-        throw new Error('Failed to create wallet');
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to create wallet');
       }
-
       const wallet = await response.json();
+      toast({
+        title: 'New Wallet Created',
+        description: `Wallet ${address.substring(0, 6)}... added.`,
+      });
+      router.refresh();
       return wallet.id;
     } catch (error) {
       console.error('Failed to create wallet:', error);
-      throw new Error('Failed to create wallet');
+      toast({
+        title: 'Wallet Creation Error',
+        description: error instanceof Error ? error.message : 'Unknown error',
+        variant: 'destructive',
+      });
+      throw error;
+    } finally {
     }
   }
 
   async function onSubmit(data: ProductFormValues) {
-    try {
-      console.log('Form data:', data);
-      console.log('Interval type:', data.interval_type);
-      console.log('Available interval types:', INTERVAL_TYPES);
-      setIsCreatingWallet(true);
-      let finalWalletId = data.wallet_id;
+    setIsSubmitting(true);
+    let finalWalletId = data.wallet_id;
 
-      // If a new wallet address is provided, create the wallet first
-      if (data.new_wallet_address) {
-        finalWalletId = await createWallet(data.new_wallet_address);
+    try {
+      if (data.new_wallet_address && data.new_wallet_network_id) {
+        finalWalletId = await createWallet(data.new_wallet_address, data.new_wallet_network_id!);
+      } else if (!finalWalletId) {
+        toast({
+          title: 'Validation Error',
+          description: 'Please select or add a wallet.',
+          variant: 'destructive',
+        });
+        setIsSubmitting(false);
+        return;
       }
 
-      // Transform selected tokens into the API format
-      const productTokens = data.product_tokens.map((token) => {
+      const walletNetworkId =
+        data.new_wallet_network_id || wallets.find((w) => w.id === finalWalletId)?.network_id;
+
+      if (!walletNetworkId) {
+        toast({
+          title: 'Wallet Error',
+          description: 'Could not determine the network for the selected payout wallet.',
+          variant: 'destructive',
+        });
+        setIsSubmitting(false);
+        return;
+      }
+
+      const productTokenNetworkIds = new Set(
+        data.product_tokens.map((tokenString) => tokenString.split(':')[0])
+      );
+
+      if (!productTokenNetworkIds.has(walletNetworkId)) {
+        toast({
+          title: 'Network Mismatch',
+          description:
+            'The payout wallet must be on a network selected in the Accepted Token Options.',
+          variant: 'destructive',
+        });
+        form.setError('wallet_id', { message: 'Network mismatch' });
+        form.setError('new_wallet_network_id', { message: 'Network mismatch' });
+        setIsSubmitting(false);
+        return;
+      }
+
+      const productTokensPayload = data.product_tokens.map((token) => {
         const [networkId, tokenId] = token.split(':');
         return {
-          product_id: '', // This will be set by the API
           network_id: networkId,
           token_id: tokenId,
           active: true,
         };
       });
 
-      // Create the final product data without the new wallet fields
       const finalProductData: ProductRequest = {
         name: data.name,
-        description: data.description,
+        description: data.description || undefined,
         product_type: data.product_type,
-        interval_type: data.interval_type,
-        term_length: data.term_length,
+        interval_type:
+          data.product_type === PRODUCT_TYPES.RECURRING ? data.interval_type : undefined,
+        term_length: data.product_type === PRODUCT_TYPES.RECURRING ? data.term_length : undefined,
         price_in_pennies: Math.round(data.price_in_pennies * 100),
         merchant_paid_gas: data.merchant_paid_gas,
-        active: false, // Products start as inactive and must be published
-        wallet_id: finalWalletId,
-        product_tokens: productTokens,
-        ...(data.product_type === PRODUCT_TYPES.RECURRING && {
-          interval_type: data.interval_type,
-          term_length: data.term_length,
-        }),
+        active: false,
+        wallet_id: finalWalletId!,
+        product_tokens: productTokensPayload as any,
+        image_url: data.image_url || undefined,
+        url: data.url || undefined,
+        metadata: data.metadata || undefined,
       };
 
       const response = await fetch('/api/products', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(finalProductData),
       });
 
       if (!response.ok) {
-        throw new Error('Failed to create product');
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to create product');
       }
 
-      toast({
-        title: 'Success',
-        description: 'Product created successfully',
-      });
-
+      toast({ title: 'Success', description: 'Product created successfully' });
       setOpen(false);
       form.reset();
       router.refresh();
     } catch (error) {
       console.error('Failed to create product:', error);
-      toast({
-        title: 'Error',
-        description:
-          error instanceof Error ? error.message : 'Failed to create product. Please try again.',
-        variant: 'destructive',
-      });
+      if (!(error instanceof Error && error.message.includes('Failed to create wallet'))) {
+        toast({
+          title: 'Error',
+          description: error instanceof Error ? error.message : 'Please try again.',
+          variant: 'destructive',
+        });
+      }
     } finally {
-      setIsCreatingWallet(false);
+      setIsSubmitting(false);
     }
   }
 
@@ -244,43 +324,53 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
         <DialogHeader>
           <DialogTitle>Create Product</DialogTitle>
           <DialogDescription>
-            Add a new product to your workspace. Click save when you&apos;re done.
+            Add a new product. Click save when you&apos;re done.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            {/* Name and Wallet Selection - First Row */}
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <FormField
-                  control={form.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem className="pt-[41px]">
-                      <FormLabel>Name</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Enter product name" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+            <div className="grid grid-cols-2 gap-4 items-start">
+              <FormField
+                control={form.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem className="pt-[41px]">
+                    <FormLabel>Name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Enter product name" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <div>
                 {hasWallets ? (
-                  <Tabs defaultValue="existing" className="w-full">
+                  <Tabs
+                    defaultValue={activeTab}
+                    value={activeTab}
+                    onValueChange={setActiveTab}
+                    className="w-full"
+                  >
                     <TabsList className="grid w-full grid-cols-2">
-                      <TabsTrigger value="existing">Existing Wallet</TabsTrigger>
-                      <TabsTrigger value="new">New Wallet</TabsTrigger>
+                      <TabsTrigger value="existing" disabled={isSubmitting}>
+                        Existing Wallet
+                      </TabsTrigger>
+                      <TabsTrigger value="new" disabled={isSubmitting}>
+                        New Wallet
+                      </TabsTrigger>
                     </TabsList>
-                    <TabsContent value="existing">
+                    <TabsContent value="existing" className="mt-4">
                       <FormField
                         control={form.control}
                         name="wallet_id"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Select Wallet</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormLabel>Select Existing Wallet</FormLabel>
+                            <Select
+                              onValueChange={(value) => field.onChange(value || undefined)}
+                              value={field.value || ''}
+                              disabled={activeTab !== 'existing' || isSubmitting}
+                            >
                               <FormControl>
                                 <SelectTrigger>
                                   <SelectValue placeholder="Select a wallet" />
@@ -289,98 +379,186 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
                               <SelectContent>
                                 {wallets.map((wallet) => (
                                   <SelectItem key={wallet.id} value={wallet.id}>
-                                    {wallet.nickname || wallet.wallet_address}
+                                    <div className="flex items-center justify-between w-full">
+                                      <span>{wallet.nickname || wallet.wallet_address}</span>
+                                      <Badge variant="secondary" className="ml-2 text-xs">
+                                        {networks.find((n) => n.id === wallet.network_id)?.name ||
+                                          'Unknown'}
+                                        {networks.find((n) => n.id === wallet.network_id)
+                                          ?.is_testnet
+                                          ? ' (Testnet)'
+                                          : ''}
+                                      </Badge>
+                                    </div>
                                   </SelectItem>
                                 ))}
                               </SelectContent>
                             </Select>
-                            <FormDescription>Choose an existing wallet</FormDescription>
                             <FormMessage />
                           </FormItem>
                         )}
                       />
                     </TabsContent>
-                    <TabsContent value="new">
-                      <FormField
-                        control={form.control}
-                        name="new_wallet_address"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>New Wallet Address</FormLabel>
-                            <FormControl>
-                              <div className="relative">
-                                <Input
-                                  placeholder="0x..."
-                                  {...field}
-                                  className={cn(
-                                    'font-mono',
-                                    field.value &&
-                                      !/^0x[a-fA-F0-9]{40}$/.test(field.value) &&
-                                      'border-red-500 focus-visible:ring-red-500',
-                                    field.value &&
-                                      /^0x[a-fA-F0-9]{40}$/.test(field.value) &&
-                                      'border-green-500 focus-visible:ring-green-500'
-                                  )}
-                                />
-                                {field.value &&
-                                  (!/^0x[a-fA-F0-9]{40}$/.test(field.value) ? (
-                                    <AlertCircle className="h-4 w-4 text-red-500 absolute right-3 top-3" />
-                                  ) : (
-                                    <Check className="h-4 w-4 text-green-500 absolute right-3 top-3" />
+                    <TabsContent value="new" className="mt-4">
+                      <div className="space-y-4">
+                        <FormField
+                          control={form.control}
+                          name="new_wallet_address"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>New Wallet Address</FormLabel>
+                              <FormControl>
+                                <div className="relative">
+                                  <Input
+                                    placeholder="0x..."
+                                    {...field}
+                                    value={field.value || ''}
+                                    disabled={activeTab !== 'new' || isSubmitting}
+                                    className={cn(
+                                      'font-mono',
+                                      field.value &&
+                                        !/^0x[a-fA-F0-9]{40}$/.test(field.value) &&
+                                        'border-red-500 focus-visible:ring-red-500',
+                                      field.value &&
+                                        /^0x[a-fA-F0-9]{40}$/.test(field.value) &&
+                                        'border-green-500 focus-visible:ring-green-500'
+                                    )}
+                                  />
+                                  {field.value &&
+                                    (!/^0x[a-fA-F0-9]{40}$/.test(field.value) ? (
+                                      <AlertCircle className="h-4 w-4 text-red-500 absolute right-3 top-3" />
+                                    ) : (
+                                      <Check className="h-4 w-4 text-green-500 absolute right-3 top-3" />
+                                    ))}
+                                </div>
+                              </FormControl>
+                              <FormDescription>Address (0x...) for payouts</FormDescription>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="new_wallet_network_id"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Network for New Wallet</FormLabel>
+                              <Select
+                                onValueChange={(value) => field.onChange(value || undefined)}
+                                value={field.value || ''}
+                                disabled={
+                                  activeTab !== 'new' ||
+                                  !form.watch('new_wallet_address') ||
+                                  isSubmitting
+                                }
+                              >
+                                <FormControl>
+                                  <SelectTrigger>
+                                    <SelectValue placeholder="Select network" />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {networks.map((network) => (
+                                    <SelectItem key={network.id} value={network.id}>
+                                      <div className="flex items-center justify-between w-full">
+                                        <span>{network.name}</span>
+                                        {network.is_testnet && (
+                                          <Badge variant="outline" className="ml-2 text-xs">
+                                            Testnet
+                                          </Badge>
+                                        )}
+                                      </div>
+                                    </SelectItem>
                                   ))}
-                              </div>
-                            </FormControl>
-                            <FormDescription>
-                              Enter your Ethereum wallet address (0x followed by 40 characters)
-                            </FormDescription>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
+                                </SelectContent>
+                              </Select>
+                              <FormDescription>Required for new address</FormDescription>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
                     </TabsContent>
                   </Tabs>
                 ) : (
-                  <FormField
-                    control={form.control}
-                    name="new_wallet_address"
-                    render={({ field }) => (
-                      <FormItem className="pt-[41px]">
-                        <FormLabel>Wallet Address</FormLabel>
-                        <FormControl>
-                          <div className="relative">
-                            <Input
-                              placeholder="0x..."
-                              {...field}
-                              className={cn(
-                                'font-mono',
-                                field.value &&
-                                  !/^0x[a-fA-F0-9]{40}$/.test(field.value) &&
-                                  'border-red-500 focus-visible:ring-red-500',
-                                field.value &&
-                                  /^0x[a-fA-F0-9]{40}$/.test(field.value) &&
-                                  'border-green-500 focus-visible:ring-green-500'
-                              )}
-                            />
-                            {field.value &&
-                              (!/^0x[a-fA-F0-9]{40}$/.test(field.value) ? (
-                                <AlertCircle className="h-4 w-4 text-red-500 absolute right-3 top-3" />
-                              ) : (
-                                <Check className="h-4 w-4 text-green-500 absolute right-3 top-3" />
+                  <div className="space-y-4 pt-[41px]">
+                    <FormField
+                      control={form.control}
+                      name="new_wallet_address"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Payout Wallet Address</FormLabel>
+                          <FormControl>
+                            <div className="relative">
+                              <Input
+                                placeholder="0x..."
+                                {...field}
+                                value={field.value || ''}
+                                disabled={isSubmitting}
+                                className={cn(
+                                  'font-mono',
+                                  field.value &&
+                                    !/^0x[a-fA-F0-9]{40}$/.test(field.value) &&
+                                    'border-red-500 focus-visible:ring-red-500',
+                                  field.value &&
+                                    /^0x[a-fA-F0-9]{40}$/.test(field.value) &&
+                                    'border-green-500 focus-visible:ring-green-500'
+                                )}
+                              />
+                              {field.value &&
+                                (!/^0x[a-fA-F0-9]{40}$/.test(field.value) ? (
+                                  <AlertCircle className="h-4 w-4 text-red-500 absolute right-3 top-3" />
+                                ) : (
+                                  <Check className="h-4 w-4 text-green-500 absolute right-3 top-3" />
+                                ))}
+                            </div>
+                          </FormControl>
+                          <FormDescription>Address (0x...) for payouts</FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="new_wallet_network_id"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Network for New Wallet</FormLabel>
+                          <Select
+                            onValueChange={(value) => field.onChange(value || undefined)}
+                            value={field.value || ''}
+                            disabled={!form.watch('new_wallet_address') || isSubmitting}
+                          >
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select network" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {networks.map((network) => (
+                                <SelectItem key={network.id} value={network.id}>
+                                  <div className="flex items-center justify-between w-full">
+                                    <span>{network.name}</span>
+                                    {network.is_testnet && (
+                                      <Badge variant="outline" className="ml-2 text-xs">
+                                        Testnet
+                                      </Badge>
+                                    )}
+                                  </div>
+                                </SelectItem>
                               ))}
-                          </div>
-                        </FormControl>
-                        <FormDescription>
-                          Enter your Ethereum wallet address (0x followed by 40 characters)
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                            </SelectContent>
+                          </Select>
+                          <FormDescription>Required for new address</FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
                 )}
               </div>
             </div>
 
-            {/* Description - Full Width */}
             <FormField
               control={form.control}
               name="description"
@@ -388,14 +566,17 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
                 <FormItem>
                   <FormLabel>Description</FormLabel>
                   <FormControl>
-                    <Textarea placeholder="Enter product description" {...field} />
+                    <Textarea
+                      placeholder="Enter product description"
+                      {...field}
+                      value={field.value || ''}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
 
-            {/* Product Type and Price - Second Row */}
             <div className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}
@@ -403,7 +584,11 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Product Type</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select
+                      onValueChange={field.onChange}
+                      defaultValue={field.value}
+                      disabled={isSubmitting}
+                    >
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder="Select a product type" />
@@ -430,7 +615,9 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
                         step="0.01"
                         placeholder="0.00"
                         {...field}
-                        onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                        value={field.value || ''}
+                        onChange={(e) => field.onChange(e.target.valueAsNumber || 0)}
+                        disabled={isSubmitting}
                       />
                     </FormControl>
                     <FormMessage />
@@ -439,7 +626,6 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
               />
             </div>
 
-            {/* Recurring Product Fields */}
             {form.watch('product_type') === PRODUCT_TYPES.RECURRING && (
               <div className="grid grid-cols-2 gap-4">
                 <FormField
@@ -448,7 +634,11 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Billing Interval</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <Select
+                        onValueChange={field.onChange}
+                        value={field.value || INTERVAL_TYPES.MONTHLY}
+                        disabled={isSubmitting}
+                      >
                         <FormControl>
                           <SelectTrigger>
                             <SelectValue placeholder="Select billing interval" />
@@ -472,13 +662,15 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
                   name="term_length"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Term Length</FormLabel>
+                      <FormLabel>Term Length (# Intervals)</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
-                          placeholder="Enter number of billing intervals"
+                          placeholder="12"
                           {...field}
-                          onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                          value={field.value || ''}
+                          onChange={(e) => field.onChange(e.target.valueAsNumber || undefined)}
+                          disabled={isSubmitting}
                         />
                       </FormControl>
                       <FormMessage />
@@ -488,7 +680,6 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
               </div>
             )}
 
-            {/* Payment Methods - Full Width */}
             <FormField
               control={form.control}
               name="product_tokens"
@@ -497,7 +688,7 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
                   <FormLabel>Accepted Token Options</FormLabel>
                   <FormControl>
                     <NetworkTokenSelector
-                      networks={networks}
+                      networks={networkOptionsForSelector}
                       value={field.value}
                       onChange={field.onChange}
                     />
@@ -511,8 +702,16 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
             />
 
             <DialogFooter>
-              <Button type="submit" disabled={isCreatingWallet}>
-                {isCreatingWallet ? 'Creating...' : 'Create Product'}
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setOpen(false)}
+                disabled={isSubmitting}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSubmitting || !form.formState.isValid}>
+                {isSubmitting ? 'Creating...' : 'Create Product'}
               </Button>
             </DialogFooter>
           </form>

@@ -37,16 +37,29 @@ export function createSalt(): Hex {
  * @param userAccount - The address of the user's wallet
  * @param targetAddress - The address to delegate to (merchant wallet)
  * @param smartAccount - Optional smart account to use for delegation
+ * @param requiredChainId - The chain ID the smart account *must* be connected to
  * @returns A promise that resolves to the signed delegation
  */
 export async function createAndSignDelegation(
   smartAccount: MetaMaskSmartAccount,
-  targetAddress: Address
+  targetAddress: Address,
+  requiredChainId: number
 ): Promise<Delegation> {
   try {
     // Make sure the smart account is provided
     if (!smartAccount) {
       throw new Error('Smart account is required for delegation');
+    }
+
+    // Add Chain ID Check
+    const connectedChainId = smartAccount.client?.chain?.id;
+    if (connectedChainId === undefined) {
+      throw new Error('Could not determine the chain ID the smart account is connected to.');
+    }
+    if (connectedChainId !== requiredChainId) {
+      throw new Error(
+        `Wallet connected to wrong network. Please connect to the required network (Chain ID: ${requiredChainId}) to sign the delegation.`
+      );
     }
 
     // Make sure the target address is provided

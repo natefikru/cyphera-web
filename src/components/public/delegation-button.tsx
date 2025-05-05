@@ -35,6 +35,7 @@ interface DelegationButtonProps {
   productId: string;
   productTokenId?: string;
   disabled?: boolean;
+  requiredChainId?: number;
 }
 
 // Get delegate address from env or API
@@ -58,6 +59,7 @@ export function DelegationButton({
   productId,
   productTokenId,
   disabled = false,
+  requiredChainId,
 }: DelegationButtonProps) {
   const { isConnected } = useAccount();
   const { smartAccount, smartAccountAddress, isWalletCompatible, isMetaMask, createSmartAccount } =
@@ -101,6 +103,15 @@ export function DelegationButton({
       return;
     }
 
+    if (requiredChainId === undefined) {
+      toast({
+        title: 'Configuration Error',
+        description: 'Required network information is missing.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
     try {
       // Create smart account if needed
       if (!smartAccountAddress || !smartAccount) {
@@ -115,7 +126,11 @@ export function DelegationButton({
       // Create delegation
       setStatus('signing');
       const delegateAddress = await getCypheraDelegateAddress(envConfig.delegateAddress);
-      const delegation = await createAndSignDelegation(smartAccount, delegateAddress);
+      const delegation = await createAndSignDelegation(
+        smartAccount,
+        delegateAddress,
+        requiredChainId
+      );
       const formattedDelegation = formatDelegation(delegation);
       setSignedDelegation(formattedDelegation);
 
