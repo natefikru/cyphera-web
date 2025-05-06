@@ -42,7 +42,7 @@ import type { WalletResponse, NetworkResponse } from '@/types/api';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AlertCircle, Check } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { NetworkOption } from '@/lib/utils/networks';
+import { getActiveNetworkOptions } from '@/lib/utils/networks';
 
 interface CreateProductDialogProps {
   trigger: React.ReactNode;
@@ -131,9 +131,11 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
   const [isSubmitting, setIsSubmitting] = useState(false);
   const hasWallets = wallets.length > 0;
   const [activeTab, setActiveTab] = useState(hasWallets ? 'existing' : 'new');
+  const [isInitialLoad, setIsInitialLoad] = useState(true);
 
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productFormSchema),
+    mode: 'onSubmit',
     defaultValues: {
       name: '',
       description: '',
@@ -142,40 +144,31 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
       term_length: 12,
       price_in_pennies: 0,
       product_tokens: [],
-      wallet_id: '',
+      wallet_id: undefined,
       merchant_paid_gas: false,
-      new_wallet_address: '',
-      new_wallet_network_id: '',
+      new_wallet_address: undefined,
+      new_wallet_network_id: undefined,
       image_url: '',
       url: '',
     },
   });
 
   useEffect(() => {
+    // Skip the trigger on the initial component load
+    if (isInitialLoad) {
+      setIsInitialLoad(false);
+      return;
+    }
     if (activeTab === 'existing') {
       form.setValue('new_wallet_address', undefined);
       form.setValue('new_wallet_network_id', undefined);
-      form.trigger(['wallet_id', 'new_wallet_address', 'new_wallet_network_id']);
     } else {
       form.setValue('wallet_id', undefined);
-      form.trigger(['wallet_id', 'new_wallet_address', 'new_wallet_network_id']);
     }
-  }, [activeTab, form]);
+  }, [activeTab, form, isInitialLoad]);
 
-  const networkOptionsForSelector: NetworkOption[] = useMemo(() => {
-    return networks.map((network) => ({
-      networkId: network.id,
-      networkName: network.name,
-      chainId: network.chain_id,
-      type: network.type,
-      tokens: network.tokens.map((token) => ({
-        tokenId: token.id,
-        tokenName: token.name,
-        symbol: token.symbol,
-        contractAddress: token.contract_address,
-        gasToken: token.gas_token,
-      })),
-    }));
+  const networkOptionsForSelector: NetworkResponse[] = useMemo(() => {
+    return getActiveNetworkOptions(networks);
   }, [networks]);
 
   async function createWallet(address: string, networkId: string): Promise<string> {
@@ -615,8 +608,8 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
                         step="0.01"
                         placeholder="0.00"
                         {...field}
-                        value={field.value || ''}
-                        onChange={(e) => field.onChange(e.target.valueAsNumber || 0)}
+                        value={field.value ?? ''}
+                        onChange={(e) => field.onChange(e.target.value)}
                         disabled={isSubmitting}
                       />
                     </FormControl>

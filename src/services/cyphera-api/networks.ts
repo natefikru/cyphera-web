@@ -13,17 +13,20 @@ export class NetworksAPI extends CypheraAPI {
    */
   async getNetworksWithTokens(params: {
     active: boolean;
-    testnet: boolean;
+    testnet?: boolean;
   }): Promise<NetworkResponse[]> {
     try {
-      const response = await fetch(
-        `${this.baseUrl}/networks?active=${params.active}&testnet=${params.testnet}`,
-        {
-          method: 'GET',
-          headers: this.getPublicHeaders(),
-          cache: 'no-store',
-        }
-      );
+      let url = `${this.baseUrl}/networks?active=${params.active}`;
+
+      if (typeof params.testnet !== 'undefined') {
+        url += `&testnet=${params.testnet}`;
+      }
+
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: this.getPublicHeaders(),
+        cache: 'no-store',
+      });
 
       const result = await this.handleResponse<{ data: NetworkResponse[] }>(response);
       return result.data;

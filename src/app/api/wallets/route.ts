@@ -30,8 +30,8 @@ export async function POST(request: NextRequest) {
     await requireAuth();
     const data = await request.json();
 
-    if (!data.name) {
-      return NextResponse.json({ error: 'Wallet name is required' }, { status: 400 });
+    if (!data.nickname) {
+      return NextResponse.json({ error: 'Wallet nickname is required' }, { status: 400 });
     }
 
     const { api, userContext } = await getAPIContext();

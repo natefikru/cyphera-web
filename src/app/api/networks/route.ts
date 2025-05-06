@@ -14,17 +14,18 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const testnetParam = searchParams.get('testnet');
 
-    // Parse boolean params (defaulting to fetch all if params not provided or invalid)
-    const isActive = true;
-    const isTestnet = testnetParam === 'false';
-
-    // Prepare params for the API call
-    const apiParams = {
-      active: isActive,
-      testnet: isTestnet,
+    // Start with mandatory active param
+    const apiParams: { active: boolean; testnet?: boolean } = {
+      active: true, // Assuming active=true is always desired for this route
     };
 
-    // Call the public API method
+    // Only add testnet to params if the query parameter exists
+    if (testnetParam !== null) {
+      // Convert string 'true' or 'false' to boolean
+      apiParams.testnet = testnetParam === 'true';
+    }
+
+    // Call the public API method with potentially optional testnet
     const networks = await networksApi.getNetworksWithTokens(apiParams);
 
     // Return networks as JSON

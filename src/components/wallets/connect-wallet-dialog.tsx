@@ -26,7 +26,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/use-toast';
 import { Plus, AlertCircle, Loader2 } from 'lucide-react';
-import { NetworkType, NetworkResponse } from '@/types/api';
+import { NetworkType, NetworkResponse, CreateWalletRequest } from '@/types/api';
 import { cn } from '@/lib/utils';
 import {
   Select,
@@ -52,7 +52,7 @@ const addWalletSchema = z.object({
       message: '',
     })
     .transform((val) => val.toLowerCase()),
-  nickname: z.string().optional(),
+  nickname: z.string().min(1, 'Nickname is required'),
   network_id: z.string().min(1, 'Network is required'),
 });
 
@@ -130,9 +130,9 @@ export function AddWalletDialog({
         return;
       }
 
-      const fullData = {
+      const fullData: CreateWalletRequest = {
         wallet_address: data.wallet_address,
-        name: data.nickname || '',
+        nickname: data.nickname || undefined,
         network_id: data.network_id,
         network_type: selectedNetwork.network_type.toLowerCase() as NetworkType,
         wallet_type: 'wallet',
@@ -181,14 +181,14 @@ export function AddWalletDialog({
         <DialogTrigger asChild>
           <Button className="flex items-center gap-2">
             <Plus className="h-4 w-4" />
-            Connect Wallet
+            Add Wallet
           </Button>
         </DialogTrigger>
       )}
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Connect a Wallet</DialogTitle>
-          <DialogDescription>Connect a wallet to start accepting payments.</DialogDescription>
+          <DialogTitle>Add a Wallet</DialogTitle>
+          <DialogDescription>Add a wallet to start accepting payments.</DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -231,7 +231,7 @@ export function AddWalletDialog({
               name="nickname"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Nickname (Optional)</FormLabel>
+                  <FormLabel>Nickname</FormLabel>
                   <FormControl>
                     <Input placeholder="My Main Wallet" {...field} />
                   </FormControl>
@@ -281,14 +281,14 @@ export function AddWalletDialog({
             />
 
             <DialogFooter>
-              <Button type="submit" disabled={!isAddressValid || isValidating}>
+              <Button type="submit" disabled={!form.formState.isValid || isValidating}>
                 {isValidating ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     Connecting...
                   </>
                 ) : (
-                  'Connect Wallet'
+                  'Add Wallet'
                 )}
               </Button>
             </DialogFooter>

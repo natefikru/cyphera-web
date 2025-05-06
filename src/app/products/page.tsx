@@ -35,8 +35,8 @@ async function getProducts(page: number = 1) {
 
 async function getNetworksWithTokens() {
   await requireAuth();
-  const { api, userContext } = await getAPIContext();
-  const networks = await api.networks.getNetworksWithTokens(userContext);
+  const { api } = await getAPIContext();
+  const networks = await api.networks.getNetworksWithTokens({ active: true });
   return networks;
 }
 

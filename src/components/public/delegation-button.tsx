@@ -16,6 +16,7 @@ import { useSmartAccount } from '@/lib/web3/hooks/useSmartAccount';
 import { createAndSignDelegation, formatDelegation } from '@/lib/web3/delegation/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useEnvConfig } from '@/components/env/client';
+import type { Address } from 'viem';
 
 // Client-only icon component to prevent hydration mismatches
 function ClientOnlyIcon({ icon: Icon, ...props }: { icon: any; [key: string]: any }) {
@@ -36,6 +37,10 @@ interface DelegationButtonProps {
   productTokenId?: string;
   disabled?: boolean;
   requiredChainId?: number;
+  tokenAddress?: Address | undefined;
+  amount?: bigint | null;
+  tokenDecimals?: number | undefined;
+  tokenSymbol?: string | undefined;
 }
 
 // Get delegate address from env or API

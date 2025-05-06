@@ -7,7 +7,6 @@ import { useState, useEffect } from 'react';
 import { useToast } from '@/components/ui/use-toast';
 import { LucideIcon } from 'lucide-react';
 import { formatAddress } from '@/lib/utils/circle';
-import { useNetworkContext } from '@/contexts/network-context';
 
 interface ClientOnlyIconProps {
   icon: LucideIcon;
@@ -39,9 +38,6 @@ export function ConnectWalletButton() {
   const [hasPendingRequest, setHasPendingRequest] = useState(false);
   const { toast } = useToast();
   const [isInNavbar, setIsInNavbar] = useState(false);
-
-  // Get network context
-  const { currentNetwork } = useNetworkContext();
 
   // Check if MetaMask is installed on mount and if button is in navbar
   useEffect(() => {
@@ -230,7 +226,6 @@ export function ConnectWalletButton() {
         data-connect-wallet-button
       >
         <span className="truncate" suppressHydrationWarning>
-          {currentNetwork?.name ? `${currentNetwork.name}: ` : ''}
           {formatAddress(address)}
         </span>
       </Button>

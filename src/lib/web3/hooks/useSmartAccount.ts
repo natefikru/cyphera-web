@@ -132,7 +132,6 @@ export function useSmartAccount(): UseSmartAccountReturn {
 
     try {
       setState((prev) => ({ ...prev, isCreating: true, error: null }));
-      console.log('Creating smart account for EOA:', address, 'on chain:', publicClient.chain.id);
 
       const account = {
         address,
@@ -150,12 +149,6 @@ export function useSmartAccount(): UseSmartAccountReturn {
         deployParams: [address, [], [], []],
         deploySalt: '0x',
         signatory: { account },
-      });
-
-      console.log('Smart account created:', {
-        smartAccountAddress: newSmartAccount.address,
-        connectedEOA: address,
-        chainId: publicClient.chain.id,
       });
 
       setState((prev) => ({

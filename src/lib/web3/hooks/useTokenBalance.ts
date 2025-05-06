@@ -9,6 +9,7 @@ import { useReadContract, useAccount } from 'wagmi';
 interface UseTokenBalanceArgs {
   userAddress?: Address; // Address of the wallet owner
   tokenAddress?: Address; // Address of the ERC20 token contract
+  enabled?: boolean; // Optional flag to enable/disable the hook
 }
 
 interface UseTokenBalanceReturn {
@@ -32,12 +33,14 @@ interface UseTokenBalanceReturn {
 export function useTokenBalance({
   userAddress,
   tokenAddress,
+  enabled: hookEnabled = true, // Default to true if not provided
 }: UseTokenBalanceArgs): UseTokenBalanceReturn {
   const { isConnected } = useAccount();
   const [error, setError] = useState<Error | null>(null);
 
-  // Determine if hook should be enabled
-  const enabled = !!userAddress && !!tokenAddress && isConnected;
+  // Determine if hook should be enabled based on inputs AND the prop
+  const balanceReadEnabled = hookEnabled && !!userAddress && !!tokenAddress && isConnected;
+  const metadataReadEnabled = hookEnabled && !!tokenAddress && isConnected;
 
   // Read token balance
   const {
@@ -51,7 +54,7 @@ export function useTokenBalance({
     functionName: 'balanceOf',
     args: userAddress ? [userAddress] : undefined,
     query: {
-      enabled,
+      enabled: balanceReadEnabled,
       refetchInterval: 30000,
     },
   });
@@ -67,7 +70,7 @@ export function useTokenBalance({
     abi: erc20Abi,
     functionName: 'decimals',
     query: {
-      enabled: !!tokenAddress && isConnected, // Only need token address and connection
+      enabled: metadataReadEnabled,
     },
   });
 
@@ -82,7 +85,7 @@ export function useTokenBalance({
     abi: erc20Abi,
     functionName: 'symbol',
     query: {
-      enabled: !!tokenAddress && isConnected,
+      enabled: metadataReadEnabled,
     },
   });
 
@@ -97,7 +100,7 @@ export function useTokenBalance({
     abi: erc20Abi,
     functionName: 'name',
     query: {
-      enabled: !!tokenAddress && isConnected,
+      enabled: metadataReadEnabled,
     },
   });
 

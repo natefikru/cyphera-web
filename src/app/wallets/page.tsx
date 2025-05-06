@@ -4,7 +4,6 @@ import { WalletList } from '@/components/wallets/wallet-list';
 import { WalletActions } from '@/components/wallets/wallet-actions';
 import { getAPIContext } from '@/lib/cyphera-api/server-api';
 import { requireAuth } from '@/lib/auth/require-auth';
-import { NetworksAPI } from '@/services/cyphera-api/networks';
 import type { WalletResponse, NetworkResponse } from '@/types/api';
 
 // Ensure page is always dynamic and never cached
@@ -31,12 +30,32 @@ async function getWallets(): Promise<WalletResponse[]> {
  * Fetches all active networks (including testnets)
  */
 async function getNetworks(): Promise<NetworkResponse[]> {
-  const networksApi = new NetworksAPI();
   try {
-    // Fetch all active networks (mainnet and testnet)
-    const mainnets = await networksApi.getNetworksWithTokens({ active: true, testnet: false });
-    const testnets = await networksApi.getNetworksWithTokens({ active: true, testnet: true });
-    return [...mainnets, ...testnets]; // Combine results
+    // Construct absolute URL for server-side fetch
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    const apiUrl = `${baseUrl}/api/networks?active=true`;
+
+    // Fetch all active networks (mainnet and testnet) by omitting testnet param
+    // Use the API route instead of direct service call
+    const response = await fetch(apiUrl, {
+      // Use absolute URL
+      cache: 'no-store', // Maintain no-store if needed for dynamic data
+    });
+
+    if (!response.ok) {
+      let errorMsg = `Failed to fetch networks: ${response.status}`;
+      try {
+        const errorData = await response.json();
+        errorMsg = errorData.error || errorMsg;
+      } catch {
+        // Ignore if response wasn't JSON
+      }
+      throw new Error(errorMsg);
+    }
+
+    // API route returns the array directly
+    const networks: NetworkResponse[] = await response.json();
+    return networks;
   } catch (error) {
     console.error('Failed to fetch networks:', error);
     return [];

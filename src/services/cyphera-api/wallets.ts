@@ -69,7 +69,7 @@ export class WalletsAPI extends CypheraAPI {
       if (!workspaceId) {
         throw new Error('Workspace ID is required');
       }
-      const response = await fetch(`${this.baseUrl}/wallets/${workspaceId}`, {
+      const response = await fetch(`${this.baseUrl}/wallets`, {
         method: 'POST',
         headers: this.getHeaders(context),
         body: JSON.stringify({ ...walletData, workspace_id: workspaceId }),

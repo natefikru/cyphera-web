@@ -383,7 +383,7 @@ export interface CreateWalletRequest {
   wallet_type: string; // 'wallet' or 'circle_wallet'
   wallet_address: string;
   network_type: string;
-  network_id?: string;
+  network_id: string;
   nickname?: string;
   ens?: string;
   is_primary: boolean;
@@ -433,6 +433,7 @@ export interface PublicProductTokenResponse {
   token_name: string;
   token_symbol: string;
   token_image_url: string;
+  token_decimals: number;
 }
 
 /**
@@ -647,4 +648,21 @@ export interface CircleTransaction {
   errorReason?: string;
   createDate: string;
   txHash?: string;
+}
+
+/**
+ * Request payload for token price
+ */
+export interface TokenPricePayload {
+  fiat_symbol: string; // if provided, the conversion amount is in USD or EUR
+  token_symbol: string; // The symbol of the token to convert TO (e.g. USDC, USDT, ETH, BTC, etc.)
+}
+
+/**
+ * Response structure for token price
+ */
+export interface TokenPriceResponse {
+  fiat_symbol: string;
+  token_symbol: string;
+  token_price_in_fiat: number;
 }

@@ -1,48 +1,29 @@
 import { NetworkResponse } from '@/types/api';
 
-export interface NetworkOption {
-  networkId: string;
-  networkName: string;
-  chainId: number;
-  type: string;
-  tokens: TokenOption[];
-}
-
-export interface TokenOption {
-  tokenId: string;
-  tokenName: string;
-  symbol: string;
-  contractAddress: string;
-  gasToken: boolean;
-}
-
 /**
  * Filters and transforms network data to only include active networks with active tokens
  * @param networks - Array of network responses from the API
- * @returns Filtered and transformed network options for product token selection
+ * @returns Filtered network options as NetworkResponse[]
  */
-export function getActiveNetworkOptions(networks: NetworkResponse[]): NetworkOption[] {
-  return networks
-    .filter((network) => {
-      // Only include active networks that have at least one active token
-      const hasActiveTokens = network.tokens.some((token) => token.active);
-      return network.active && hasActiveTokens;
-    })
-    .map((network) => ({
-      networkId: network.id,
-      networkName: network.name,
-      chainId: network.chain_id,
-      type: network.type,
-      tokens: network.tokens
-        .filter((token) => token.active)
-        .map((token) => ({
-          tokenId: token.id,
-          tokenName: token.name,
-          symbol: token.symbol,
-          contractAddress: token.contract_address,
-          gasToken: token.gas_token,
-        })),
-    }));
+export function getActiveNetworkOptions(networks: NetworkResponse[]): NetworkResponse[] {
+  return (
+    networks
+      .filter((network) => {
+        // Filter 1: Only include active networks
+        if (!network.active) return false;
+        // Filter 2: Only include networks that have at least one active token
+        return network.tokens.some((token) => token.active);
+      })
+      // Map over the filtered networks to filter their tokens internally
+      .map((network) => {
+        // Create a new network object to avoid modifying the original
+        return {
+          ...network, // Spread the original network properties
+          // Replace the tokens array with only the active ones
+          tokens: network.tokens.filter((token) => token.active),
+        };
+      })
+  );
 }
 
 /**
@@ -53,16 +34,16 @@ export function getActiveNetworkOptions(networks: NetworkResponse[]): NetworkOpt
  */
 export function formatSelectedTokens(
   selectedTokens: string[],
-  networks: NetworkOption[]
+  networks: NetworkResponse[]
 ): { network: string; token: string; symbol: string }[] {
   return selectedTokens.map((selection) => {
     const [networkId, tokenId] = selection.split(':');
-    const network = networks.find((n) => n.networkId === networkId);
-    const token = network?.tokens.find((t) => t.tokenId === tokenId);
+    const network = networks.find((n) => n.id === networkId);
+    const token = network?.tokens.find((t) => t.id === tokenId);
 
     return {
-      network: network?.networkName || 'Unknown Network',
-      token: token?.tokenName || 'Unknown Token',
+      network: network?.name || 'Unknown Network',
+      token: token?.name || 'Unknown Token',
       symbol: token?.symbol || '???',
     };
   });

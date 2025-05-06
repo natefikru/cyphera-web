@@ -3,14 +3,11 @@
 import { ReactNode, useState, useEffect } from 'react';
 import { WagmiProvider, type State } from 'wagmi';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Loader2 } from 'lucide-react'; // Import the loader icon
 
 import { createWagmiConfigFromNetworks, createBaseConfig } from '@/lib/web3/config';
 import type { NetworkResponse } from '@/types/api';
-import { NetworksAPI } from '@/services/cyphera-api/networks'; // Import the specific API
 import { NetworkProvider } from '@/contexts/network-context'; // Import NetworkProvider
-
-// Instantiate API client - Constructor takes no arguments
-const networksApi = new NetworksAPI();
 
 // Create a TanStack Query client
 // Consider moving this to a more global provider if used elsewhere
@@ -87,12 +84,23 @@ export function Web3Provider({ children, initialState }: Web3ProviderProps) {
       setError(null);
       setFetchedNetworks([]); // Reset networks on re-init
       try {
-        // Removed userContext as it's no longer needed for public endpoint
+        // Fetch from the internal API route instead of directly
+        const response = await fetch('/api/networks?active=true'); // Fetch active networks
 
-        // Call getNetworksWithTokens with only the params object
-        const networks: NetworkResponse[] = await networksApi.getNetworksWithTokens(
-          { active: true, testnet: false } // Fetch active mainnets by default
-        );
+        if (!response.ok) {
+          // Try to parse error message from API route response
+          let errorMsg = `Failed to fetch networks: ${response.status}`;
+          try {
+            const errorData = await response.json();
+            errorMsg = errorData.error || errorMsg;
+          } catch {
+            // Ignore if response wasn't JSON
+          }
+          throw new Error(errorMsg);
+        }
+
+        // API route directly returns the array based on the route.ts code
+        const networks: NetworkResponse[] = await response.json();
 
         const validNetworks = networks.filter((n) => n.chain_id);
 
@@ -140,8 +148,12 @@ export function Web3Provider({ children, initialState }: Web3ProviderProps) {
 
   // Render state: Initializing Config
   if (isInitializing) {
-    // TODO: Implement a proper loading skeleton/spinner
-    return <div>Loading Web3 Configuration...</div>;
+    // Center the spinner on the screen
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <Loader2 className="h-12 w-12 animate-spin text-purple-600" />
+      </div>
+    );
   }
 
   // Render state: Error during initialization
@@ -154,11 +166,9 @@ export function Web3Provider({ children, initialState }: Web3ProviderProps) {
   if (config) {
     return (
       <QueryClientProvider client={queryClient}>
-        <NetworkProvider networks={fetchedNetworks}>
-          <WagmiProvider config={config} initialState={initialState}>
-            {children}
-          </WagmiProvider>
-        </NetworkProvider>
+        <WagmiProvider config={config} initialState={initialState}>
+          <NetworkProvider networks={fetchedNetworks}>{children}</NetworkProvider>
+        </WagmiProvider>
       </QueryClientProvider>
     );
   }

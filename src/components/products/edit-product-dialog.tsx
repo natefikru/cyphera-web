@@ -37,12 +37,11 @@ import { Product, UpdateProductRequest } from '@/types/api';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { PRODUCT_TYPES, INTERVAL_TYPES } from '@/lib/constants/products';
 import { NetworkTokenSelector } from './network-token-selector';
-import { NetworkOption } from '@/lib/utils/networks';
-import type { WalletResponse } from '@/types/api';
+import type { NetworkResponse, WalletResponse } from '@/types/api';
 
 interface EditProductDialogProps {
   product: Product;
-  networks: NetworkOption[];
+  networks: NetworkResponse[];
   wallets: WalletResponse[];
 }
 

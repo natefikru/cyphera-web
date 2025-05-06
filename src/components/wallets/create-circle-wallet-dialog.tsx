@@ -349,7 +349,7 @@ export function CreateCircleWalletDialog({
       };
 
       // 5. Make the API call
-      const walletResponse = await fetch('/api/wallets/circle', {
+      const walletResponse = await fetch('/api/circle/wallets', {
         // Ensure this matches your actual backend endpoint
         method: 'POST',
         headers: {
@@ -359,8 +359,11 @@ export function CreateCircleWalletDialog({
       });
 
       if (!walletResponse.ok) {
-        const errorData = await walletResponse.json();
-        throw new Error(errorData.error || 'Failed to create wallet via backend');
+        const errorData = await walletResponse.json().catch(() => ({})); // Add catch for non-JSON errors
+        throw new Error(
+          errorData.error ||
+            `Failed to create wallet via backend (Status: ${walletResponse.status})`
+        );
       }
 
       const createResponse = await walletResponse.json();
@@ -480,7 +483,7 @@ export function CreateCircleWalletDialog({
                 name="name"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Wallet Name</FormLabel>
+                    <FormLabel>Wallet Nickname</FormLabel>
                     <FormControl>
                       <Input placeholder="My Circle Wallet" {...field} />
                     </FormControl>
