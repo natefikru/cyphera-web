@@ -230,6 +230,7 @@ export interface ProductRequest {
   description?: string;
   product_type: ProductType;
   interval_type?: IntervalType;
+  currency: string;
   term_length?: number;
   price_in_pennies: number;
   image_url?: string;
@@ -271,6 +272,7 @@ export interface ProductResponse {
   description?: string;
   product_type: ProductType;
   interval_type?: IntervalType;
+  currency: string;
   term_length?: number;
   price_in_pennies: number;
   image_url?: string;
@@ -448,6 +450,7 @@ export interface PublicProductResponse {
   description: string;
   product_type: string;
   interval_type?: string;
+  currency: string;
   term_length?: number;
   price_in_pennies: number;
   image_url?: string;

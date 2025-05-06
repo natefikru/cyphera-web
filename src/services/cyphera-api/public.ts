@@ -31,6 +31,7 @@ export interface PublicProduct {
   product_type: ProductType;
   interval?: string;
   interval_count?: number;
+  currency: string;
   price: number; // in dollars (USD)
   image_url?: string;
   merchant_paid_gas: boolean;
@@ -73,6 +74,7 @@ export class PublicAPI extends CypheraAPI {
       image_url: data.image_url,
       merchant_paid_gas: data.merchant_paid_gas,
       wallet_address: data.wallet_address,
+      currency: data.currency,
       paymentOptions:
         data.product_tokens?.map((token) => ({
           id: token.product_token_id,
