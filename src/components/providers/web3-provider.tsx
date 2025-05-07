@@ -24,14 +24,12 @@ export function Web3Provider({ children, initialState }: Web3ProviderProps) {
   const [fetchedNetworks, setFetchedNetworks] = useState<NetworkResponse[]>([]);
   const [isInitializing, setIsInitializing] = useState(true);
   const [error, setError] = useState<Error | null>(null);
-  const [isMetaMaskMissing, setIsMetaMaskMissing] = useState(false);
 
   // Effect for MetaMask detection and event listeners
   useEffect(() => {
     // Check only runs on the client
     if (typeof window !== 'undefined') {
       if (window.ethereum && window.ethereum.isMetaMask) {
-        setIsMetaMaskMissing(false);
         console.log('MetaMask detected.');
 
         const handleAccountsChanged = (accounts: string[]) => {
@@ -61,7 +59,6 @@ export function Web3Provider({ children, initialState }: Web3ProviderProps) {
         };
       } else {
         console.warn('MetaMask not detected.');
-        setIsMetaMaskMissing(true);
         setIsInitializing(false); // Stop initialization if MM is missing
       }
     } else {
@@ -75,9 +72,6 @@ export function Web3Provider({ children, initialState }: Web3ProviderProps) {
 
   // Effect for fetching network config (only if MetaMask was detected)
   useEffect(() => {
-    // Do not proceed if MetaMask is required but missing
-    if (isMetaMaskMissing) return;
-
     async function initializeConfig() {
       // Renamed isLoading to isInitializing to avoid conflict
       setIsInitializing(true);
@@ -121,30 +115,8 @@ export function Web3Provider({ children, initialState }: Web3ProviderProps) {
         setIsInitializing(false);
       }
     }
-
-    // Only initialize if MetaMask check passed (isMetaMaskMissing is false)
-    if (!isMetaMaskMissing) {
-      void initializeConfig();
-    }
-    // Depend on isMetaMaskMissing to re-trigger or skip
-  }, [isMetaMaskMissing]);
-
-  // Render state: MetaMask Missing
-  if (isMetaMaskMissing) {
-    return (
-      <div>
-        <h2>MetaMask Required</h2>
-        <p>
-          This application requires the MetaMask browser extension to function. Please install or
-          enable MetaMask and refresh the page.
-        </p>
-        {/* Optionally add a link to MetaMask */}
-        <a href="https://metamask.io/download/" target="_blank" rel="noopener noreferrer">
-          Install MetaMask
-        </a>
-      </div>
-    );
-  }
+    void initializeConfig();
+  }, []);
 
   // Render state: Initializing Config
   if (isInitializing) {
