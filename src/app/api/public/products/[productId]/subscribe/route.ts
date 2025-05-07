@@ -30,7 +30,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       );
     }
 
-    const { subscriber_address, product_token_id, delegation } = body;
+    const { subscriber_address, product_token_id, delegation, token_amount } = body;
 
     // Keep validation
     if (!subscriber_address) {
@@ -47,6 +47,12 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     }
     if (!delegation) {
       return NextResponse.json({ success: false, message: 'Missing delegation' }, { status: 400 });
+    }
+    if (!token_amount || typeof token_amount !== 'string') {
+      return NextResponse.json(
+        { success: false, message: 'Invalid token amount' },
+        { status: 400 }
+      );
     }
 
     // Although this is a public endpoint using an API Key,
@@ -67,6 +73,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     const subscriptionResult = await api.subscribe.submitSubscription(
       productId,
       product_token_id,
+      token_amount,
       processedDelegation,
       subscriber_address
     );

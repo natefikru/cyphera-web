@@ -1,4 +1,5 @@
 import { IntervalType, ProductType } from '@/lib/constants/products';
+import type { Delegation } from '@metamask/delegation-toolkit';
 
 /**
  * Account types as defined in the API
@@ -250,6 +251,7 @@ export interface UpdateProductRequest {
   description?: string;
   product_type?: ProductType;
   interval_type?: IntervalType;
+  currency?: string;
   term_length?: number | null;
   price_in_pennies?: number;
   image_url?: string;
@@ -656,7 +658,7 @@ export interface CircleTransaction {
 /**
  * Request payload for token price
  */
-export interface TokenPricePayload {
+export interface TokenQuotePayload {
   fiat_symbol: string; // if provided, the conversion amount is in USD or EUR
   token_symbol: string; // The symbol of the token to convert TO (e.g. USDC, USDT, ETH, BTC, etc.)
 }
@@ -664,8 +666,16 @@ export interface TokenPricePayload {
 /**
  * Response structure for token price
  */
-export interface TokenPriceResponse {
+export interface TokenQuoteResponse {
   fiat_symbol: string;
   token_symbol: string;
-  token_price_in_fiat: number;
+  token_amount_in_fiat: number;
+}
+
+// Subscription types that match the Go backend
+export interface SubscribeRequest {
+  subscriber_address: string;
+  product_token_id: string;
+  token_amount: string;
+  delegation: Delegation;
 }

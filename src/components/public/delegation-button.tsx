@@ -38,8 +38,7 @@ interface DelegationButtonProps {
   disabled?: boolean;
   requiredChainId?: number;
   tokenAddress?: Address | undefined;
-  amount?: bigint | null;
-  tokenDecimals?: number | undefined;
+  tokenAmount?: bigint | null;
   tokenSymbol?: string | undefined;
 }
 
@@ -65,6 +64,7 @@ export function DelegationButton({
   productTokenId,
   disabled = false,
   requiredChainId,
+  tokenAmount,
 }: DelegationButtonProps) {
   const { isConnected } = useAccount();
   const { smartAccount, smartAccountAddress, isWalletCompatible, isMetaMask, createSmartAccount } =
@@ -131,11 +131,7 @@ export function DelegationButton({
       // Create delegation
       setStatus('signing');
       const delegateAddress = await getCypheraDelegateAddress(envConfig.delegateAddress);
-      const delegation = await createAndSignDelegation(
-        smartAccount,
-        delegateAddress,
-        requiredChainId
-      );
+      const delegation = await createAndSignDelegation(smartAccount, delegateAddress);
       const formattedDelegation = formatDelegation(delegation);
       setSignedDelegation(formattedDelegation);
 
@@ -145,6 +141,7 @@ export function DelegationButton({
         subscriber_address: smartAccountAddress,
         product_token_id: productTokenId,
         delegation,
+        token_amount: tokenAmount?.toString() || '0',
       };
 
       const response = await fetch(`/api/public/products/${productId}/subscribe`, {

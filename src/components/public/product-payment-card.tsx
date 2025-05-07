@@ -21,7 +21,6 @@ import dynamic from 'next/dynamic';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { type Address, parseUnits, formatUnits } from 'viem';
-import { TokenPriceResponse } from '@/types/api';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useUSDCBalance } from '@/lib/web3/hooks/useUSDCBalance';
 import { formatDistanceToNow } from 'date-fns';
@@ -32,7 +31,7 @@ import { formatAddress } from '@/lib/utils/circle';
 import { Skeleton } from '@/components/ui/skeleton';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
-import type { TokenPricePayload } from '@/types/api';
+import type { TokenQuoteResponse, TokenQuotePayload } from '@/types/api';
 // Dynamically import the ConnectWalletButton with SSR disabled
 const ConnectWalletButton = dynamic(
   () => import('@/components/public/connect-wallet-button').then((mod) => mod.ConnectWalletButton),
@@ -184,7 +183,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
       return;
     }
 
-    const { decimals } = selectedPaymentOption.token;
+    const tokenDecimals = selectedPaymentOption.token.decimals;
 
     const fetchPrice = async () => {
       setIsFetchingPrice(true);
@@ -193,15 +192,12 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
       setAmountBigInt(null);
 
       try {
-        const payload: TokenPricePayload = {
+        const payload: TokenQuotePayload = {
           fiat_symbol: 'USD', // Convert FROM USD
           token_symbol: selectedPaymentOption.token.symbol, // Convert TO selected token symbol
-          // Add chain_id and token_contract_address if your /api/tokens/price endpoint requires them
-          // chain_id: String(selectedPaymentOption.network.chainId),
-          // token_contract_address: selectedPaymentOption.token.address,
         };
 
-        const priceApiUrl = `/api/tokens/price`; // Use the correct endpoint
+        const priceApiUrl = `/api/tokens/quote`; // Use the correct endpoint
 
         const response = await fetch(priceApiUrl, {
           method: 'POST', // Change method to POST
@@ -220,52 +216,53 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
 
         // --- IMPORTANT: Adjust based on actual response structure ---
         // Assuming response contains the USD price of 1 unit of the token
-        const priceData: TokenPriceResponse = await response.json();
+        const priceData: TokenQuoteResponse = await response.json();
 
-        // --- Adjust this field access based on your actual TokenPriceResponse structure ---
+        // --- Adjust this field access based on your actual TokenAmountResponse structure ---
         // Assume the response contains the price of 1 unit of the token in the requested fiat (USD)
-        const tokenPriceInFiat = priceData.token_price_in_fiat;
+        const tokenAmountInFiat = priceData.token_amount_in_fiat;
 
-        if (typeof tokenPriceInFiat !== 'number' || tokenPriceInFiat <= 0) {
+        if (typeof tokenAmountInFiat !== 'number' || tokenAmountInFiat <= 0) {
           throw new Error('Invalid or missing price data received from API.');
         }
 
-        // --- Calculate amount using BigInt for precision ---
-        const intermediatePrecision = 18; // Extra decimals for intermediate scaling
+        if (tokenDecimals === undefined) {
+          throw new Error('Token configuration error (missing decimals).');
+        }
 
         try {
           // Scale product price (USD) by intermediate precision
-          const productPriceStr = product.price.toFixed(intermediatePrecision);
-          const scaledProductPrice = parseUnits(productPriceStr, intermediatePrecision);
+          const productPriceStr = product.price.toFixed(tokenDecimals);
+          const scaledProductPrice = parseUnits(productPriceStr, tokenDecimals);
 
           // Scale token price (USD per Token) by intermediate precision
-          const tokenPriceStr = tokenPriceInFiat.toFixed(intermediatePrecision);
-          const scaledTokenPrice = parseUnits(tokenPriceStr, intermediatePrecision);
+          const tokenAmountStr = tokenAmountInFiat.toFixed(tokenDecimals);
+          const scaledTokenAmount = parseUnits(tokenAmountStr, tokenDecimals);
 
-          if (scaledTokenPrice === BigInt(0)) {
+          if (scaledTokenAmount === BigInt(0)) {
             // Avoid division by zero
             throw new Error('Token price is zero, cannot calculate amount.');
           }
 
           // Calculate final amount in token's smallest unit with rounding:
-          const multiplier = BigInt(10) ** BigInt(decimals);
+          const multiplier = BigInt(10) ** BigInt(tokenDecimals);
           const numerator = scaledProductPrice * multiplier;
 
           // --- Add rounding adjustment ---
-          const halfDivisor = scaledTokenPrice / BigInt(2);
+          const halfDivisor = scaledTokenAmount / BigInt(2);
           const adjustedNumerator = numerator + halfDivisor;
           // --- End rounding adjustment ---
 
           // Perform division with the adjusted numerator
-          const calculatedBigInt = adjustedNumerator / scaledTokenPrice;
+          const calculatedBigInt = adjustedNumerator / scaledTokenAmount;
 
           setAmountBigInt(calculatedBigInt);
 
           // --- Format for display (Using toFixed for rounding) ---
-          const displayDecimals = Math.min(decimals, 6); // Max 6 decimals for display
+          const displayDecimals = Math.min(tokenDecimals, 6); // Max 6 decimals for display
 
           // Get the full precision string from formatUnits
-          const fullFormattedAmount = formatUnits(calculatedBigInt, decimals);
+          const fullFormattedAmount = formatUnits(calculatedBigInt, tokenDecimals);
 
           // Use parseFloat and toFixed() to achieve standard rounding for display
           const roundedDisplayAmount = parseFloat(fullFormattedAmount).toFixed(displayDecimals);
@@ -792,9 +789,8 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
               productTokenId={selectedPaymentOption?.id}
               requiredChainId={requiredChainId}
               tokenAddress={selectedPaymentOption?.token.address as Address | undefined}
-              amount={amountBigInt}
+              tokenAmount={amountBigInt}
               tokenSymbol={selectedPaymentOption?.token.symbol}
-              tokenDecimals={selectedPaymentOption?.token.decimals}
             />
           </>
         )}

@@ -1,5 +1,5 @@
 import { CypheraAPI, UserRequestContext } from './api';
-import type { TokenPriceResponse, TokenPricePayload } from '@/types/api';
+import type { TokenQuoteResponse, TokenQuotePayload } from '@/types/api';
 
 /**
  * Tokens API class for handling token-related API requests
@@ -13,16 +13,16 @@ export class TokensAPI extends CypheraAPI {
    * @returns Promise with the token price response
    * @throws Error if the request fails
    */
-  async getTokenPrice(
+  async getTokenQuote(
     context: UserRequestContext,
-    payload: TokenPricePayload
-  ): Promise<TokenPriceResponse> {
+    payload: TokenQuotePayload
+  ): Promise<TokenQuoteResponse> {
     try {
       if (!payload.token_symbol || !payload.fiat_symbol) {
         throw new Error('Missing required parameters');
       }
 
-      const url = `${this.baseUrl}/tokens/price`;
+      const url = `${this.baseUrl}/tokens/quote`;
       const response = await fetch(url, {
         method: 'POST',
         headers: this.getHeaders(context),

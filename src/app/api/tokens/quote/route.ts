@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getAPIContext } from '@/lib/cyphera-api/server-api';
 import { requireAuth } from '@/lib/auth/require-auth';
-import { TokenPricePayload } from '@/types/api';
+import { TokenQuotePayload } from '@/types/api';
 
 /**
- * GET /api/tokens/price
+ * GET /api/tokens/quote
  * Gets the price of a token in USD
  */
 export async function POST(request: Request) {
@@ -18,13 +18,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Missing required parameters' }, { status: 400 });
     }
 
-    // TokenPricePayload
-    const tokenPricePayload: TokenPricePayload = {
+    // TokenQuotePayload
+    const tokenQuotePayload: TokenQuotePayload = {
       token_symbol: payload.token_symbol,
       fiat_symbol: payload.fiat_symbol,
     };
 
-    const result = await api.tokens.getTokenPrice(userContext, tokenPricePayload);
+    const result = await api.tokens.getTokenQuote(userContext, tokenQuotePayload);
 
     return NextResponse.json(result);
   } catch (error) {

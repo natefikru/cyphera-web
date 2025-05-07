@@ -48,6 +48,8 @@ interface CreateProductDialogProps {
   trigger: React.ReactNode;
   networks: NetworkResponse[];
   wallets: WalletResponse[];
+  supportedCurrencies: readonly string[];
+  defaultCurrency: string;
 }
 
 const productFormSchema = z
@@ -81,6 +83,7 @@ const productFormSchema = z
     merchant_paid_gas: z.boolean(),
     metadata: z.record(z.unknown()).optional(),
     product_tokens: z.array(z.string()).min(1, 'At least one payment option is required'),
+    currency: z.string().min(1, 'Currency is required'),
   })
   .refine(
     (data) => {
@@ -124,7 +127,13 @@ const productFormSchema = z
 
 type ProductFormValues = z.infer<typeof productFormSchema>;
 
-export function CreateProductDialog({ trigger, networks, wallets }: CreateProductDialogProps) {
+export function CreateProductDialog({
+  trigger,
+  networks,
+  wallets,
+  supportedCurrencies,
+  defaultCurrency,
+}: CreateProductDialogProps) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const { toast } = useToast();
@@ -150,6 +159,7 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
       new_wallet_network_id: undefined,
       image_url: '',
       url: '',
+      currency: defaultCurrency,
     },
   });
 
@@ -278,6 +288,7 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
         product_tokens: productTokensPayload as any,
         image_url: data.image_url || undefined,
         url: data.url || undefined,
+        currency: data.currency,
         metadata: data.metadata || undefined,
       };
 
@@ -598,26 +609,55 @@ export function CreateProductDialog({ trigger, networks, wallets }: CreateProduc
               />
               <FormField
                 control={form.control}
-                name="price_in_pennies"
+                name="currency"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Price (USD)</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        placeholder="0.00"
-                        {...field}
-                        value={field.value ?? ''}
-                        onChange={(e) => field.onChange(e.target.value)}
-                        disabled={isSubmitting}
-                      />
-                    </FormControl>
+                    <FormLabel>Currency</FormLabel>
+                    <Select
+                      onValueChange={field.onChange}
+                      defaultValue={field.value}
+                      disabled={isSubmitting}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select currency" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {supportedCurrencies.map((currencyCode) => (
+                          <SelectItem key={currencyCode} value={currencyCode}>
+                            {currencyCode}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}
               />
             </div>
+
+            <FormField
+              control={form.control}
+              name="price_in_pennies"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Price</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      placeholder="0.00"
+                      {...field}
+                      value={field.value ?? ''}
+                      onChange={(e) => field.onChange(e.target.value)}
+                      disabled={isSubmitting}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             {form.watch('product_type') === PRODUCT_TYPES.RECURRING && (
               <div className="grid grid-cols-2 gap-4">
