@@ -20,10 +20,10 @@ import { getAPIContext } from '@/lib/cyphera-api/server-api';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { TransactionsPagination } from '@/components/transactions/transactions-pagination';
-import { SubscriptionEventType, NetworkResponse } from '@/types/api';
+import { SubscriptionEventType } from '@/types/api';
 import { requireAuth } from '@/lib/auth/require-auth';
-import { NetworksAPI } from '@/services/cyphera-api/networks';
 import { generateExplorerLink } from '@/lib/utils/explorers';
+import { getNetworksWithTokens } from '../common';
 
 export const dynamic = 'force-dynamic'; // Opt out of static rendering
 
@@ -45,17 +45,6 @@ async function getTransactions(page: number = 1) {
   };
 }
 
-async function getNetworks(): Promise<NetworkResponse[]> {
-  try {
-    const networksApi = new NetworksAPI();
-    const networks = await networksApi.getNetworksWithTokens({ active: true, testnet: true });
-    return networks;
-  } catch (error) {
-    console.error('Failed to fetch networks for explorer links:', error);
-    return [];
-  }
-}
-
 export default async function TransactionsPage({
   searchParams,
 }: {
@@ -64,7 +53,7 @@ export default async function TransactionsPage({
   const currentPage = Number(searchParams.page) || 1;
   const [transactionsData, networks] = await Promise.all([
     getTransactions(currentPage),
-    getNetworks(),
+    getNetworksWithTokens(),
   ]);
 
   const { transactions, hasMore, total } = transactionsData;

@@ -13,12 +13,12 @@ import { EditProductDialog } from '@/components/products/edit-product-dialog';
 import { DeleteProductButton } from '@/components/products/delete-product-button';
 import { PublishProductDialog } from '@/components/products/publish-product-dialog';
 import { formatProductInterval, formatProductType } from '@/lib/utils/products';
-import { getActiveNetworkOptions } from '@/lib/utils/networks';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { ProductsPagination } from '@/components/products/products-pagination';
 import { ProductsRefreshHandler } from '@/components/products/products-refresh-handler';
 import { requireAuth } from '@/lib/auth/require-auth';
 import { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY, CURRENCY_SYMBOLS } from '@/lib/constants/currency';
+import { getNetworksWithTokens } from '../common';
 
 export const dynamic = 'force-dynamic'; // Opt out of static rendering
 
@@ -34,13 +34,6 @@ async function getProducts(page: number = 1) {
   return products;
 }
 
-async function getNetworksWithTokens() {
-  await requireAuth();
-  const { api } = await getAPIContext();
-  const networks = await api.networks.getNetworksWithTokens({ active: true });
-  return networks;
-}
-
 async function getWallets() {
   await requireAuth();
   const { api, userContext } = await getAPIContext();
@@ -51,8 +44,7 @@ async function getWallets() {
 export default async function ProductsPage({ searchParams }: { searchParams: { page?: string } }) {
   const currentPage = Number(searchParams.page) || 1;
   const { products, hasMore, total } = await getProducts(currentPage);
-  const networkData = await getNetworksWithTokens();
-  const activeNetworks = getActiveNetworkOptions(networkData);
+  const activeNetworks = await getNetworksWithTokens();
   const wallets = await getWallets();
 
   const startItem = total === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
@@ -169,7 +161,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                                 token.id && token.network_id && token.token_id && token.active
                             )
                             .map((token) => {
-                              const network = networkData.find((n) => n.id === token.network_id);
+                              const network = activeNetworks.find((n) => n.id === token.network_id);
                               const tokenInfo = network?.tokens.find(
                                 (t) => t.id === token.token_id
                               );

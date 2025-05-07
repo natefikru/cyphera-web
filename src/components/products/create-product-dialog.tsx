@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -42,7 +42,6 @@ import type { WalletResponse, NetworkResponse } from '@/types/api';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AlertCircle, Check } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { getActiveNetworkOptions } from '@/lib/utils/networks';
 
 interface CreateProductDialogProps {
   trigger: React.ReactNode;
@@ -177,9 +176,7 @@ export function CreateProductDialog({
     }
   }, [activeTab, form, isInitialLoad]);
 
-  const networkOptionsForSelector: NetworkResponse[] = useMemo(() => {
-    return getActiveNetworkOptions(networks);
-  }, [networks]);
+  const networkOptionsForSelector: NetworkResponse[] = networks;
 
   async function createWallet(address: string, networkId: string): Promise<string> {
     setIsSubmitting(true);
