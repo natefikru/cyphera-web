@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -26,7 +26,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/use-toast';
 import { Plus, AlertCircle, Loader2 } from 'lucide-react';
-import { NetworkType, NetworkResponse } from '@/types/api';
+import { NetworkType, NetworkResponse, CreateWalletRequest } from '@/types/api';
 import { cn } from '@/lib/utils';
 import {
   Select,
@@ -36,6 +36,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useRouter } from 'next/navigation';
+import { Badge } from '@/components/ui/badge';
 
 // Helper function to validate Ethereum address
 const isValidEthereumAddress = (address: string): boolean => {
@@ -51,19 +52,21 @@ const addWalletSchema = z.object({
       message: '',
     })
     .transform((val) => val.toLowerCase()),
-  nickname: z.string().optional(),
+  nickname: z.string().min(1, 'Nickname is required'),
   network_id: z.string().min(1, 'Network is required'),
 });
 
 type AddWalletFormData = z.infer<typeof addWalletSchema>;
 
 interface AddWalletDialogProps {
+  networks: NetworkResponse[];
   onWalletCreated?: () => Promise<void>;
   isOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
 }
 
 export function AddWalletDialog({
+  networks,
   onWalletCreated,
   isOpen: controlledIsOpen,
   onOpenChange,
@@ -71,8 +74,6 @@ export function AddWalletDialog({
   const [internalIsOpen, setInternalIsOpen] = useState(false);
   const { toast } = useToast();
   const [isValidating, setIsValidating] = useState(false);
-  const [networks, setNetworks] = useState<NetworkResponse[]>([]);
-  const [isNetworksLoading, setIsNetworksLoading] = useState(false);
   const router = useRouter();
 
   // Determine if we're using controlled or uncontrolled state
@@ -85,10 +86,8 @@ export function AddWalletDialog({
     } else {
       setInternalIsOpen(open);
     }
-
-    // Load networks when dialog opens
-    if (open && networks.length === 0) {
-      fetchNetworks();
+    if (!open) {
+      form.reset();
     }
   };
 
@@ -99,44 +98,11 @@ export function AddWalletDialog({
       nickname: '',
       network_id: '',
     },
-    mode: 'onChange', // Enable real-time validation
+    mode: 'onChange',
   });
 
   const watchedAddress = form.watch('wallet_address');
   const isAddressValid = isValidEthereumAddress(watchedAddress);
-
-  const fetchNetworks = async () => {
-    try {
-      setIsNetworksLoading(true);
-      const response = await fetch('/api/networks');
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch networks');
-      }
-
-      const data = await response.json();
-      // Filter to only active networks
-      const activeNetworks = data.filter((network: NetworkResponse) => network.active);
-      console.log('Networks fetched:', activeNetworks);
-      setNetworks(activeNetworks);
-    } catch (error) {
-      console.error('Error fetching networks:', error);
-      toast({
-        title: 'Error',
-        description: 'Failed to load networks. Please try again.',
-        variant: 'destructive',
-      });
-    } finally {
-      setIsNetworksLoading(false);
-    }
-  };
-
-  // Fetch networks when component mounts
-  useEffect(() => {
-    if (isOpen && networks.length === 0) {
-      fetchNetworks();
-    }
-  }, [isOpen]);
 
   const onSubmit = async (data: AddWalletFormData) => {
     try {
@@ -148,10 +114,10 @@ export function AddWalletDialog({
           description: 'Please enter a valid Ethereum address.',
           variant: 'destructive',
         });
+        setIsValidating(false);
         return;
       }
 
-      // Find the selected network to get its type
       const selectedNetwork = networks.find((network) => network.id === data.network_id);
 
       if (!selectedNetwork) {
@@ -160,64 +126,50 @@ export function AddWalletDialog({
           description: 'Please select a valid network.',
           variant: 'destructive',
         });
+        setIsValidating(false);
         return;
       }
 
-      // Rename 'nickname' to 'name' to match API expectations
-      const fullData = {
+      const fullData: CreateWalletRequest = {
         wallet_address: data.wallet_address,
-        name: data.nickname || '', // Use nickname as name, provide empty string if undefined
+        nickname: data.nickname || undefined,
         network_id: data.network_id,
         network_type: selectedNetwork.network_type.toLowerCase() as NetworkType,
-        wallet_type: 'wallet', // Hardcoded
-        is_primary: false, // Hardcoded
-        verified: false, // Hardcoded
+        wallet_type: 'wallet',
+        is_primary: false,
+        verified: false,
       };
 
-      // Log the data being sent to the API
       console.log('[connect-wallet-dialog] Sending data:', JSON.stringify(fullData, null, 2));
 
       const response = await fetch('/api/wallets', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(fullData),
       });
 
       if (!response.ok) {
-        throw new Error('Failed to add wallet');
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to add wallet');
       }
 
       const wallet = await response.json();
 
-      // Show success message
       toast({
         title: 'Success',
         description: `Wallet ${wallet.name || wallet.wallet_address} added successfully`,
       });
 
-      // Trigger parent callback if provided
-      if (onWalletCreated) {
-        await onWalletCreated();
-      }
-
-      // Force a router refresh to update the page data
+      if (onWalletCreated) await onWalletCreated();
       router.refresh();
 
-      // Close dialog and reset form after a small delay to ensure refresh has started
       setTimeout(() => {
         handleOpenChange(false);
-        form.reset();
       }, 100);
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : 'Failed to add wallet. Please try again.';
-      toast({
-        title: 'Error',
-        description: message,
-        variant: 'destructive',
-      });
+      toast({ title: 'Error', description: message, variant: 'destructive' });
     } finally {
       setIsValidating(false);
     }
@@ -225,19 +177,18 @@ export function AddWalletDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      {/* Only render DialogTrigger when not controlled externally */}
       {!isControlled && (
         <DialogTrigger asChild>
           <Button className="flex items-center gap-2">
             <Plus className="h-4 w-4" />
-            Connect Wallet
+            Add Wallet
           </Button>
         </DialogTrigger>
       )}
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Connect a Wallet</DialogTitle>
-          <DialogDescription>Connect a wallet to start accepting payments.</DialogDescription>
+          <DialogTitle>Add a Wallet</DialogTitle>
+          <DialogDescription>Add a wallet to start accepting payments.</DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -280,7 +231,7 @@ export function AddWalletDialog({
               name="nickname"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Nickname (Optional)</FormLabel>
+                  <FormLabel>Nickname</FormLabel>
                   <FormControl>
                     <Input placeholder="My Main Wallet" {...field} />
                   </FormControl>
@@ -303,19 +254,21 @@ export function AddWalletDialog({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {isNetworksLoading ? (
-                        <div className="flex items-center justify-center p-2">
-                          <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                          Loading networks...
-                        </div>
-                      ) : networks.length === 0 ? (
+                      {networks.length === 0 ? (
                         <div className="p-2 text-center text-muted-foreground">
                           No networks available
                         </div>
                       ) : (
                         networks.map((network) => (
                           <SelectItem key={network.id} value={network.id}>
-                            {network.name} ({network.type})
+                            <div className="flex items-center justify-between w-full">
+                              <span>{network.name}</span>
+                              {network.is_testnet && (
+                                <Badge variant="outline" className="ml-2 text-xs">
+                                  Testnet
+                                </Badge>
+                              )}
+                            </div>
                           </SelectItem>
                         ))
                       )}
@@ -328,14 +281,14 @@ export function AddWalletDialog({
             />
 
             <DialogFooter>
-              <Button type="submit" disabled={!isAddressValid || isValidating || isNetworksLoading}>
+              <Button type="submit" disabled={!form.formState.isValid || isValidating}>
                 {isValidating ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     Connecting...
                   </>
                 ) : (
-                  'Connect Wallet'
+                  'Add Wallet'
                 )}
               </Button>
             </DialogFooter>

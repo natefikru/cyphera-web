@@ -37,13 +37,14 @@ import { Product, UpdateProductRequest } from '@/types/api';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { PRODUCT_TYPES, INTERVAL_TYPES } from '@/lib/constants/products';
 import { NetworkTokenSelector } from './network-token-selector';
-import { NetworkOption } from '@/lib/utils/networks';
-import type { WalletResponse } from '@/types/api';
+import type { NetworkResponse, WalletResponse } from '@/types/api';
 
 interface EditProductDialogProps {
   product: Product;
-  networks: NetworkOption[];
+  networks: NetworkResponse[];
   wallets: WalletResponse[];
+  supportedCurrencies: readonly string[];
+  defaultCurrency: string;
 }
 
 const productFormSchema = z
@@ -77,6 +78,7 @@ const productFormSchema = z
       ),
     product_tokens: z.array(z.string()),
     merchant_paid_gas: z.boolean().optional(),
+    currency: z.string().min(1, 'Currency is required'),
   })
   .refine(
     (data) => {
@@ -93,7 +95,13 @@ const productFormSchema = z
 
 type ProductFormValues = z.infer<typeof productFormSchema>;
 
-export function EditProductDialog({ product, networks, wallets }: EditProductDialogProps) {
+export function EditProductDialog({
+  product,
+  networks,
+  wallets,
+  supportedCurrencies,
+  defaultCurrency,
+}: EditProductDialogProps) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const { toast } = useToast();
@@ -114,6 +122,7 @@ export function EditProductDialog({ product, networks, wallets }: EditProductDia
       price_in_pennies: product.price_in_pennies / 100,
       product_tokens: existingTokens,
       merchant_paid_gas: product.merchant_paid_gas,
+      currency: product.currency || defaultCurrency,
     },
   });
 
@@ -135,6 +144,7 @@ export function EditProductDialog({ product, networks, wallets }: EditProductDia
         price_in_pennies: Math.round(data.price_in_pennies * 100),
         merchant_paid_gas: data.merchant_paid_gas,
         active: false, // Products start as inactive and must be published
+        currency: data.currency,
         ...(data.product_type === PRODUCT_TYPES.RECURRING && {
           interval_type: data.interval_type,
           term_length: data.term_length,
@@ -259,23 +269,49 @@ export function EditProductDialog({ product, networks, wallets }: EditProductDia
                 )}
               />
 
-              {/* Product Type and Price - Second Row */}
+              {/* Product Type - New Row (Full Width) */}
+              <FormField
+                control={form.control}
+                name="product_type"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Product Type</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select a product type" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value={PRODUCT_TYPES.ONE_OFF}>One Time</SelectItem>
+                        <SelectItem value={PRODUCT_TYPES.RECURRING}>Recurring</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* Currency and Price - Second Row */}
               <div className="grid grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
-                  name="product_type"
+                  name="currency"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Product Type</FormLabel>
+                      <FormLabel>Currency</FormLabel>
                       <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue placeholder="Select a product type" />
+                            <SelectValue placeholder="Select currency" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value={PRODUCT_TYPES.ONE_OFF}>One Time</SelectItem>
-                          <SelectItem value={PRODUCT_TYPES.RECURRING}>Recurring</SelectItem>
+                          {supportedCurrencies.map((currencyCode) => (
+                            <SelectItem key={currencyCode} value={currencyCode}>
+                              {currencyCode}
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -287,7 +323,7 @@ export function EditProductDialog({ product, networks, wallets }: EditProductDia
                   name="price_in_pennies"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Price (USD)</FormLabel>
+                      <FormLabel>Price</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -297,7 +333,6 @@ export function EditProductDialog({ product, networks, wallets }: EditProductDia
                           {...field}
                           onChange={(e) => {
                             const value = e.target.value;
-                            // Only allow numbers with up to 2 decimal places
                             if (/^\d*\.?\d{0,2}$/.test(value)) {
                               field.onChange(parseFloat(value) || 0);
                             }

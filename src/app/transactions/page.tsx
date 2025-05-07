@@ -20,8 +20,10 @@ import { getAPIContext } from '@/lib/cyphera-api/server-api';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { TransactionsPagination } from '@/components/transactions/transactions-pagination';
-import { SubscriptionEventType } from '@/types/api';
+import { SubscriptionEventType, NetworkResponse } from '@/types/api';
 import { requireAuth } from '@/lib/auth/require-auth';
+import { NetworksAPI } from '@/services/cyphera-api/networks';
+import { generateExplorerLink } from '@/lib/utils/explorers';
 
 export const dynamic = 'force-dynamic'; // Opt out of static rendering
 
@@ -43,13 +45,29 @@ async function getTransactions(page: number = 1) {
   };
 }
 
+async function getNetworks(): Promise<NetworkResponse[]> {
+  try {
+    const networksApi = new NetworksAPI();
+    const networks = await networksApi.getNetworksWithTokens({ active: true, testnet: true });
+    return networks;
+  } catch (error) {
+    console.error('Failed to fetch networks for explorer links:', error);
+    return [];
+  }
+}
+
 export default async function TransactionsPage({
   searchParams,
 }: {
   searchParams: { page?: string };
 }) {
   const currentPage = Number(searchParams.page) || 1;
-  const { transactions, hasMore, total } = await getTransactions(currentPage);
+  const [transactionsData, networks] = await Promise.all([
+    getTransactions(currentPage),
+    getNetworks(),
+  ]);
+
+  const { transactions, hasMore, total } = transactionsData;
 
   const startItem = total === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
   const endItem = Math.min(currentPage * ITEMS_PER_PAGE, total);
@@ -78,28 +96,6 @@ export default async function TransactionsPage({
       default:
         return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100';
     }
-  }
-
-  function getEtherscanLink(transactionHash: string | null, chainId: number): string | null {
-    if (!transactionHash) return null;
-
-    // Determine the correct Etherscan domain based on the chain ID
-    let domain = 'etherscan.io';
-    if (chainId === 11155111) {
-      domain = 'sepolia.etherscan.io';
-    } else if (chainId === 5) {
-      domain = 'goerli.etherscan.io';
-    } else if (chainId === 80001) {
-      return `https://mumbai.polygonscan.com/tx/${transactionHash}`;
-    } else if (chainId === 137) {
-      return `https://polygonscan.com/tx/${transactionHash}`;
-    } else if (chainId !== 1) {
-      // Not mainnet, sepolia, goerli, polygon or mumbai - check if it's an EVM chain
-      // For other testnets, we'd have to add specific domains
-      return null;
-    }
-
-    return `https://${domain}/tx/${transactionHash}`;
   }
 
   return (
@@ -132,87 +128,94 @@ export default async function TransactionsPage({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {transactions.map((transaction) => (
-                  <TableRow key={transaction.id}>
-                    <TableCell>
-                      {transaction.transaction_hash ? (
-                        <a
-                          href={
-                            getEtherscanLink(transaction.transaction_hash, transaction.chain_id) ||
-                            '#'
-                          }
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center text-blue-600 hover:underline"
-                        >
-                          <span className="text-sm truncate max-w-[120px]">
-                            {transaction.transaction_hash.substring(0, 8)}...
-                            {transaction.transaction_hash.substring(
-                              transaction.transaction_hash.length - 6
-                            )}
+                {transactions.map((transaction) => {
+                  const explorerLink = generateExplorerLink(
+                    networks,
+                    transaction.chain_id,
+                    'tx',
+                    transaction.transaction_hash
+                  );
+
+                  return (
+                    <TableRow key={transaction.id}>
+                      <TableCell>
+                        {transaction.transaction_hash ? (
+                          <a
+                            href={explorerLink || '#'}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`flex items-center ${explorerLink ? 'text-blue-600 hover:underline' : 'text-muted-foreground cursor-not-allowed'}`}
+                            title={explorerLink ? 'View on explorer' : 'Explorer link unavailable'}
+                          >
+                            <span className="text-sm truncate max-w-[120px]">
+                              {transaction.transaction_hash.substring(0, 8)}...
+                              {transaction.transaction_hash.substring(
+                                transaction.transaction_hash.length - 6
+                              )}
+                            </span>
+                            {explorerLink && <ExternalLink className="h-3 w-3 ml-1" />}
+                          </a>
+                        ) : (
+                          <span className="text-sm text-muted-foreground">No transaction</span>
+                        )}
+                        {transaction.error_message && (
+                          <div className="text-xs text-red-500 mt-1">
+                            Error: {transaction.error_message}
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Badge className={getEventTypeColor(transaction.event_type)}>
+                          {getEventTypeLabel(transaction.event_type)}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1">
+                          <Calendar className="h-3 w-3" />
+                          <span className="text-sm">
+                            {format(new Date(transaction.occurred_at), 'MMM d, yyyy HH:mm')}
                           </span>
-                          <ExternalLink className="h-3 w-3 ml-1" />
-                        </a>
-                      ) : (
-                        <span className="text-sm text-muted-foreground">No transaction</span>
-                      )}
-                      {transaction.error_message && (
-                        <div className="text-xs text-red-500 mt-1">
-                          Error: {transaction.error_message}
                         </div>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Badge className={getEventTypeColor(transaction.event_type)}>
-                        {getEventTypeLabel(transaction.event_type)}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        <Calendar className="h-3 w-3" />
-                        <span className="text-sm">
-                          {format(new Date(transaction.occurred_at), 'MMM d, yyyy HH:mm')}
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col">
-                        <span className="font-medium">
-                          {transaction.customer_name || 'Unknown'}
-                        </span>
-                        <span className="text-sm text-muted-foreground">
-                          {transaction.customer_email || 'No email'}
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col">
-                        <span className="font-medium">{transaction.product_name}</span>
-                        <span className="text-sm text-muted-foreground">
-                          {transaction.token_symbol} on {transaction.network_name}
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right font-medium">
-                      ${(transaction.amount_in_cents / 100).toFixed(2)}
-                    </TableCell>
-                    <TableCell>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8">
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem>View Details</DropdownMenuItem>
-                          {transaction.event_type === 'redeemed' && (
-                            <DropdownMenuItem>Issue Refund</DropdownMenuItem>
-                          )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col">
+                          <span className="font-medium">
+                            {transaction.customer_name || 'Unknown'}
+                          </span>
+                          <span className="text-sm text-muted-foreground">
+                            {transaction.customer_email || 'No email'}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col">
+                          <span className="font-medium">{transaction.product_name}</span>
+                          <span className="text-sm text-muted-foreground">
+                            {transaction.token_symbol} on {transaction.network_name}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right font-medium">
+                        ${(transaction.amount_in_cents / 100).toFixed(2)}
+                      </TableCell>
+                      <TableCell>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-8 w-8">
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem>View Details</DropdownMenuItem>
+                            {transaction.event_type === 'redeemed' && (
+                              <DropdownMenuItem>Issue Refund</DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </div>
@@ -225,7 +228,6 @@ export default async function TransactionsPage({
           ) : null}
         </div>
 
-        {/* Only show pagination when we have transactions */}
         {transactions.length > 0 && total > 0 && (
           <div className="container mx-auto px-8 pb-8">
             <TransactionsPagination

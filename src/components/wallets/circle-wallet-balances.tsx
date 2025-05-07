@@ -1,25 +1,20 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import {
-  getBlockchainInfo,
-  formatAddress,
-  getAddressExplorerUrl,
-  getBlockchainFromWalletId,
-} from '@/lib/blockchain/constants';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils/index';
-import { useState, useEffect, useRef } from 'react';
 import { useToast } from '@/components/ui/use-toast';
-import { RefreshCw, TrendingUp, TrendingDown, AlertCircle } from 'lucide-react';
-import { WalletResponse } from '@/types/api';
+import { RefreshCw, AlertCircle } from 'lucide-react';
+import { WalletResponse, NetworkResponse } from '@/types/api';
 import { CircleAPI } from '@/services/cyphera-api/circle';
 import { useCircleSDK } from '@/hooks/use-circle-sdk';
 import type { UserRequestContext } from '@/services/cyphera-api/api';
+import { formatAddress, getBlockchainFromCircleWalletId } from '@/lib/utils/circle';
+import { generateExplorerLink } from '@/lib/utils/explorers';
 
 // Simple Progress component since we don't have the shadcn/ui one
 const Progress = ({ value = 0, className }: { value?: number; className?: string }) => (
@@ -34,46 +29,37 @@ const Progress = ({ value = 0, className }: { value?: number; className?: string
 interface CircleWalletBalancesProps {
   wallet: WalletResponse;
   workspaceId: string;
-}
-
-interface TokenBalance {
-  tokenId: string;
-  symbol: string;
-  amount: string;
-  amountInDecimal: number;
-  decimals: number;
-  usdValue?: string;
-  isNative: boolean;
-  tokenAddress?: string;
-  previousAmount?: number;
-  change?: number;
-  changePercent?: number;
-}
-
-interface BalanceData {
-  tokens: TokenBalance[];
-  totalValue: string;
-  lastUpdated: Date;
+  networks: NetworkResponse[];
 }
 
 /**
  * CircleWalletBalances
  *
- * Displays token balances for a Circle wallet with detailed formatting
- * and balance change tracking
+ * Displays token balances for a Circle wallet.
+ * TODO: Refactor fully for multi-network support (pass networks prop, use generateExplorerLink).
  */
-export function CircleWalletBalances({ wallet, workspaceId }: CircleWalletBalancesProps) {
-  const [balanceData, setBalanceData] = useState<BalanceData>({
-    tokens: [],
-    totalValue: '0.00',
-    lastUpdated: new Date(),
-  });
+export function CircleWalletBalances({ wallet, workspaceId, networks }: CircleWalletBalancesProps) {
+  const [balanceData, setBalanceData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
   const { userToken } = useCircleSDK();
-  const previousBalancesRef = useRef<Record<string, number>>({});
+
+  const currentNetwork = useMemo(() => {
+    if (!wallet.circle_data?.circle_wallet_id || !networks || networks.length === 0) {
+      return null;
+    }
+    const blockchainId = getBlockchainFromCircleWalletId(wallet.circle_data.circle_wallet_id);
+    return (
+      networks.find((n) => n.circle_network_type === blockchainId || n.id === blockchainId) || null
+    );
+  }, [wallet, networks]);
+
+  // Find native token info from the current network's tokens array
+  const nativeTokenInfo = useMemo(() => {
+    return currentNetwork?.tokens?.find((token) => token.gas_token);
+  }, [currentNetwork]);
 
   const fetchBalances = async () => {
     if (!wallet.circle_data || !wallet.circle_data.circle_wallet_id) {
@@ -92,22 +78,11 @@ export function CircleWalletBalances({ wallet, workspaceId }: CircleWalletBalanc
       setIsLoading(true);
       setError(null);
 
-      // Capture current balances before fetching new ones
-      const currentBalances = balanceData.tokens.reduce(
-        (acc, token) => {
-          acc[token.tokenId] = token.amountInDecimal;
-          return acc;
-        },
-        {} as Record<string, number>
-      );
-
-      // Create context for the API call
       const context: UserRequestContext = {
         access_token: userToken,
         workspace_id: workspaceId,
       };
 
-      // Use the backend API instead of direct SDK calls
       const circleApi = new CircleAPI();
       const balancesResponse = await circleApi.getWalletBalance(
         context,
@@ -116,74 +91,18 @@ export function CircleWalletBalances({ wallet, workspaceId }: CircleWalletBalanc
       );
 
       if (balancesResponse?.data?.balances) {
-        // Process all tokens in the response
-        const tokens: TokenBalance[] = balancesResponse.data.balances.map((balance: any) => {
-          const isNative = !balance.token || !balance.token.symbol;
-          const symbol = isNative ? getChainNativeSymbol(wallet) : balance.token.symbol;
-
-          const decimals = isNative
-            ? 18 // Most native tokens use 18 decimals
-            : balance.token.decimals || (symbol.toLowerCase() === 'usdc' ? 6 : 18);
-
-          const rawAmount = balance.amount || '0';
-          const amountInDecimal = parseFloat(rawAmount) / Math.pow(10, decimals);
-
-          const tokenId = isNative
-            ? `NATIVE-${getBlockchainFromWalletId(wallet.circle_data?.circle_wallet_id || '')}`
-            : balance.token.id;
-
-          // Calculate change since last fetch
-          const previousAmount = currentBalances[tokenId] || previousBalancesRef.current[tokenId];
-          const change =
-            previousAmount !== undefined ? amountInDecimal - previousAmount : undefined;
-          const changePercent =
-            previousAmount && previousAmount > 0 && change !== undefined
-              ? (change / previousAmount) * 100
-              : undefined;
-
-          return {
-            tokenId,
-            symbol,
-            amount: rawAmount,
-            amountInDecimal,
-            decimals,
-            isNative,
-            tokenAddress: !isNative ? balance.token.address : undefined,
-            previousAmount,
-            change,
-            changePercent,
-            usdValue: balance.token?.usdValue,
-          };
+        const sortedBalances = balancesResponse.data.balances.sort((a: any, b: any) => {
+          const aIsUsdc = a.token?.symbol?.toLowerCase() === 'usdc';
+          const bIsUsdc = b.token?.symbol?.toLowerCase() === 'usdc';
+          if (aIsUsdc && !bIsUsdc) return -1;
+          if (!aIsUsdc && bIsUsdc) return 1;
+          // TODO: Add secondary sort (e.g., native first, then value)
+          return 0;
         });
 
-        // Sort tokens: USDC first, then by value (highest to lowest)
-        tokens.sort((a, b) => {
-          if (a.symbol.toLowerCase() === 'usdc') return -1;
-          if (b.symbol.toLowerCase() === 'usdc') return 1;
-          return b.amountInDecimal - a.amountInDecimal;
-        });
-
-        // Calculate total USD value if available
-        const totalValue = '0.00';
-        // TODO: Implement total USD value calculation if the API provides it
-
-        // Update state with new data
-        setBalanceData({
-          tokens,
-          totalValue,
-          lastUpdated: new Date(),
-        });
-
-        // Store current balances for future change calculation
-        const newBalanceMap = tokens.reduce(
-          (acc, token) => {
-            acc[token.tokenId] = token.amountInDecimal;
-            return acc;
-          },
-          {} as Record<string, number>
-        );
-        previousBalancesRef.current = newBalanceMap;
+        setBalanceData({ tokens: sortedBalances, lastUpdated: new Date() });
       } else {
+        setBalanceData({ tokens: [], lastUpdated: new Date() });
         setError('No balance information available');
       }
     } catch (err) {
@@ -200,30 +119,19 @@ export function CircleWalletBalances({ wallet, workspaceId }: CircleWalletBalanc
     }
   };
 
-  // Determine appropriate number of decimal places based on token and amount
-  const getDisplayDecimals = (symbol: string, amount: number): number => {
+  const getDisplayDecimals = (symbol: string | undefined, amount: number): number => {
+    if (!symbol) return 2;
     const isStablecoin =
       symbol.toLowerCase() === 'usdc' ||
       symbol.toLowerCase() === 'usdt' ||
       symbol.toLowerCase() === 'dai';
 
-    if (isStablecoin) return 2; // $1.00 format for stablecoins
+    if (isStablecoin) return 2;
 
-    // For small amounts of other tokens, show more decimals
-    if (amount < 0.001) return 6;
-    if (amount < 0.1) return 4;
-    if (amount < 1) return 3;
-    return 2; // Default for larger amounts
-  };
-
-  // Get native token symbol based on blockchain
-  const getChainNativeSymbol = (wallet: WalletResponse): string => {
-    if (!wallet.circle_data?.circle_wallet_id) return 'ETH';
-
-    const blockchainId = getBlockchainFromWalletId(wallet.circle_data.circle_wallet_id);
-    const blockchainInfo = getBlockchainInfo(blockchainId);
-
-    return blockchainInfo?.symbol || 'ETH';
+    if (amount < 0.001 && amount !== 0) return 6;
+    if (amount < 0.1 && amount !== 0) return 4;
+    if (amount < 1 && amount !== 0) return 3;
+    return 2;
   };
 
   const handleRefresh = () => {
@@ -231,55 +139,20 @@ export function CircleWalletBalances({ wallet, workspaceId }: CircleWalletBalanc
     fetchBalances();
   };
 
-  // Get block explorer URL for the wallet
-  const getExplorerUrl = () => {
-    if (!wallet.wallet_address || !wallet.circle_data?.circle_wallet_id) return '#';
-
-    const blockchainId = getBlockchainFromWalletId(wallet.circle_data.circle_wallet_id);
-    return getAddressExplorerUrl(blockchainId, wallet.wallet_address);
-  };
-
-  // Format the relative time since last update
   const getLastUpdatedText = () => {
+    if (!balanceData?.lastUpdated) return 'Never updated';
     const now = new Date();
     const seconds = Math.floor((now.getTime() - balanceData.lastUpdated.getTime()) / 1000);
 
+    if (seconds < 5) return 'Updated just now';
     if (seconds < 60) return `Updated ${seconds} seconds ago`;
     if (seconds < 3600) return `Updated ${Math.floor(seconds / 60)} minutes ago`;
     return `Updated ${Math.floor(seconds / 3600)} hours ago`;
   };
 
-  // Render change indicator with appropriate styling
-  const renderChangeIndicator = (token: TokenBalance) => {
-    if (token.change === undefined) return null;
-
-    const isPositive = token.change > 0;
-    const isZero = token.change === 0;
-
-    if (isZero) return null;
-
-    const Icon = isPositive ? TrendingUp : TrendingDown;
-    const className = isPositive
-      ? 'text-green-500 dark:text-green-400'
-      : 'text-red-500 dark:text-red-400';
-
-    return (
-      <div className={`flex items-center gap-1 text-xs ${className}`}>
-        <Icon className="h-3 w-3" />
-        <span>
-          {isPositive ? '+' : ''}
-          {token.change.toFixed(getDisplayDecimals(token.symbol, Math.abs(token.change)))}
-          {token.changePercent !== undefined &&
-            ` (${isPositive ? '+' : ''}${token.changePercent.toFixed(1)}%)`}
-        </span>
-      </div>
-    );
-  };
-
   useEffect(() => {
     fetchBalances();
 
-    // Set up periodic refresh (every 30 seconds)
     const intervalId = setInterval(() => {
       fetchBalances();
     }, 30000);
@@ -287,12 +160,31 @@ export function CircleWalletBalances({ wallet, workspaceId }: CircleWalletBalanc
     return () => clearInterval(intervalId);
   }, [wallet.circle_data?.circle_wallet_id]);
 
+  // Use chain_id for explorer link generation
+  const explorerLink = useMemo(() => {
+    return generateExplorerLink(
+      networks,
+      currentNetwork?.chain_id,
+      'address',
+      wallet.wallet_address
+    );
+  }, [networks, currentNetwork, wallet.wallet_address]);
+
+  const networkName = currentNetwork?.name || 'Unknown Network';
+  // Get native currency details from the found native token
+  const nativeSymbol = nativeTokenInfo?.symbol || 'NATIVE';
+  // Use default 18 if decimals field is missing on native token info
+  // TODO: Ensure API response includes decimals for gas_token
+  const nativeDecimals = (nativeTokenInfo as any)?.decimals || 18;
+
   return (
     <Card className="overflow-hidden">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <div>
-          <CardTitle className="text-lg">Wallet Balances</CardTitle>
-          {!isLoading && !error && <CardDescription>{getLastUpdatedText()}</CardDescription>}
+          <CardTitle className="text-lg">Wallet Balances ({networkName})</CardTitle>
+          {!isLoading && !error && balanceData?.lastUpdated && (
+            <CardDescription>{getLastUpdatedText()}</CardDescription>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -305,11 +197,24 @@ export function CircleWalletBalances({ wallet, workspaceId }: CircleWalletBalanc
             <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             <span className="sr-only">Refresh</span>
           </Button>
-          <Button variant="ghost" size="sm" className="h-8 w-8 p-0" asChild>
-            <a href={getExplorerUrl()} target="_blank" rel="noopener noreferrer">
-              <ExternalLink className="h-4 w-4" />
-              <span className="sr-only">View on Explorer</span>
-            </a>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 w-8 p-0"
+            disabled={!explorerLink}
+            asChild={!!explorerLink}
+          >
+            {explorerLink ? (
+              <a href={explorerLink} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="h-4 w-4" />
+                <span className="sr-only">View on Explorer</span>
+              </a>
+            ) : (
+              <>
+                <ExternalLink className="h-4 w-4" />
+                <span className="sr-only">View on Explorer (Unavailable)</span>
+              </>
+            )}
           </Button>
         </div>
       </CardHeader>
@@ -330,6 +235,7 @@ export function CircleWalletBalances({ wallet, workspaceId }: CircleWalletBalanc
           <div className="space-y-4">
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Error</AlertTitle>
               <AlertDescription>{error}</AlertDescription>
             </Alert>
             <Button variant="outline" size="sm" onClick={handleRefresh} className="w-full">
@@ -338,7 +244,7 @@ export function CircleWalletBalances({ wallet, workspaceId }: CircleWalletBalanc
           </div>
         ) : (
           <div className="space-y-4">
-            {balanceData.tokens.length === 0 ? (
+            {!balanceData?.tokens || balanceData.tokens.length === 0 ? (
               <div className="text-center py-6">
                 <p className="text-muted-foreground mb-2">No tokens found in this wallet</p>
                 <Button variant="outline" size="sm" onClick={handleRefresh}>
@@ -347,36 +253,50 @@ export function CircleWalletBalances({ wallet, workspaceId }: CircleWalletBalanc
               </div>
             ) : (
               <div className="divide-y">
-                {balanceData.tokens.map((token) => (
-                  <div key={token.tokenId} className="py-3 first:pt-0 last:pb-0">
-                    <div className="flex justify-between items-center">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium">{token.symbol}</span>
-                          {token.isNative && (
-                            <span className="text-xs bg-secondary text-secondary-foreground px-1.5 py-0.5 rounded">
-                              Native
-                            </span>
+                {balanceData.tokens.map((balance: any) => {
+                  const isNative = !balance.token;
+                  const symbol = isNative ? nativeSymbol : balance.token?.symbol;
+                  // Use dynamic native decimals, falling back to 18
+                  const decimals = isNative
+                    ? nativeDecimals
+                    : balance.token?.decimals || (symbol?.toLowerCase() === 'usdc' ? 6 : 18);
+                  const amountInDecimal = balance.amount
+                    ? parseFloat(balance.amount) / Math.pow(10, decimals)
+                    : 0;
+                  const displayDecimals = getDisplayDecimals(symbol, amountInDecimal);
+                  const tokenAddress = isNative ? undefined : balance.token?.address;
+                  const tokenId = isNative ? `native-${currentNetwork?.id}` : balance.token?.id;
+
+                  return (
+                    <div
+                      key={tokenId || `balance-${symbol}-${balance.amount}`}
+                      className="py-3 first:pt-0 last:pb-0"
+                    >
+                      <div className="flex justify-between items-center">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">{symbol || 'Unknown Token'}</span>
+                            {isNative && (
+                              <span className="text-xs bg-secondary text-secondary-foreground px-1.5 py-0.5 rounded">
+                                Native
+                              </span>
+                            )}
+                          </div>
+                          {tokenAddress && (
+                            <div className="text-xs text-muted-foreground mt-0.5">
+                              {formatAddress(tokenAddress, 4, 4)}
+                            </div>
                           )}
                         </div>
-                        {token.tokenAddress && (
-                          <div className="text-xs text-muted-foreground mt-0.5">
-                            {formatAddress(token.tokenAddress, 4, 4)}
+                        <div className="text-right">
+                          <div className="font-semibold">
+                            {amountInDecimal.toFixed(displayDecimals)} {symbol || ''}
                           </div>
-                        )}
-                      </div>
-                      <div className="text-right">
-                        <div className="font-semibold">
-                          {token.amountInDecimal.toFixed(
-                            getDisplayDecimals(token.symbol, token.amountInDecimal)
-                          )}{' '}
-                          {token.symbol}
                         </div>
-                        {renderChangeIndicator(token)}
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

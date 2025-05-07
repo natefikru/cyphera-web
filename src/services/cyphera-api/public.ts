@@ -16,6 +16,7 @@ interface PaymentOption {
     symbol: string;
     name: string;
     image_url: string;
+    decimals: number;
   };
   price: number;
   currency: string;
@@ -30,7 +31,8 @@ export interface PublicProduct {
   product_type: ProductType;
   interval?: string;
   interval_count?: number;
-  price: number;
+  currency: string;
+  price: number; // in dollars (USD)
   image_url?: string;
   merchant_paid_gas: boolean;
   wallet_address: string;
@@ -72,6 +74,7 @@ export class PublicAPI extends CypheraAPI {
       image_url: data.image_url,
       merchant_paid_gas: data.merchant_paid_gas,
       wallet_address: data.wallet_address,
+      currency: data.currency,
       paymentOptions:
         data.product_tokens?.map((token) => ({
           id: token.product_token_id,
@@ -86,6 +89,7 @@ export class PublicAPI extends CypheraAPI {
             symbol: token.token_symbol,
             name: token.token_name,
             image_url: token.token_image_url,
+            decimals: token.token_decimals,
           },
           price: data.price_in_pennies / 100,
           currency: 'USD', // Assuming USD for now

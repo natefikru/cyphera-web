@@ -1,5 +1,5 @@
 import { DelegationStruct as MetaMaskDelegationStruct } from '@metamask/delegation-toolkit';
-import { type SubscribeRequest } from '@/lib/web3/delegation/types';
+import { type SubscribeRequest } from '@/types/api';
 // No UserRequestContext needed here as this uses public headers
 import { CypheraAPI } from './api';
 
@@ -34,6 +34,7 @@ export class SubscribeAPI extends CypheraAPI {
   async submitSubscription(
     productId: string,
     productTokenId: string,
+    tokenAmount: string,
     delegation: MetaMaskDelegationStruct,
     smartAccountAddress: string
   ): Promise<{ success: boolean; message: string; data?: any }> {
@@ -49,6 +50,7 @@ export class SubscribeAPI extends CypheraAPI {
         subscriber_address: smartAccountAddress,
         product_token_id: productTokenId,
         delegation: serializedDelegation,
+        token_amount: tokenAmount,
       };
 
       const apiEndpoint = `/admin/products/${productId}/subscribe`;
@@ -57,7 +59,7 @@ export class SubscribeAPI extends CypheraAPI {
       const response = await fetch(url, {
         method: 'POST',
         headers: this.getPublicHeaders(), // Use getPublicHeaders
-        body: JSON.stringify(subscribeRequest, this.replaceBigInt),
+        body: JSON.stringify(subscribeRequest),
       });
 
       // Use handleResponse for consistent processing and error handling

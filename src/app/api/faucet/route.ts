@@ -1,19 +1,53 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+// Supported blockchain values (update this list based on current Circle support if needed)
+const SUPPORTED_BLOCKCHAINS = [
+  'MATIC-AMOY',
+  'ETH-SEPOLIA',
+  'AVAX-FUJI',
+  'ARB-SEPOLIA',
+  'BASE-SEPOLIA',
+  'UNI-SEPOLIA',
+  'OP-SEPOLIA',
+  'SOL-DEVNET',
+];
+
 export async function POST(request: NextRequest) {
   try {
     // Parse the request body
     const body = await request.json();
     const { address, blockchain, usdc = true } = body;
 
-    // Validate required fields
-    if (!address) {
-      return NextResponse.json({ success: false, message: 'Address is required' }, { status: 400 });
+    // Validate required fields and types
+    if (!address || typeof address !== 'string' || address.trim() === '') {
+      return NextResponse.json(
+        { success: false, message: 'Address is required and must be a non-empty string' },
+        { status: 400 }
+      );
     }
 
-    if (!blockchain) {
+    if (!blockchain || typeof blockchain !== 'string' || blockchain.trim() === '') {
       return NextResponse.json(
-        { success: false, message: 'Blockchain is required' },
+        { success: false, message: 'Blockchain is required and must be a non-empty string' },
+        { status: 400 }
+      );
+    }
+
+    // Validate blockchain value against supported list
+    if (!SUPPORTED_BLOCKCHAINS.includes(blockchain)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Unsupported blockchain: ${blockchain}. Supported values are: ${SUPPORTED_BLOCKCHAINS.join(', ')}`,
+        },
+        { status: 400 }
+      );
+    }
+
+    // Validate usdc type if provided explicitly (it defaults to true otherwise)
+    if (body.hasOwnProperty('usdc') && typeof usdc !== 'boolean') {
+      return NextResponse.json(
+        { success: false, message: 'Optional field "usdc" must be a boolean' },
         { status: 400 }
       );
     }
@@ -27,8 +61,8 @@ export async function POST(request: NextRequest) {
         { status: 500 }
       );
     }
-    // Make request to Circle API
-    const options = {
+
+    const response = await fetch('https://api.circle.com/v1/faucet/drips', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -39,9 +73,7 @@ export async function POST(request: NextRequest) {
         blockchain,
         address,
       }),
-    };
-
-    const response = await fetch('https://api.circle.com/v1/faucet/drips', options);
+    });
 
     // Handle different response types
     if (response.ok) {

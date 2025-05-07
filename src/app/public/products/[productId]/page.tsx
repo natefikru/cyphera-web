@@ -2,14 +2,8 @@ import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ProductPaymentCard } from '@/components/public/product-payment-card';
-import dynamic from 'next/dynamic';
 import { PublicAPI } from '@/services/cyphera-api/public';
-
-// Dynamically import the ConnectWalletButton with SSR disabled
-const ConnectWalletButton = dynamic(
-  () => import('@/components/public/connect-wallet-button').then((mod) => mod.ConnectWalletButton),
-  { ssr: false }
-);
+import { HeaderConnectionInfo } from '@/components/public/header-connection-info';
 
 // Add caching for the page
 export const revalidate = 3600; // Revalidate every hour
@@ -30,9 +24,7 @@ export default async function ProductPage({ params }: { params: { productId: str
           <div className="h-5 w-6 bg-black dark:bg-white rounded-br-lg rounded-tr-sm rounded-tl-lg rounded-bl-sm flex-shrink-0" />
           <span className="font-medium">Cyphera</span>
         </Link>
-        <div className="inline-block w-48">
-          <ConnectWalletButton />
-        </div>
+        <HeaderConnectionInfo />
       </div>
 
       <div className="max-w-4xl mx-auto p-8 space-y-8">

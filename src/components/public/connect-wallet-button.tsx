@@ -6,6 +6,7 @@ import { Loader2, AlertTriangle } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useToast } from '@/components/ui/use-toast';
 import { LucideIcon } from 'lucide-react';
+import { formatAddress } from '@/lib/utils/circle';
 
 interface ClientOnlyIconProps {
   icon: LucideIcon;
@@ -30,7 +31,7 @@ function ClientOnlyIcon({ icon: Icon, ...props }: ClientOnlyIconProps) {
 
 export function ConnectWalletButton() {
   const [mounted, setMounted] = useState(false);
-  const { address, isConnecting } = useAccount();
+  const { address, isConnecting, isConnected } = useAccount();
   const { connect, connectors } = useConnect();
   const { disconnect } = useDisconnect();
   const [isMetaMaskInstalled, setIsMetaMaskInstalled] = useState(false);
@@ -215,7 +216,7 @@ export function ConnectWalletButton() {
     );
   }
 
-  if (address) {
+  if (isConnected && address) {
     return (
       <Button
         variant="outline"
@@ -224,19 +225,30 @@ export function ConnectWalletButton() {
         suppressHydrationWarning
         data-connect-wallet-button
       >
-        {`${address.slice(0, 7)}...${address.slice(-5)}`}
+        <span className="truncate" suppressHydrationWarning>
+          {formatAddress(address)}
+        </span>
       </Button>
     );
   }
 
   return (
     <Button
+      variant="default"
       onClick={handleConnect}
+      disabled={isConnecting}
       className={getButtonClass()}
       suppressHydrationWarning
       data-connect-wallet-button
     >
-      Connect MetaMask
+      {isConnecting ? (
+        <>
+          {mounted && <ClientOnlyIcon icon={Loader2} className="mr-2 h-4 w-4 animate-spin" />}
+          Connecting...
+        </>
+      ) : (
+        'Connect Wallet'
+      )}
     </Button>
   );
 }

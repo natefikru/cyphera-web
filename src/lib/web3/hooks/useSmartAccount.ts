@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useAccount, useWalletClient } from 'wagmi';
-import { type Address, createPublicClient, http, type SignableMessage } from 'viem';
-import { sepolia } from 'viem/chains';
+import { useAccount, useWalletClient, usePublicClient } from 'wagmi';
+import { type Address, type PublicClient, type SignableMessage } from 'viem';
 import { toMetaMaskSmartAccount, Implementation } from '@metamask/delegation-toolkit';
 import { useToast } from '@/components/ui/use-toast';
 
@@ -23,20 +22,17 @@ interface UseSmartAccountReturn {
   isWalletCompatible: boolean;
   isMetaMask: boolean;
   createSmartAccount: () => Promise<void>;
+  publicClient: PublicClient | undefined;
 }
-
-// Constants
-const PUBLIC_CLIENT = createPublicClient({
-  chain: sepolia,
-  transport: http(),
-});
 
 export function useSmartAccount(): UseSmartAccountReturn {
   const { address, isConnected } = useAccount();
   const { data: walletClient } = useWalletClient();
   const { toast } = useToast();
 
-  // State
+  // Get public client directly from Wagmi
+  const publicClient = usePublicClient();
+
   const [state, setState] = useState<SmartAccountState>({
     address: null,
     instance: null,
@@ -106,11 +102,20 @@ export function useSmartAccount(): UseSmartAccountReturn {
       state.isMetaMask &&
       !state.instance &&
       !state.isCreating &&
-      !state.error
+      !state.error &&
+      publicClient
     ) {
       createSmartAccount();
     }
-  }, [isConnected, state.isWalletCompatible, state.isMetaMask]);
+  }, [
+    isConnected,
+    state.isWalletCompatible,
+    state.isMetaMask,
+    publicClient,
+    state.instance,
+    state.isCreating,
+    state.error,
+  ]);
 
   // Main function: Create smart account
   const createSmartAccount = async () => {
@@ -120,16 +125,14 @@ export function useSmartAccount(): UseSmartAccountReturn {
       !state.isWalletCompatible ||
       !state.isMetaMask ||
       state.isCreating ||
-      !walletClient
+      !walletClient ||
+      !publicClient
     )
       return;
 
     try {
       setState((prev) => ({ ...prev, isCreating: true, error: null }));
 
-      console.log('Creating smart account for EOA:', address);
-
-      // Create a proper account object with signing methods
       const account = {
         address,
         signMessage: async (params: { message: SignableMessage }) => {
@@ -141,16 +144,11 @@ export function useSmartAccount(): UseSmartAccountReturn {
       };
 
       const newSmartAccount = await toMetaMaskSmartAccount({
-        client: PUBLIC_CLIENT,
+        client: publicClient,
         implementation: Implementation.Hybrid,
         deployParams: [address, [], [], []],
-        deploySalt: '0x', // Using fixed salt as requested
+        deploySalt: '0x',
         signatory: { account },
-      });
-
-      console.log('Smart account created:', {
-        smartAccountAddress: newSmartAccount.address,
-        connectedEOA: address,
       });
 
       setState((prev) => ({
@@ -207,5 +205,6 @@ export function useSmartAccount(): UseSmartAccountReturn {
     isWalletCompatible: state.isWalletCompatible,
     isMetaMask: state.isMetaMask,
     createSmartAccount,
+    publicClient,
   };
 }

@@ -1,4 +1,5 @@
 import { IntervalType, ProductType } from '@/lib/constants/products';
+import type { Delegation } from '@metamask/delegation-toolkit';
 
 /**
  * Account types as defined in the API
@@ -230,6 +231,7 @@ export interface ProductRequest {
   description?: string;
   product_type: ProductType;
   interval_type?: IntervalType;
+  currency: string;
   term_length?: number;
   price_in_pennies: number;
   image_url?: string;
@@ -249,6 +251,7 @@ export interface UpdateProductRequest {
   description?: string;
   product_type?: ProductType;
   interval_type?: IntervalType;
+  currency?: string;
   term_length?: number | null;
   price_in_pennies?: number;
   image_url?: string;
@@ -271,6 +274,7 @@ export interface ProductResponse {
   description?: string;
   product_type: ProductType;
   interval_type?: IntervalType;
+  currency: string;
   term_length?: number;
   price_in_pennies: number;
   image_url?: string;
@@ -327,6 +331,7 @@ export interface NetworkResponse {
   type: string;
   network_type: string;
   circle_network_type: string;
+  block_explorer_url: string;
   is_testnet: boolean;
   chain_id: number;
   active: boolean;
@@ -382,7 +387,7 @@ export interface CreateWalletRequest {
   wallet_type: string; // 'wallet' or 'circle_wallet'
   wallet_address: string;
   network_type: string;
-  network_id?: string;
+  network_id: string;
   nickname?: string;
   ens?: string;
   is_primary: boolean;
@@ -432,6 +437,7 @@ export interface PublicProductTokenResponse {
   token_name: string;
   token_symbol: string;
   token_image_url: string;
+  token_decimals: number;
 }
 
 /**
@@ -446,6 +452,7 @@ export interface PublicProductResponse {
   description: string;
   product_type: string;
   interval_type?: string;
+  currency: string;
   term_length?: number;
   price_in_pennies: number;
   image_url?: string;
@@ -646,4 +653,29 @@ export interface CircleTransaction {
   errorReason?: string;
   createDate: string;
   txHash?: string;
+}
+
+/**
+ * Request payload for token price
+ */
+export interface TokenQuotePayload {
+  fiat_symbol: string; // if provided, the conversion amount is in USD or EUR
+  token_symbol: string; // The symbol of the token to convert TO (e.g. USDC, USDT, ETH, BTC, etc.)
+}
+
+/**
+ * Response structure for token price
+ */
+export interface TokenQuoteResponse {
+  fiat_symbol: string;
+  token_symbol: string;
+  token_amount_in_fiat: number;
+}
+
+// Subscription types that match the Go backend
+export interface SubscribeRequest {
+  subscriber_address: string;
+  product_token_id: string;
+  token_amount: string;
+  delegation: Delegation;
 }
