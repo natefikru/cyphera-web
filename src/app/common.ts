@@ -1,35 +1,23 @@
 import { NetworkResponse } from '@/types/api';
+import { NetworksAPI } from '@/services/cyphera-api/networks';
 
 /**
  * Fetches all active networks (including testnets)
  */
 export async function getNetworksWithTokens(): Promise<NetworkResponse[]> {
   try {
-    // Construct absolute URL for server-side fetch
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-    const apiUrl = `${baseUrl}/api/networks?active=true`;
+    // Instantiate the NetworksAPI service
+    const networksApi = new NetworksAPI();
 
-    const response = await fetch(apiUrl, {
-      cache: 'no-store',
-    });
+    // Call the public API method
+    // The API route defaults to active: true and handles testnet param if present.
+    // For a common server-side utility, fetching all active=true networks is a sensible default.
+    const networks = await networksApi.getNetworksWithTokens({ active: true });
 
-    if (!response.ok) {
-      let errorMsg = `Failed to fetch networks: ${response.status}`;
-      try {
-        const errorData = await response.json();
-        errorMsg = errorData.error || errorMsg;
-      } catch {
-        console.log('Failed to parse networks json');
-      }
-      throw new Error(errorMsg);
-    }
-
-    // API route returns the array directly
-    const networks: NetworkResponse[] = await response.json();
-    console.log('route networks', networks);
-    return networks;
+    // console.log('common networks', networks); // Optional: keep for debugging if needed, or remove
+    return networks || []; // Ensure it returns an empty array on null/undefined
   } catch (error) {
-    console.error('Failed to fetch networks:', error);
+    console.error('Failed to fetch networks directly from service:', error);
     return [];
   }
 }
