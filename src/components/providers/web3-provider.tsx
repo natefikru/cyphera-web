@@ -24,62 +24,10 @@ export function Web3Provider({ children, initialState }: Web3ProviderProps) {
   const [fetchedNetworks, setFetchedNetworks] = useState<NetworkResponse[]>([]);
   const [isInitializing, setIsInitializing] = useState(true);
   const [error, setError] = useState<Error | null>(null);
-  const [isMetaMaskMissing, setIsMetaMaskMissing] = useState(false);
 
-  // Effect for MetaMask detection and event listeners
+  // Effect for fetching network config
   useEffect(() => {
-    // Check only runs on the client
-    if (typeof window !== 'undefined') {
-      if (window.ethereum && window.ethereum.isMetaMask) {
-        setIsMetaMaskMissing(false);
-        console.log('MetaMask detected.');
-
-        const handleAccountsChanged = (accounts: string[]) => {
-          console.log('MetaMask accounts changed:', accounts);
-          // Potentially update app state or trigger actions based on account change
-          if (accounts.length === 0) {
-            console.log('MetaMask disconnected or locked.');
-          }
-        };
-
-        const handleChainChanged = (chainId: string) => {
-          console.log('MetaMask chain changed to:', chainId);
-          // Reload the page when the chain changes as recommended by MetaMask docs
-          window.location.reload();
-        };
-
-        // Add listeners
-        window.ethereum.on('accountsChanged', handleAccountsChanged);
-        window.ethereum.on('chainChanged', handleChainChanged);
-
-        // Cleanup function
-        return () => {
-          if (window.ethereum) {
-            window.ethereum.removeListener('accountsChanged', handleAccountsChanged);
-            window.ethereum.removeListener('chainChanged', handleChainChanged);
-          }
-        };
-      } else {
-        console.warn('MetaMask not detected.');
-        setIsMetaMaskMissing(true);
-        setIsInitializing(false); // Stop initialization if MM is missing
-      }
-    } else {
-      // Cannot detect on server, assume missing for initial state perhaps?
-      // Or rely on client-side check only.
-      // For now, we let client-side effect handle it.
-    }
-    // Only depend on window.ethereum properties potentially changing?
-    // Empty array ensures it runs once on mount like before.
-  }, []);
-
-  // Effect for fetching network config (only if MetaMask was detected)
-  useEffect(() => {
-    // Do not proceed if MetaMask is required but missing
-    if (isMetaMaskMissing) return;
-
     async function initializeConfig() {
-      // Renamed isLoading to isInitializing to avoid conflict
       setIsInitializing(true);
       setError(null);
       setFetchedNetworks([]); // Reset networks on re-init
@@ -122,29 +70,9 @@ export function Web3Provider({ children, initialState }: Web3ProviderProps) {
       }
     }
 
-    // Only initialize if MetaMask check passed (isMetaMaskMissing is false)
-    if (!isMetaMaskMissing) {
-      void initializeConfig();
-    }
-    // Depend on isMetaMaskMissing to re-trigger or skip
-  }, [isMetaMaskMissing]);
-
-  // Render state: MetaMask Missing
-  if (isMetaMaskMissing) {
-    return (
-      <div>
-        <h2>MetaMask Required</h2>
-        <p>
-          This application requires the MetaMask browser extension to function. Please install or
-          enable MetaMask and refresh the page.
-        </p>
-        {/* Optionally add a link to MetaMask */}
-        <a href="https://metamask.io/download/" target="_blank" rel="noopener noreferrer">
-          Install MetaMask
-        </a>
-      </div>
-    );
-  }
+    // Initialize config regardless of MetaMask presence
+    void initializeConfig();
+  }, []);
 
   // Render state: Initializing Config
   if (isInitializing) {
