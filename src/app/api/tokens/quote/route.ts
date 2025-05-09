@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { getAPIContext } from '@/lib/cyphera-api/server-api';
-import { requireAuth } from '@/lib/auth/require-auth';
 import { TokenQuotePayload } from '@/types/api';
 
 /**
@@ -9,8 +8,7 @@ import { TokenQuotePayload } from '@/types/api';
  */
 export async function POST(request: Request) {
   try {
-    await requireAuth();
-    const { api, userContext } = await getAPIContext();
+    const { api } = await getAPIContext();
 
     const payload = await request.json();
 
@@ -24,7 +22,7 @@ export async function POST(request: Request) {
       fiat_symbol: payload.fiat_symbol,
     };
 
-    const result = await api.tokens.getTokenQuote(userContext, tokenQuotePayload);
+    const result = await api.tokens.getTokenQuote(tokenQuotePayload);
 
     return NextResponse.json(result);
   } catch (error) {
