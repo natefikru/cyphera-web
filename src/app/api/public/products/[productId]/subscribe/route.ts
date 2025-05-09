@@ -1,5 +1,5 @@
-import { getAPIContext } from '@/lib/cyphera-api/server-api';
 import { NextRequest, NextResponse } from 'next/server';
+import { SubscribeAPI } from '@/services/cyphera-api/subscribe';
 
 interface RouteParams {
   params: {
@@ -14,6 +14,7 @@ interface RouteParams {
  */
 export async function POST(request: NextRequest, { params }: RouteParams) {
   try {
+    const subscribeAPI = new SubscribeAPI();
     const { productId } = params;
     if (!productId) {
       return NextResponse.json({ success: false, message: 'Missing product ID' }, { status: 400 });
@@ -55,11 +56,6 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       );
     }
 
-    // Although this is a public endpoint using an API Key,
-    // getAPIContext still provides the initialized API client instance.
-    // We just don't need the userContext part for this specific call.
-    const { api } = await getAPIContext();
-
     // Custom serializer for BigInt
     const replaceBigInt = (key: string, value: unknown): string | unknown => {
       if (typeof value === 'bigint') {
@@ -70,7 +66,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     const processedDelegation = JSON.parse(JSON.stringify(delegation, replaceBigInt));
 
     // Call the service method (which uses public headers internally)
-    const subscriptionResult = await api.subscribe.submitSubscription(
+    const subscriptionResult = await subscribeAPI.submitSubscription(
       productId,
       product_token_id,
       token_amount,
