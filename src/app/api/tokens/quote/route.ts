@@ -1,15 +1,13 @@
 import { NextResponse } from 'next/server';
-import { getAPIContext } from '@/lib/cyphera-api/server-api';
 import { TokenQuotePayload } from '@/types/api';
-
+import { TokensAPI } from '@/services/cyphera-api/tokens';
 /**
  * GET /api/tokens/quote
  * Gets the price of a token in USD
  */
 export async function POST(request: Request) {
   try {
-    const { api } = await getAPIContext();
-
+    const tokensAPI = new TokensAPI();
     const payload = await request.json();
 
     if (!payload.token_symbol || !payload.fiat_symbol) {
@@ -22,7 +20,7 @@ export async function POST(request: Request) {
       fiat_symbol: payload.fiat_symbol,
     };
 
-    const result = await api.tokens.getTokenQuote(tokenQuotePayload);
+    const result = await tokensAPI.getTokenQuote(tokenQuotePayload);
 
     return NextResponse.json(result);
   } catch (error) {
