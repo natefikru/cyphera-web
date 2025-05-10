@@ -8,5 +8,10 @@
   "env": {
     "NEXT_TELEMETRY_DISABLED": "1",
     "NODE_VERSION": "20.18.2"
+  },
+  "functions": {
+    "src/app/api/public/products/[productId]/subscribe/route.ts": {
+      "maxDuration": 40
+    }
   }
 }
