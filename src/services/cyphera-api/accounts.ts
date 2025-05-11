@@ -4,7 +4,7 @@ import type {
   AccountOnboardingRequest,
   AccountRequest,
   FullAccountResponse,
-} from '@/types/api';
+} from '@/types/account';
 
 /**
  * Accounts API class for handling account-related API requests

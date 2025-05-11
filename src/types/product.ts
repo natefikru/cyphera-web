@@ -1,31 +1,159 @@
-export interface Product {
+// import { IntervalType, ProductType } from '@/lib/constants/products' // Likely unused now
+
+/**
+ * Product token response structure (existing, assumed to be aligned or separately handled)
+ */
+export interface ProductTokenResponse {
   id: string;
-  name: string;
-  description?: string;
-  price: string; // Price in wei as a string
-  network: string;
-  interval?: string;
-  interval_count?: number;
-  paymentOptions?: PaymentOption[];
-  // Add any other product properties needed
+  product_id: string;
+  network_id: string;
+  token_id: string;
+  token_name?: string;
+  token_symbol?: string;
+  contract_address?: string;
+  gas_token?: boolean;
+  chain_id?: number;
+  network_name?: string;
+  network_type?: string;
+  active: boolean;
+  created_at: number;
+  updated_at: number;
 }
 
-export interface PaymentOption {
+/**
+ * Request payload for creating a product token (existing, assumed to be aligned or separately handled)
+ */
+export interface CreateProductTokenRequest {
+  product_id: string;
+  network_id: string;
+  token_id: string;
+  active: boolean;
+}
+
+/**
+ * Request payload for updating a product token (existing, assumed to be aligned or separately handled)
+ */
+export interface UpdateProductTokenRequest {
+  active: boolean;
+}
+
+/**
+ * Represents a price object in API responses
+ */
+export interface PriceResponse {
   id: string;
-  network: {
-    id: string;
-    name: string;
-    chainId: number;
-  };
-  token: {
-    id: string;
-    address: string;
-    symbol: string;
-    name: string;
-    image_url: string;
-  };
-  price: number;
+  object: string;
+  product_id: string;
+  active: boolean;
+  type: string;
+  nickname?: string;
   currency: string;
-  interval?: string;
+  unit_amount_in_pennies: number;
+  interval_type?: string;
   interval_count?: number;
-} 
+  term_length?: number;
+  metadata?: Record<string, unknown> | null; // json.RawMessage can be null
+  created_at: number;
+  updated_at: number;
+}
+
+/**
+ * Request payload for creating a new price
+ */
+export interface CreatePriceRequest {
+  active: boolean;
+  type: string;
+  nickname?: string; // Not omitempty in Go struct -> make optional
+  currency: string;
+  unit_amount_in_pennies: number;
+  interval_type?: string; // Not omitempty in Go struct -> make optional
+  interval_count?: number; // Not omitempty in Go struct -> make optional
+  term_length?: number; // Not omitempty in Go struct -> make optional
+  metadata?: Record<string, unknown> | null; // json.RawMessage can be null
+}
+
+/**
+ * Response structure for product data
+ */
+export interface ProductResponse {
+  id: string;
+  object: string;
+  workspace_id: string;
+  wallet_id: string;
+  name: string;
+  description?: string;
+  image_url?: string;
+  url?: string;
+  active: boolean;
+  metadata?: Record<string, unknown> | null; // json.RawMessage can be null
+  created_at: number;
+  updated_at: number;
+  prices?: PriceResponse[];
+  product_tokens?: ProductTokenResponse[];
+}
+
+/**
+ * Request payload for creating a product
+ */
+export interface CreateProductRequest {
+  // Renamed from ProductRequest
+  name: string;
+  wallet_id: string;
+  description?: string; // Was required, now optional to match Go (empty string vs omitempty)
+  image_url?: string;
+  url?: string;
+  active: boolean;
+  metadata?: Record<string, unknown> | null; // json.RawMessage can be null
+  prices: CreatePriceRequest[]; // Required, has dive binding
+  product_tokens?: CreateProductTokenRequest[];
+}
+
+/**
+ * Request payload for updating a product
+ */
+export interface UpdateProductRequest {
+  name?: string;
+  wallet_id?: string;
+  description?: string;
+  image_url?: string;
+  url?: string;
+  active?: boolean;
+  metadata?: Record<string, unknown> | null; // json.RawMessage can be null
+  product_tokens?: CreateProductTokenRequest[];
+  // Note: Prices are not part of UpdateProductRequest in the provided Go struct
+}
+
+/**
+ * Public Product Token Response from the API
+ */
+export interface PublicProductTokenResponse {
+  product_token_id: string;
+  network_id: string;
+  network_name: string;
+  network_chain_id: string;
+  token_id: string;
+  token_address: string;
+  token_name: string;
+  token_symbol: string;
+  token_image_url: string;
+  token_decimals: number; // int32
+}
+
+/**
+ * Public Product Response from the API
+ */
+export interface PublicProductResponse {
+  id: string;
+  account_id: string;
+  workspace_id: string;
+  wallet_address: string;
+  name: string;
+  description: string;
+  image_url?: string;
+  url?: string;
+  product_tokens?: PublicProductTokenResponse[];
+  price: PriceResponse; // Assuming PriceResponse is already defined in this file
+  smart_account_address?: string;
+  smart_account_explorer_url?: string;
+  smart_account_network?: string;
+}

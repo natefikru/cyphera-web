@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAPIContext } from '@/lib/cyphera-api/server-api';
 import { requireAuth } from '@/lib/auth/require-auth';
-import type { UpdateWalletRequest } from '@/types/api';
+import type { UpdateWalletRequest } from '@/types/wallet';
 
 interface RouteParams {
   params: {

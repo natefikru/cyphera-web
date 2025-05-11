@@ -10,7 +10,7 @@ import { useCircleSDK } from '@/hooks/use-circle-sdk';
 import { useToast } from '@/components/ui/use-toast';
 import { Loader2, Plus, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { NetworkResponse } from '@/types/api';
+import { NetworkWithTokensResponse } from '@/types/network';
 import {
   Dialog,
   DialogContent,
@@ -34,8 +34,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { SetupPinDialog } from './setup-pin-dialog';
-import { CircleUserData, CreateWalletsRequest } from '@/services/cyphera-api/circle';
-
+import { CircleUserData, CreateWalletsRequest } from '@/types/circle';
 // Zod schema for validating Circle user response
 const circleUserDataSchema = z.object({
   createDate: z.string(),
@@ -69,7 +68,7 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>;
 
 interface CreateCircleWalletDialogProps {
-  networks: NetworkResponse[];
+  networks: NetworkWithTokensResponse[];
   /**
    * Optional callback when a wallet is created
    */
@@ -109,11 +108,11 @@ export function CreateCircleWalletDialog({
   // Memoize filtered networks for performance and clarity
   // Assumes parent component filtered for Circle compatibility
   const testnetNetworks = useMemo(() => {
-    return networks.filter((network) => network.is_testnet);
+    return networks.filter((network) => network.network.is_testnet);
   }, [networks]);
 
   const mainnetNetworks = useMemo(() => {
-    return networks.filter((network) => !network.is_testnet);
+    return networks.filter((network) => !network.network.is_testnet);
   }, [networks]);
 
   const form = useForm<FormValues>({
@@ -309,9 +308,9 @@ export function CreateCircleWalletDialog({
       // 1. Create a map from network ID to Circle network type
       const circleNetworkIdMap = networks.reduce(
         (acc, net) => {
-          if (net.circle_network_type) {
+          if (net.network.circle_network_type) {
             // Ensure type exists
-            acc[net.id] = net.circle_network_type;
+            acc[net.network.id] = net.network.circle_network_type;
           }
           return acc;
         },
@@ -512,32 +511,35 @@ export function CreateCircleWalletDialog({
                             <div className="space-y-2">
                               {mainnetNetworks.map((network) => (
                                 <FormField
-                                  key={network.id}
+                                  key={network.network.id}
                                   control={form.control}
                                   name="blockchains"
                                   render={({ field }) => {
                                     return (
                                       <FormItem
-                                        key={network.id}
+                                        key={network.network.id}
                                         className="flex flex-row items-start space-x-3 space-y-0"
                                       >
                                         <FormControl>
                                           <Checkbox
-                                            checked={field.value?.includes(network.id)}
+                                            checked={field.value?.includes(network.network.id)}
                                             onCheckedChange={(checked) => {
                                               const currentValues = field.value || [];
                                               return checked
-                                                ? field.onChange([...currentValues, network.id])
+                                                ? field.onChange([
+                                                    ...currentValues,
+                                                    network.network.id,
+                                                  ])
                                                 : field.onChange(
                                                     currentValues.filter(
-                                                      (value) => value !== network.id
+                                                      (value) => value !== network.network.id
                                                     )
                                                   );
                                             }}
                                           />
                                         </FormControl>
                                         <FormLabel className="font-normal">
-                                          {network.name}
+                                          {network.network.name}
                                         </FormLabel>
                                       </FormItem>
                                     );
@@ -556,32 +558,35 @@ export function CreateCircleWalletDialog({
                             <div className="space-y-2">
                               {testnetNetworks.map((network) => (
                                 <FormField
-                                  key={network.id}
+                                  key={network.network.id}
                                   control={form.control}
                                   name="blockchains"
                                   render={({ field }) => {
                                     return (
                                       <FormItem
-                                        key={network.id}
+                                        key={network.network.id}
                                         className="flex flex-row items-start space-x-3 space-y-0"
                                       >
                                         <FormControl>
                                           <Checkbox
-                                            checked={field.value?.includes(network.id)}
+                                            checked={field.value?.includes(network.network.id)}
                                             onCheckedChange={(checked) => {
                                               const currentValues = field.value || [];
                                               return checked
-                                                ? field.onChange([...currentValues, network.id])
+                                                ? field.onChange([
+                                                    ...currentValues,
+                                                    network.network.id,
+                                                  ])
                                                 : field.onChange(
                                                     currentValues.filter(
-                                                      (value) => value !== network.id
+                                                      (value) => value !== network.network.id
                                                     )
                                                   );
                                             }}
                                           />
                                         </FormControl>
                                         <FormLabel className="font-normal">
-                                          {network.name}
+                                          {network.network.name}
                                         </FormLabel>
                                       </FormItem>
                                     );

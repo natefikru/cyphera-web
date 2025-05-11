@@ -1,6 +1,6 @@
 'use strict';
 import { type NextRequest, NextResponse } from 'next/server';
-import { AccountType, FullAccountResponse } from '@/types/api';
+import { AccountType, FullAccountResponse } from '@/types/account';
 import { getPublicAPI } from '@/lib/cyphera-api/public-api-instance';
 import { createMiddlewareClient } from '@/lib/supabase/middleware';
 

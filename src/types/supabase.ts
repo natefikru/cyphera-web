@@ -25,8 +25,3 @@ export interface CypheraSupabaseUser extends User {
   workspace_id: string;
   access_token: string;
 }
-
-export interface SupabaseSession {
-  user: CypheraSupabaseUser | null;
-  error: Error | null;
-}

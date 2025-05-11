@@ -4,7 +4,7 @@ import { WalletList } from '@/components/wallets/wallet-list';
 import { WalletActions } from '@/components/wallets/wallet-actions';
 import { getAPIContext } from '@/lib/cyphera-api/server-api';
 import { requireAuth } from '@/lib/auth/require-auth';
-import type { WalletResponse } from '@/types/api';
+import type { WalletResponse } from '@/types/wallet';
 import { getNetworksWithTokens } from '../common';
 // Ensure page is always dynamic and never cached
 export const dynamic = 'force-dynamic';

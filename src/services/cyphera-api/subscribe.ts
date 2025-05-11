@@ -1,5 +1,5 @@
 import { DelegationStruct as MetaMaskDelegationStruct } from '@metamask/delegation-toolkit';
-import { type SubscribeRequest } from '@/types/api';
+import { type SubscribeRequest } from '@/types/subscription';
 // No UserRequestContext needed here as this uses public headers
 import { CypheraAPI } from './api';
 
@@ -34,6 +34,7 @@ export class SubscribeAPI extends CypheraAPI {
   async submitSubscription(
     productId: string,
     productTokenId: string,
+    priceId: string,
     tokenAmount: string,
     delegation: MetaMaskDelegationStruct,
     smartAccountAddress: string
@@ -49,6 +50,7 @@ export class SubscribeAPI extends CypheraAPI {
       const subscribeRequest: SubscribeRequest = {
         subscriber_address: smartAccountAddress,
         product_token_id: productTokenId,
+        price_id: priceId,
         delegation: serializedDelegation,
         token_amount: tokenAmount,
       };

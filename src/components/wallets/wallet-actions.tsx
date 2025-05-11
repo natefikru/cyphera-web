@@ -14,11 +14,11 @@ import { Plus, CircleIcon, WalletIcon } from 'lucide-react';
 import { AddWalletDialog } from './connect-wallet-dialog';
 import { CreateCircleWalletDialog } from './create-circle-wallet-dialog';
 import { useRouter } from 'next/navigation';
-import type { NetworkResponse } from '@/types/api';
+import type { NetworkWithTokensResponse } from '@/types/network';
 
 // Define props interface
 interface WalletActionsProps {
-  networks: NetworkResponse[];
+  networks: NetworkWithTokensResponse[];
 }
 
 /**
@@ -44,7 +44,7 @@ export function WalletActions({ networks }: WalletActionsProps) {
 
   // Filter networks for Circle compatibility
   const circleCompatibleNetworks = useMemo(() => {
-    return networks.filter((network) => !!network.circle_network_type);
+    return networks.filter((network) => !!network.network.circle_network_type);
   }, [networks]);
 
   return (

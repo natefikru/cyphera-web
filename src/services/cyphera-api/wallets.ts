@@ -4,7 +4,7 @@ import type {
   WalletListResponse,
   CreateWalletRequest,
   UpdateWalletRequest,
-} from '@/types/api';
+} from '@/types/wallet';
 
 /**
  * Wallets API class for handling wallet-related API requests

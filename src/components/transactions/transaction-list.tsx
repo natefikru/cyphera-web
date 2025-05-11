@@ -19,14 +19,14 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import type { Transaction } from '@/types/api';
+import type { TransactionResponse } from '@/types/transaction';
 
 /**
  * TransactionList component
  * Displays a list of transactions with their details and actions
  */
 export function TransactionList() {
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [transactions, setTransactions] = useState<TransactionResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,7 +49,7 @@ export function TransactionList() {
     fetchTransactions();
   }, []);
 
-  const getStatusColor = (status: Transaction['status']) => {
+  const getStatusColor = (status: TransactionResponse['status']) => {
     switch (status) {
       case 'succeeded':
         return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100';
@@ -62,7 +62,7 @@ export function TransactionList() {
     }
   };
 
-  const getTypeIcon = (type: Transaction['type']) => {
+  const getTypeIcon = (type: TransactionResponse['type']) => {
     switch (type) {
       case 'charge':
         return <ArrowUpRight className="h-4 w-4 text-green-600" />;

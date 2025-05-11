@@ -3,17 +3,8 @@
 import { createConfig, http } from 'wagmi';
 import type { Chain } from 'viem';
 import { injected } from 'wagmi/connectors';
-import type { NetworkResponse, TokenResponse as ApiTokenResponse } from '@/types/api';
-
-// Extend backend types locally if needed for missing fields during transformation
-interface NetworkResponseWithExtras extends NetworkResponse {
-  // rpc_urls is no longer expected from backend for URL generation
-  block_explorer?: { name: string; url: string };
-}
-
-interface TokenResponseWithExtras extends ApiTokenResponse {
-  decimals?: number; // Add decimals as optional
-}
+import type { NetworkWithTokensResponse } from '@/types/network';
+import { TokenResponse } from '@/types/token';
 
 // Keep this function for non-Ethereum networks
 function formatNetworkNameForRpc(name: string): string {
@@ -22,14 +13,14 @@ function formatNetworkNameForRpc(name: string): string {
 }
 
 // Helper function to transform backend network data to Wagmi Chain format
-function transformNetworkToWagmiChain(network: NetworkResponseWithExtras): Chain | null {
-  const nativeCurrencyToken: TokenResponseWithExtras | undefined = network.tokens.find(
+function transformNetworkToWagmiChain(network: NetworkWithTokensResponse): Chain | null {
+  const nativeCurrencyToken: TokenResponse | undefined = network.network.tokens?.find(
     (token) => token.gas_token
   );
 
   if (!nativeCurrencyToken) {
     console.warn(
-      `Native currency (gas_token=true) not found for network: ${network.name} (ID: ${network.id}). Skipping chain.`
+      `Native currency (gas_token=true) not found for network: ${network.network.name} (ID: ${network.network.id}). Skipping chain.`
     );
     return null;
   }
@@ -39,13 +30,13 @@ function transformNetworkToWagmiChain(network: NetworkResponseWithExtras): Chain
   if (!infuraApiKey) {
     console.error(
       'Infura API Key (NEXT_PUBLIC_INFURA_API_KEY) is not defined in environment variables. Skipping chain:',
-      network.name
+      network.network.name
     );
     return null;
   }
 
   let networkSubdomain: string;
-  switch (network.name) {
+  switch (network.network.name) {
     case 'Ethereum Mainnet':
       networkSubdomain = 'mainnet';
       break;
@@ -57,13 +48,13 @@ function transformNetworkToWagmiChain(network: NetworkResponseWithExtras): Chain
       break;
     default:
       // For other networks, use the formatted name
-      networkSubdomain = formatNetworkNameForRpc(network.name);
+      networkSubdomain = formatNetworkNameForRpc(network.network.name);
       break;
   }
 
   if (!networkSubdomain) {
     console.warn(
-      `Could not determine network subdomain for RPC URL: ${network.name}. Skipping chain.`
+      `Could not determine network subdomain for RPC URL: ${network.network.name}. Skipping chain.`
     );
     return null;
   }
@@ -72,8 +63,8 @@ function transformNetworkToWagmiChain(network: NetworkResponseWithExtras): Chain
   // --- End Infura URL Logic ---
 
   return {
-    id: network.chain_id,
-    name: network.name,
+    id: network.network.chain_id,
+    name: network.network.name,
     nativeCurrency: {
       name: nativeCurrencyToken.name,
       symbol: nativeCurrencyToken.symbol,
@@ -86,16 +77,16 @@ function transformNetworkToWagmiChain(network: NetworkResponseWithExtras): Chain
     },
     blockExplorers: {
       default: {
-        name: network.block_explorer?.name || 'Explorer',
-        url: network.block_explorer?.url || '',
+        name: network.network.block_explorer_url || 'Explorer',
+        url: network.network.block_explorer_url || '',
       },
     },
-    testnet: network.is_testnet,
+    testnet: network.network.is_testnet,
   } as const;
 }
 
 // Helper to create chains and transports for Wagmi config
-export function createWagmiConfigFromNetworks(networks: NetworkResponse[]): {
+export function createWagmiConfigFromNetworks(networks: NetworkWithTokensResponse[]): {
   chains: readonly [Chain, ...Chain[]];
   transports: Record<number, ReturnType<typeof http>>;
 } {
@@ -104,7 +95,7 @@ export function createWagmiConfigFromNetworks(networks: NetworkResponse[]): {
   }
 
   const chains = networks
-    .map((n) => transformNetworkToWagmiChain(n as NetworkResponseWithExtras))
+    .map((n) => transformNetworkToWagmiChain(n as NetworkWithTokensResponse))
     .filter((chain): chain is Chain => chain !== null);
 
   if (chains.length === 0) {

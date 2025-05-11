@@ -31,7 +31,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       );
     }
 
-    const { subscriber_address, product_token_id, delegation, token_amount } = body;
+    const { subscriber_address, product_token_id, delegation, token_amount, price_id } = body;
 
     // Keep validation
     if (!subscriber_address) {
@@ -69,6 +69,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     const subscriptionResult = await subscribeAPI.submitSubscription(
       productId,
       product_token_id,
+      price_id,
       token_amount,
       processedDelegation,
       subscriber_address

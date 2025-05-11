@@ -34,18 +34,19 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useToast } from '@/components/ui/use-toast';
-import { ProductRequest } from '@/types/api';
-import { PRODUCT_TYPES, INTERVAL_TYPES } from '@/lib/constants/products';
+import { PRICE_TYPES, INTERVAL_TYPES } from '@/lib/constants/products';
 import { NetworkTokenSelector } from './network-token-selector';
 import { cn } from '@/lib/utils';
-import type { WalletResponse, NetworkResponse } from '@/types/api';
+import type { WalletResponse } from '@/types/wallet';
+import { CreateProductRequest, CreatePriceRequest } from '@/types/product';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AlertCircle, Check } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { NetworkWithTokensResponse } from '@/types/network';
 
 interface CreateProductDialogProps {
   trigger: React.ReactNode;
-  networks: NetworkResponse[];
+  networks: NetworkWithTokensResponse[];
   wallets: WalletResponse[];
   supportedCurrencies: readonly string[];
   defaultCurrency: string;
@@ -64,36 +65,46 @@ const productFormSchema = z
       .transform((val) => (val ? val.toLowerCase() : undefined)),
     new_wallet_network_id: z.string().optional(),
     description: z.string().optional(),
-    product_type: z.enum([PRODUCT_TYPES.RECURRING, PRODUCT_TYPES.ONE_OFF]),
-    interval_type: z
-      .enum([
-        INTERVAL_TYPES.ONE_MINUTE,
-        INTERVAL_TYPES.FIVE_MINUTES,
-        INTERVAL_TYPES.DAILY,
-        INTERVAL_TYPES.WEEKLY,
-        INTERVAL_TYPES.MONTHLY,
-        INTERVAL_TYPES.YEARLY,
-      ])
-      .optional(),
-    term_length: z.coerce.number().positive('Term length must be positive').optional(),
-    price_in_pennies: z.coerce.number().min(0, 'Price must be >= 0'),
     image_url: z.string().url('Invalid URL').optional().or(z.literal('')),
     url: z.string().url('Invalid URL').optional().or(z.literal('')),
-    merchant_paid_gas: z.boolean(),
     metadata: z.record(z.unknown()).optional(),
     product_tokens: z.array(z.string()).min(1, 'At least one payment option is required'),
-    currency: z.string().min(1, 'Currency is required'),
+    active: z.boolean(),
+
+    priceDetails: z.object({
+      type: z.enum([PRICE_TYPES.RECURRING, PRICE_TYPES.ONE_OFF]),
+      nickname: z.string().optional(),
+      currency: z.string().min(1, 'Currency is required'),
+      unit_amount_in_pennies: z.coerce.number().min(0, 'Price must be >= 0'),
+      interval_type: z
+        .enum([
+          INTERVAL_TYPES.ONE_MINUTE,
+          INTERVAL_TYPES.FIVE_MINUTES,
+          INTERVAL_TYPES.DAILY,
+          INTERVAL_TYPES.WEEKLY,
+          INTERVAL_TYPES.MONTHLY,
+          INTERVAL_TYPES.YEARLY,
+        ])
+        .optional(),
+      interval_count: z.coerce.number().positive('Interval count must be positive').optional(),
+      term_length: z.coerce.number().positive('Term length must be positive').optional(),
+      active: z.boolean(),
+    }),
   })
   .refine(
     (data) => {
-      if (data.product_type === PRODUCT_TYPES.RECURRING) {
-        return !!data.interval_type && !!data.term_length;
+      if (data.priceDetails.type === PRICE_TYPES.RECURRING) {
+        return (
+          !!data.priceDetails.interval_type &&
+          !!data.priceDetails.term_length &&
+          !!data.priceDetails.interval_count
+        );
       }
       return true;
     },
     {
-      message: 'Interval type and term length are required for recurring products',
-      path: ['interval_type'],
+      message: 'Interval type, interval count, and term length are required for recurring products',
+      path: ['priceDetails.interval_type'],
     }
   )
   .superRefine((data, ctx) => {
@@ -147,18 +158,23 @@ export function CreateProductDialog({
     defaultValues: {
       name: '',
       description: '',
-      product_type: PRODUCT_TYPES.RECURRING,
-      interval_type: INTERVAL_TYPES.MONTHLY,
-      term_length: 12,
-      price_in_pennies: 0,
+      active: false,
       product_tokens: [],
       wallet_id: undefined,
-      merchant_paid_gas: false,
       new_wallet_address: undefined,
       new_wallet_network_id: undefined,
       image_url: '',
       url: '',
-      currency: defaultCurrency,
+      priceDetails: {
+        type: PRICE_TYPES.RECURRING,
+        nickname: '',
+        currency: defaultCurrency,
+        unit_amount_in_pennies: 0,
+        interval_type: INTERVAL_TYPES.MONTHLY,
+        interval_count: 1,
+        term_length: 12,
+        active: true,
+      },
     },
   });
 
@@ -176,7 +192,7 @@ export function CreateProductDialog({
     }
   }, [activeTab, form, isInitialLoad]);
 
-  const networkOptionsForSelector: NetworkResponse[] = networks;
+  const networkOptionsForSelector: NetworkWithTokensResponse[] = networks;
 
   async function createWallet(address: string, networkId: string): Promise<string> {
     setIsSubmitting(true);
@@ -246,7 +262,7 @@ export function CreateProductDialog({
       }
 
       const productTokenNetworkIds = new Set(
-        data.product_tokens.map((tokenString) => tokenString.split(':')[0])
+        data.product_tokens.map((tokenString: string) => tokenString.split(':')[0])
       );
 
       if (!productTokenNetworkIds.has(walletNetworkId)) {
@@ -262,7 +278,7 @@ export function CreateProductDialog({
         return;
       }
 
-      const productTokensPayload = data.product_tokens.map((token) => {
+      const productTokensPayload = data.product_tokens.map((token: string) => {
         const [networkId, tokenId] = token.split(':');
         return {
           network_id: networkId,
@@ -271,21 +287,36 @@ export function CreateProductDialog({
         };
       });
 
-      const finalProductData: ProductRequest = {
+      const priceToCreate: CreatePriceRequest = {
+        type: data.priceDetails.type,
+        nickname: data.priceDetails.nickname || undefined,
+        currency: data.priceDetails.currency,
+        unit_amount_in_pennies: data.priceDetails.unit_amount_in_pennies,
+        interval_type:
+          data.priceDetails.type === PRICE_TYPES.RECURRING
+            ? data.priceDetails.interval_type!
+            : undefined,
+        interval_count:
+          data.priceDetails.type === PRICE_TYPES.RECURRING
+            ? data.priceDetails.interval_count!
+            : undefined,
+        term_length:
+          data.priceDetails.type === PRICE_TYPES.RECURRING
+            ? data.priceDetails.term_length!
+            : undefined,
+        active: data.priceDetails.active,
+        metadata: undefined,
+      };
+
+      const finalProductData: CreateProductRequest = {
         name: data.name,
         description: data.description || undefined,
-        product_type: data.product_type,
-        interval_type:
-          data.product_type === PRODUCT_TYPES.RECURRING ? data.interval_type : undefined,
-        term_length: data.product_type === PRODUCT_TYPES.RECURRING ? data.term_length : undefined,
-        price_in_pennies: Math.round(data.price_in_pennies * 100),
-        merchant_paid_gas: data.merchant_paid_gas,
-        active: false,
+        prices: [priceToCreate],
+        active: data.active,
         wallet_id: finalWalletId!,
         product_tokens: productTokensPayload as any,
         image_url: data.image_url || undefined,
         url: data.url || undefined,
-        currency: data.currency,
         metadata: data.metadata || undefined,
       };
 
@@ -383,10 +414,10 @@ export function CreateProductDialog({
                                     <div className="flex items-center justify-between w-full">
                                       <span>{wallet.nickname || wallet.wallet_address}</span>
                                       <Badge variant="secondary" className="ml-2 text-xs">
-                                        {networks.find((n) => n.id === wallet.network_id)?.name ||
-                                          'Unknown'}
-                                        {networks.find((n) => n.id === wallet.network_id)
-                                          ?.is_testnet
+                                        {networks.find((n) => n.network.id === wallet.network_id)
+                                          ?.network.name || 'Unknown'}
+                                        {networks.find((n) => n.network.id === wallet.network_id)
+                                          ?.network.is_testnet
                                           ? ' (Testnet)'
                                           : ''}
                                       </Badge>
@@ -460,10 +491,10 @@ export function CreateProductDialog({
                                 </FormControl>
                                 <SelectContent>
                                   {networks.map((network) => (
-                                    <SelectItem key={network.id} value={network.id}>
+                                    <SelectItem key={network.network.id} value={network.network.id}>
                                       <div className="flex items-center justify-between w-full">
-                                        <span>{network.name}</span>
-                                        {network.is_testnet && (
+                                        <span>{network.network.name}</span>
+                                        {network.network.is_testnet && (
                                           <Badge variant="outline" className="ml-2 text-xs">
                                             Testnet
                                           </Badge>
@@ -537,10 +568,10 @@ export function CreateProductDialog({
                             </FormControl>
                             <SelectContent>
                               {networks.map((network) => (
-                                <SelectItem key={network.id} value={network.id}>
+                                <SelectItem key={network.network.id} value={network.network.id}>
                                   <div className="flex items-center justify-between w-full">
-                                    <span>{network.name}</span>
-                                    {network.is_testnet && (
+                                    <span>{network.network.name}</span>
+                                    {network.network.is_testnet && (
                                       <Badge variant="outline" className="ml-2 text-xs">
                                         Testnet
                                       </Badge>
@@ -581,7 +612,7 @@ export function CreateProductDialog({
             <div className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}
-                name="product_type"
+                name="priceDetails.type"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Product Type</FormLabel>
@@ -596,8 +627,8 @@ export function CreateProductDialog({
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value={PRODUCT_TYPES.ONE_OFF}>One Time</SelectItem>
-                        <SelectItem value={PRODUCT_TYPES.RECURRING}>Recurring</SelectItem>
+                        <SelectItem value={PRICE_TYPES.ONE_OFF}>One Time</SelectItem>
+                        <SelectItem value={PRICE_TYPES.RECURRING}>Recurring</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -606,7 +637,7 @@ export function CreateProductDialog({
               />
               <FormField
                 control={form.control}
-                name="currency"
+                name="priceDetails.currency"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Currency</FormLabel>
@@ -636,31 +667,36 @@ export function CreateProductDialog({
 
             <FormField
               control={form.control}
-              name="price_in_pennies"
+              name="priceDetails.unit_amount_in_pennies"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Price</FormLabel>
+                  <FormLabel>
+                    Price (in {form.watch('priceDetails.currency')?.toUpperCase() || ''} Pennies)
+                  </FormLabel>
                   <FormControl>
                     <Input
                       type="number"
-                      step="0.01"
-                      placeholder="0.00"
+                      step="1"
+                      placeholder="0"
                       {...field}
                       value={field.value ?? ''}
-                      onChange={(e) => field.onChange(e.target.value)}
+                      onChange={(e) => field.onChange(parseInt(e.target.value, 10) || 0)}
                       disabled={isSubmitting}
                     />
                   </FormControl>
+                  <FormDescription>
+                    Enter the price in the smallest unit (e.g., pennies for USD).
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
             />
 
-            {form.watch('product_type') === PRODUCT_TYPES.RECURRING && (
+            {form.watch('priceDetails.type') === PRICE_TYPES.RECURRING && (
               <div className="grid grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
-                  name="interval_type"
+                  name="priceDetails.interval_type"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Billing Interval</FormLabel>
@@ -689,7 +725,7 @@ export function CreateProductDialog({
                 />
                 <FormField
                   control={form.control}
-                  name="term_length"
+                  name="priceDetails.term_length"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Term Length (# Intervals)</FormLabel>
@@ -703,6 +739,29 @@ export function CreateProductDialog({
                           disabled={isSubmitting}
                         />
                       </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="priceDetails.interval_count"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Interval Count</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          placeholder="1"
+                          {...field}
+                          value={field.value || ''}
+                          onChange={(e) => field.onChange(e.target.valueAsNumber || undefined)}
+                          disabled={isSubmitting}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        Number of intervals per billing cycle (e.g., 1 for monthly).
+                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}

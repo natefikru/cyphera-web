@@ -19,11 +19,11 @@ import { Input } from '@/components/ui/input';
 import { getAPIContext } from '@/lib/cyphera-api/server-api';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
-import { TransactionsPagination } from '@/components/transactions/transactions-pagination';
-import { SubscriptionEventType } from '@/types/api';
+import { SubscriptionEventType } from '@/types/subscription_event';
 import { requireAuth } from '@/lib/auth/require-auth';
 import { generateExplorerLink } from '@/lib/utils/explorers';
 import { getNetworksWithTokens } from '../common';
+import { TransactionsPagination } from '@/components/transactions/transactions-pagination';
 
 export const dynamic = 'force-dynamic'; // Opt out of static rendering
 
@@ -37,12 +37,7 @@ async function getTransactions(page: number = 1) {
     limit: ITEMS_PER_PAGE,
   });
 
-  return {
-    transactions: result.transactions,
-    pagination: result.pagination,
-    hasMore: result.pagination.currentPage < result.pagination.totalPages,
-    total: result.pagination.totalItems,
-  };
+  return result;
 }
 
 export default async function TransactionsPage({
@@ -56,10 +51,10 @@ export default async function TransactionsPage({
     getNetworksWithTokens(),
   ]);
 
-  const { transactions, hasMore, total } = transactionsData;
+  const { data: data, has_more, pagination } = transactionsData;
 
-  const startItem = total === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
-  const endItem = Math.min(currentPage * ITEMS_PER_PAGE, total);
+  const startItem = pagination.total_items === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
+  const endItem = Math.min(currentPage * ITEMS_PER_PAGE, pagination.total_items);
 
   function getEventTypeLabel(eventType: SubscriptionEventType): string {
     switch (eventType) {
@@ -117,10 +112,10 @@ export default async function TransactionsPage({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {transactions.map((transaction) => {
+                {data.map((transaction) => {
                   const explorerLink = generateExplorerLink(
                     networks,
-                    transaction.chain_id,
+                    transaction.network.chain_id,
                     'tx',
                     transaction.transaction_hash
                   );
@@ -162,17 +157,17 @@ export default async function TransactionsPage({
                         <div className="flex items-center gap-1">
                           <Calendar className="h-3 w-3" />
                           <span className="text-sm">
-                            {format(new Date(transaction.occurred_at), 'MMM d, yyyy HH:mm')}
+                            {format(new Date(transaction.event_occurred_at), 'MMM d, yyyy HH:mm')}
                           </span>
                         </div>
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-col">
                           <span className="font-medium">
-                            {transaction.customer_name || 'Unknown'}
+                            {transaction.customer.name || 'Unknown'}
                           </span>
                           <span className="text-sm text-muted-foreground">
-                            {transaction.customer_email || 'No email'}
+                            {transaction.customer.email || 'No email'}
                           </span>
                         </div>
                       </TableCell>
@@ -180,12 +175,12 @@ export default async function TransactionsPage({
                         <div className="flex flex-col">
                           <span className="font-medium">{transaction.product_name}</span>
                           <span className="text-sm text-muted-foreground">
-                            {transaction.token_symbol} on {transaction.network_name}
+                            {transaction.product_token.token_symbol} on {transaction.network.name}
                           </span>
                         </div>
                       </TableCell>
                       <TableCell className="text-right font-medium">
-                        ${(transaction.amount_in_cents / 100).toFixed(2)}
+                        ${(transaction.event_amount_in_cents / 100).toFixed(2)}
                       </TableCell>
                       <TableCell>
                         <DropdownMenu>
@@ -209,7 +204,7 @@ export default async function TransactionsPage({
             </Table>
           </div>
 
-          {transactions.length === 0 ? (
+          {data.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 border rounded-lg bg-white dark:bg-neutral-900">
               <Receipt className="h-12 w-12 text-muted-foreground mb-4" />
               <p className="text-muted-foreground text-center mb-4">No transactions found.</p>
@@ -217,14 +212,14 @@ export default async function TransactionsPage({
           ) : null}
         </div>
 
-        {transactions.length > 0 && total > 0 && (
+        {data.length > 0 && pagination.total_items > 0 && (
           <div className="container mx-auto px-8 pb-8">
             <TransactionsPagination
               currentPage={currentPage}
-              hasMore={hasMore}
+              hasMore={has_more}
               startItem={startItem}
               endItem={endItem}
-              total={total}
+              total={pagination.total_items}
             />
           </div>
         )}

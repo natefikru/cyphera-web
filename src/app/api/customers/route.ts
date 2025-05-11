@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { getAPIContext } from '@/lib/cyphera-api/server-api';
-import type { CustomerRequest } from '@/types/api';
 
 /**
  * GET /api/customers
@@ -18,26 +17,5 @@ export async function GET() {
     }
     console.error('Error getting customers:', error);
     return NextResponse.json({ error: 'Failed to get customers' }, { status: 500 });
-  }
-}
-
-/**
- * POST /api/customers
- * Creates a new customer
- */
-export async function POST(request: Request) {
-  try {
-    const body = (await request.json()) as CustomerRequest;
-
-    const { api, userContext } = await getAPIContext();
-    const customer = await api.customers.createCustomer(userContext, body);
-
-    return NextResponse.json(customer);
-  } catch (error) {
-    if (error instanceof Error && error.message === 'Unauthorized') {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
-    console.error('Error creating customer:', error);
-    return NextResponse.json({ error: 'Failed to create customer' }, { status: 500 });
   }
 }

@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react'; // Import the loader icon
 
 import { createWagmiConfigFromNetworks, createBaseConfig } from '@/lib/web3/config';
-import type { NetworkResponse } from '@/types/api';
+import type { NetworkWithTokensResponse } from '@/types/network';
 import { NetworkProvider } from '@/contexts/network-context'; // Import NetworkProvider
 
 // Create a TanStack Query client
@@ -21,7 +21,7 @@ interface Web3ProviderProps {
 export function Web3Provider({ children, initialState }: Web3ProviderProps) {
   const [config, setConfig] = useState<ReturnType<typeof createBaseConfig> | null>(null);
   // Add state for the fetched networks
-  const [fetchedNetworks, setFetchedNetworks] = useState<NetworkResponse[]>([]);
+  const [fetchedNetworks, setFetchedNetworks] = useState<NetworkWithTokensResponse[]>([]);
   const [isInitializing, setIsInitializing] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
@@ -48,9 +48,9 @@ export function Web3Provider({ children, initialState }: Web3ProviderProps) {
         }
 
         // API route directly returns the array based on the route.ts code
-        const networks: NetworkResponse[] = await response.json();
+        const networks: NetworkWithTokensResponse[] = await response.json();
 
-        const validNetworks = networks.filter((n) => n.chain_id);
+        const validNetworks = networks.filter((n) => n.network.chain_id);
 
         if (validNetworks.length === 0) {
           throw new Error('No valid active mainnet networks received from the backend.');

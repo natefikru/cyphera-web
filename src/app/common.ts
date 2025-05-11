@@ -1,10 +1,10 @@
-import { NetworkResponse } from '@/types/api';
+import { NetworkWithTokensResponse } from '@/types/network';
 import { NetworksAPI } from '@/services/cyphera-api/networks';
 
 /**
  * Fetches all active networks (including testnets)
  */
-export async function getNetworksWithTokens(): Promise<NetworkResponse[]> {
+export async function getNetworksWithTokens(): Promise<NetworkWithTokensResponse[]> {
   try {
     // Instantiate the NetworksAPI service
     const networksApi = new NetworksAPI();

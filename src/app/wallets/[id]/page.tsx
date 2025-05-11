@@ -2,7 +2,7 @@ import { ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { getAPIContext } from '@/lib/cyphera-api/server-api';
-import { WalletResponse } from '@/types/api';
+import { WalletResponse } from '@/types/wallet';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { WalletDetailActions } from '@/components/wallets/wallet-detail-actions';

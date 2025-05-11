@@ -1,6 +1,5 @@
 // No longer needs 'use client' as it's not a hook
-import type { NetworkResponse } from '@/types/api';
-
+import type { NetworkWithTokensResponse } from '@/types/network';
 /**
  * Generates a block explorer URL for a given chain ID, type, and value (hash/address).
  *
@@ -11,7 +10,7 @@ import type { NetworkResponse } from '@/types/api';
  * @returns The full explorer URL string, or null if the network or explorer URL is not found.
  */
 export function generateExplorerLink(
-  networks: NetworkResponse[] | undefined,
+  networks: NetworkWithTokensResponse[] | undefined,
   chainId: number | undefined,
   type: 'tx' | 'address',
   hashOrAddress: string | null | undefined
@@ -21,10 +20,10 @@ export function generateExplorerLink(
   }
 
   // Find the network
-  const network = networks.find((n) => n.chain_id === chainId);
+  const network = networks.find((n) => n.network.chain_id === chainId);
 
   // Use block_explorer_url directly from the network object
-  const baseUrl = network?.block_explorer_url;
+  const baseUrl = network?.network.block_explorer_url;
 
   if (!baseUrl) {
     // Cannot generate link without base URL

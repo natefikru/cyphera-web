@@ -1,5 +1,5 @@
 import { CypheraAPI } from './api';
-import type { TokenQuoteResponse, TokenQuotePayload } from '@/types/api';
+import type { TokenQuoteResponse, TokenQuotePayload } from '@/types/token';
 
 /**
  * Tokens API class for handling token-related API requests

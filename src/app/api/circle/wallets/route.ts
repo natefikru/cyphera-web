@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAPIContext } from '@/lib/cyphera-api/server-api';
 import { requireAuth } from '@/lib/auth/require-auth';
-import { CreateWalletsRequest } from '@/services/cyphera-api/circle';
+import { CreateWalletsRequest } from '@/types/circle';
 
 /**
  * POST /api/circle/wallets

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAPIContext } from '@/lib/cyphera-api/server-api';
 import { requireAuth } from '@/lib/auth/require-auth';
-import type { UpdateProductRequest } from '@/types/api';
+import type { UpdateProductRequest } from '@/types/product';
 
 interface RouteParams {
   params: {

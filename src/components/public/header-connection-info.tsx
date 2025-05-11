@@ -2,8 +2,17 @@
 
 import { useAccount } from 'wagmi';
 import { useNetworkContext } from '@/contexts/network-context';
-import { Badge } from '@/components/ui/badge';
 import dynamic from 'next/dynamic';
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu';
+import { Button } from '@/components/ui/button'; // Use Button for the trigger if Badge is not suitable
+import { Loader2, Check } from 'lucide-react';
 
 // Dynamically import the ConnectWalletButton with SSR disabled
 const ConnectWalletButton = dynamic(
@@ -13,16 +22,58 @@ const ConnectWalletButton = dynamic(
 
 export function HeaderConnectionInfo() {
   const { isConnected } = useAccount();
-  const { currentNetwork } = useNetworkContext();
+  const {
+    currentNetwork,
+    networks, // All available networks
+    switchChainAsync,
+    isSwitchingNetwork,
+  } = useNetworkContext();
+
+  const handleNetworkSwitch = async (chainId: number) => {
+    if (!switchChainAsync) return;
+    try {
+      await switchChainAsync({ chainId });
+    } catch (error) {
+      console.error('[DEBUG HeaderConnectionInfo] Network switch failed:', error);
+      // Optionally add a toast notification here for the user
+    }
+  };
 
   return (
     <div className="flex items-center gap-2">
-      {isConnected && currentNetwork && (
-        <Badge variant="outline" className="hidden sm:inline-flex">
-          {' '}
-          {/* Hide on small screens initially */}
-          {currentNetwork.name}
-        </Badge>
+      {isConnected && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" className="flex items-center gap-1.5">
+              {isSwitchingNetwork && <Loader2 className="h-4 w-4 animate-spin" />}
+              <span>{currentNetwork?.network.name || 'Select Network'}</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuLabel>Available Networks</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {networks && networks.length > 0 ? (
+              networks.map((network) => (
+                <DropdownMenuItem
+                  key={network.network.id}
+                  disabled={
+                    isSwitchingNetwork ||
+                    currentNetwork?.network.chain_id === network.network.chain_id
+                  }
+                  onSelect={() => handleNetworkSwitch(Number(network.network.chain_id))}
+                  className="flex items-center justify-between"
+                >
+                  <span>{network.network.name}</span>
+                  {currentNetwork?.network.chain_id === network.network.chain_id && (
+                    <Check className="h-4 w-4 text-green-500" />
+                  )}
+                </DropdownMenuItem>
+              ))
+            ) : (
+              <DropdownMenuItem disabled>No networks available</DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
       <div className="inline-block w-48">
         {' '}

@@ -1,4 +1,4 @@
-export const PRODUCT_TYPES = {
+export const PRICE_TYPES = {
   ONE_OFF: 'one_off',
   RECURRING: 'recurring',
 } as const;
@@ -12,7 +12,7 @@ export const INTERVAL_TYPES = {
   YEARLY: 'year',
 } as const;
 
-export type ProductType = (typeof PRODUCT_TYPES)[keyof typeof PRODUCT_TYPES];
+export type PriceType = (typeof PRICE_TYPES)[keyof typeof PRICE_TYPES];
 export type IntervalType = (typeof INTERVAL_TYPES)[keyof typeof INTERVAL_TYPES];
 
 // Add a helper function to validate interval types

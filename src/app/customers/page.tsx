@@ -89,9 +89,6 @@ export default async function CustomersPage({ searchParams }: { searchParams: { 
                         </span>
                       </div>
                     </TableCell>
-                    <TableCell className="text-right font-medium">
-                      ${customer.balance?.toLocaleString() ?? '0.00'}
-                    </TableCell>
                     <TableCell>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>

@@ -1,14 +1,12 @@
+import { PaginatedResponse } from '@/types/common';
 import { CypheraAPI, UserRequestContext } from './api';
 import type {
-  Product,
-  ProductRequest,
   ProductResponse,
-  PaginatedResponse,
   UpdateProductRequest,
   UpdateProductTokenRequest,
   ProductTokenResponse,
-} from '@/types/api';
-import { ProductType, IntervalType } from '@/lib/constants/products';
+  CreateProductRequest,
+} from '@/types/product';
 
 /**
  * Pagination parameters for product list requests
@@ -33,19 +31,6 @@ interface PublishProductResponse {
  */
 export class ProductsAPI extends CypheraAPI {
   /**
-   * Transform a ProductResponse into a Product with UI-specific fields
-   */
-  private transformProductResponse(data: ProductResponse): Product {
-    return {
-      ...data,
-      price: data.price_in_pennies / 100,
-      product_type: data.product_type as ProductType,
-      interval_type: data.interval_type as IntervalType | undefined,
-      wallet_id: data.wallet_id,
-    };
-  }
-
-  /**
    * Gets products for the current workspace with pagination
    * @param context - The user request context (token, IDs)
    * @param params - Pagination parameters
@@ -56,7 +41,7 @@ export class ProductsAPI extends CypheraAPI {
     context: UserRequestContext,
     params?: ProductPaginationParams
   ): Promise<{
-    products: Product[];
+    products: ProductResponse[];
     hasMore: boolean;
     total: number;
   }> {
@@ -76,9 +61,9 @@ export class ProductsAPI extends CypheraAPI {
         throw new Error('Invalid response format from getProducts');
       }
       return {
-        products: data.data.map(this.transformProductResponse),
+        products: data.data,
         hasMore: data.has_more,
-        total: data.total,
+        total: data.pagination.total_items,
       };
     } catch (error) {
       console.error('Products fetch failed:', error);
@@ -93,7 +78,7 @@ export class ProductsAPI extends CypheraAPI {
    * @returns Promise with the product response
    * @throws Error if the request fails
    */
-  async getProductById(context: UserRequestContext, productId: string): Promise<Product> {
+  async getProductById(context: UserRequestContext, productId: string): Promise<ProductResponse> {
     try {
       const response = await fetch(`${this.baseUrl}/products/${productId}`, {
         method: 'GET',
@@ -102,7 +87,7 @@ export class ProductsAPI extends CypheraAPI {
       });
 
       const data = await this.handleResponse<ProductResponse>(response);
-      return this.transformProductResponse(data);
+      return data;
     } catch (error) {
       console.error('Product fetch failed:', error);
       throw error;
@@ -116,7 +101,10 @@ export class ProductsAPI extends CypheraAPI {
    * @returns Promise with the created product response
    * @throws Error if the request fails
    */
-  async createProduct(context: UserRequestContext, productData: ProductRequest): Promise<Product> {
+  async createProduct(
+    context: UserRequestContext,
+    productData: CreateProductRequest
+  ): Promise<ProductResponse> {
     if (!productData.wallet_id) {
       throw new Error('Wallet ID is required to create a product');
     }
@@ -127,7 +115,7 @@ export class ProductsAPI extends CypheraAPI {
         body: JSON.stringify(productData),
       });
       const data = await this.handleResponse<ProductResponse>(response);
-      return this.transformProductResponse(data);
+      return data;
     } catch (error) {
       console.error('Product creation failed:', error);
       throw error;
@@ -146,7 +134,7 @@ export class ProductsAPI extends CypheraAPI {
     context: UserRequestContext,
     productId: string,
     productData: UpdateProductRequest
-  ): Promise<Product> {
+  ): Promise<ProductResponse> {
     try {
       const response = await fetch(`${this.baseUrl}/products/${productId}`, {
         method: 'PUT',
@@ -154,7 +142,7 @@ export class ProductsAPI extends CypheraAPI {
         body: JSON.stringify(productData),
       });
       const data = await this.handleResponse<ProductResponse>(response);
-      return this.transformProductResponse(data);
+      return data;
     } catch (error) {
       console.error('Product update failed:', error);
       throw error;

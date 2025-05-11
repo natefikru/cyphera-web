@@ -11,10 +11,11 @@ import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
-import { NetworkResponse, TokenResponse } from '@/types/api';
+import { NetworkWithTokensResponse } from '@/types/network';
+import { TokenResponse } from '@/types/token';
 
 interface NetworkTokenSelectorProps {
-  networks: NetworkResponse[];
+  networks: NetworkWithTokensResponse[];
   value: string[];
   onChange: (value: string[]) => void;
 }
@@ -25,12 +26,12 @@ export function NetworkTokenSelector({ networks, value, onChange }: NetworkToken
   // Create a flat list of all network/token combinations
   const allOptions = networks.flatMap((network) =>
     network.tokens.map((token: TokenResponse) => ({
-      value: `${network.id}:${token.id}`,
-      networkName: network.name,
+      value: `${network.network.id}:${token.id}`,
+      networkName: network.network.name,
       tokenName: token.name,
       symbol: token.symbol,
       gasToken: token.gas_token,
-      label: `${network.name} - ${token.symbol}`,
+      label: `${network.network.name} - ${token.symbol}`,
     }))
   );
 

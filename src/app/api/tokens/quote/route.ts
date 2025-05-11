@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { TokenQuotePayload } from '@/types/api';
+import { TokenQuotePayload } from '@/types/token';
 import { TokensAPI } from '@/services/cyphera-api/tokens';
 /**
  * GET /api/tokens/quote

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/use-toast';
-import type { WalletResponse } from '@/types/api';
+import type { WalletResponse } from '@/types/wallet';
 
 interface WalletDetailActionsProps {
   wallet: WalletResponse;

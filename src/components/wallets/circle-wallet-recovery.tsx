@@ -16,7 +16,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { useCircleSDK } from '@/hooks/use-circle-sdk';
 import { v4 as uuidv4 } from 'uuid';
 import { CircleAPI } from '@/services/cyphera-api/circle';
-import { WalletResponse } from '@/types/api';
+import { WalletResponse } from '@/types/wallet';
 import type { UserRequestContext } from '@/services/cyphera-api/api';
 
 interface CircleWalletRecoveryProps {

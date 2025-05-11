@@ -9,7 +9,8 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils/index';
 import { useToast } from '@/components/ui/use-toast';
 import { RefreshCw, AlertCircle } from 'lucide-react';
-import { WalletResponse, NetworkResponse } from '@/types/api';
+import { WalletResponse } from '@/types/wallet';
+import { NetworkWithTokensResponse } from '@/types/network';
 import { CircleAPI } from '@/services/cyphera-api/circle';
 import { useCircleSDK } from '@/hooks/use-circle-sdk';
 import type { UserRequestContext } from '@/services/cyphera-api/api';
@@ -29,7 +30,7 @@ const Progress = ({ value = 0, className }: { value?: number; className?: string
 interface CircleWalletBalancesProps {
   wallet: WalletResponse;
   workspaceId: string;
-  networks: NetworkResponse[];
+  networks: NetworkWithTokensResponse[];
 }
 
 /**
@@ -52,7 +53,9 @@ export function CircleWalletBalances({ wallet, workspaceId, networks }: CircleWa
     }
     const blockchainId = getBlockchainFromCircleWalletId(wallet.circle_data.circle_wallet_id);
     return (
-      networks.find((n) => n.circle_network_type === blockchainId || n.id === blockchainId) || null
+      networks.find(
+        (n) => n.network.circle_network_type === blockchainId || n.network.id === blockchainId
+      ) || null
     );
   }, [wallet, networks]);
 
@@ -164,13 +167,13 @@ export function CircleWalletBalances({ wallet, workspaceId, networks }: CircleWa
   const explorerLink = useMemo(() => {
     return generateExplorerLink(
       networks,
-      currentNetwork?.chain_id,
+      currentNetwork?.network.chain_id,
       'address',
       wallet.wallet_address
     );
   }, [networks, currentNetwork, wallet.wallet_address]);
 
-  const networkName = currentNetwork?.name || 'Unknown Network';
+  const networkName = currentNetwork?.network.name || 'Unknown Network';
   // Get native currency details from the found native token
   const nativeSymbol = nativeTokenInfo?.symbol || 'NATIVE';
   // Use default 18 if decimals field is missing on native token info
@@ -265,7 +268,9 @@ export function CircleWalletBalances({ wallet, workspaceId, networks }: CircleWa
                     : 0;
                   const displayDecimals = getDisplayDecimals(symbol, amountInDecimal);
                   const tokenAddress = isNative ? undefined : balance.token?.address;
-                  const tokenId = isNative ? `native-${currentNetwork?.id}` : balance.token?.id;
+                  const tokenId = isNative
+                    ? `native-${currentNetwork?.network.id}`
+                    : balance.token?.id;
 
                   return (
                     <div
