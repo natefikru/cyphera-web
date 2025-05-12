@@ -178,7 +178,7 @@ export const Logo = () => {
     >
       <div className="h-8 w-8 relative flex-shrink-0">
         <Image
-          src="/images/icon.jpg"
+          src="/images/icon.ico"
           alt="Cyphera Logo"
           width={32}
           height={32}
@@ -204,7 +204,7 @@ export const LogoIcon = () => {
     >
       <div className="h-8 w-8 relative flex-shrink-0">
         <Image
-          src="/images/icon.jpg"
+          src="/images/icon.ico"
           alt="Cyphera Logo"
           width={32}
           height={32}
