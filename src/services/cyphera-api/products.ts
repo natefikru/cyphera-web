@@ -1,4 +1,4 @@
-import { PaginatedResponse } from '@/types/common';
+import { PaginatedResponse, PaginationParams } from '@/types/common';
 import { CypheraAPI, UserRequestContext } from './api';
 import type {
   ProductResponse,
@@ -7,23 +7,6 @@ import type {
   ProductTokenResponse,
   CreateProductRequest,
 } from '@/types/product';
-
-/**
- * Pagination parameters for product list requests
- */
-interface ProductPaginationParams {
-  limit?: number;
-  page?: number;
-}
-
-/**
- * Publish product response
- */
-interface PublishProductResponse {
-  message: string;
-  cyphera_product_id: string;
-  cyphera_product_token_id: string;
-}
 
 /**
  * Products API class for handling product-related API requests
@@ -39,12 +22,8 @@ export class ProductsAPI extends CypheraAPI {
    */
   async getProducts(
     context: UserRequestContext,
-    params?: ProductPaginationParams
-  ): Promise<{
-    products: ProductResponse[];
-    hasMore: boolean;
-    total: number;
-  }> {
+    params?: PaginationParams
+  ): Promise<PaginatedResponse<ProductResponse>> {
     const queryParams = new URLSearchParams();
     if (params?.limit) queryParams.append('limit', params.limit.toString());
     if (params?.page) queryParams.append('page', params.page.toString());
@@ -57,14 +36,7 @@ export class ProductsAPI extends CypheraAPI {
         cache: 'no-store',
       });
       const data = await this.handleResponse<PaginatedResponse<ProductResponse>>(response);
-      if (data.object !== 'list') {
-        throw new Error('Invalid response format from getProducts');
-      }
-      return {
-        products: data.data,
-        hasMore: data.has_more,
-        total: data.pagination.total_items,
-      };
+      return data;
     } catch (error) {
       console.error('Products fetch failed:', error);
       throw error;
@@ -259,29 +231,6 @@ export class ProductsAPI extends CypheraAPI {
       await this.handleResponse<void>(response);
     } catch (error) {
       console.error('Product token deletion failed:', error);
-      throw error;
-    }
-  }
-
-  /**
-   * Publishes a product
-   * @param context - The user request context (token, IDs)
-   * @param productId - The ID of the product to publish
-   * @returns Promise with the published product response
-   * @throws Error if the request fails
-   */
-  async publishProduct(
-    context: UserRequestContext,
-    productId: string
-  ): Promise<PublishProductResponse[]> {
-    try {
-      const response = await fetch(`${this.baseUrl}/products/${productId}/publish`, {
-        method: 'POST',
-        headers: this.getHeaders(context),
-      });
-      return await this.handleResponse<PublishProductResponse[]>(response);
-    } catch (error) {
-      console.error('Product publish failed:', error);
       throw error;
     }
   }

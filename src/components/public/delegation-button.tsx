@@ -33,7 +33,7 @@ function ClientOnlyIcon({ icon: Icon, ...props }: { icon: any; [key: string]: an
 }
 
 interface DelegationButtonProps {
-  productId: string;
+  priceId: string;
   productTokenId?: string;
   disabled?: boolean;
   requiredChainId?: number;
@@ -60,7 +60,7 @@ async function getCypheraDelegateAddress(envDelegateAddress?: string): Promise<`
 }
 
 export function DelegationButton({
-  productId,
+  priceId,
   productTokenId,
   disabled = false,
   requiredChainId,
@@ -144,7 +144,7 @@ export function DelegationButton({
         token_amount: tokenAmount?.toString() || '0',
       };
 
-      const response = await fetch(`/api/public/products/${productId}/subscribe`, {
+      const response = await fetch(`/api/public/prices/${priceId}/subscribe`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(subscribeRequest, (_, value) =>

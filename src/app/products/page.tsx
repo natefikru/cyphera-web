@@ -19,14 +19,15 @@ import { ProductsRefreshHandler } from '@/components/products/products-refresh-h
 import { requireAuth } from '@/lib/auth/require-auth';
 import { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY, CURRENCY_SYMBOLS } from '@/lib/constants/currency';
 import { getNetworksWithTokens } from '../common';
-import { ProductTokenResponse } from '@/types/product';
+import { ProductResponse, ProductTokenResponse } from '@/types/product';
 import { TokenResponse } from '@/types/token';
+import { PaginatedResponse } from '@/types/common';
 
 export const dynamic = 'force-dynamic'; // Opt out of static rendering
 
 const ITEMS_PER_PAGE = 10;
 
-async function getProducts(page: number = 1) {
+async function getProducts(page: number = 1): Promise<PaginatedResponse<ProductResponse>> {
   await requireAuth();
   const { api, userContext } = await getAPIContext();
   const products = await api.products.getProducts(userContext, {
@@ -45,12 +46,13 @@ async function getWallets() {
 
 export default async function ProductsPage({ searchParams }: { searchParams: { page?: string } }) {
   const currentPage = Number(searchParams.page) || 1;
-  const { products, hasMore, total } = await getProducts(currentPage);
+  const { has_more, data: products, pagination } = await getProducts(currentPage);
   const activeNetworks = await getNetworksWithTokens();
   const wallets = await getWallets();
 
-  const startItem = total === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
-  const endItem = Math.min(currentPage * ITEMS_PER_PAGE, total);
+  const totalItems = pagination?.total_items ?? 0;
+  const startItem = totalItems === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
+  const endItem = Math.min(currentPage * ITEMS_PER_PAGE, totalItems);
 
   return (
     <div className="flex h-screen bg-white dark:bg-neutral-900">
@@ -134,7 +136,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                           <p className="text-lg font-semibold">
                             {product.prices?.[0]?.currency === 'EUR' ? (
                               <>
-                                {product.prices?.[0]?.unit_amount_in_pennies?.toFixed(2) ?? '0.00'}
+                                {((product.prices?.[0]?.unit_amount_in_pennies ?? 0) / 100).toFixed(
+                                  2
+                                )}
                                 {CURRENCY_SYMBOLS[product.prices?.[0]?.currency || ''] ||
                                   product.prices?.[0]?.currency}
                               </>
@@ -142,7 +146,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                               <>
                                 {CURRENCY_SYMBOLS[product.prices?.[0]?.currency || ''] ||
                                   product.prices?.[0]?.currency}
-                                {product.prices?.[0]?.unit_amount_in_pennies?.toFixed(2) ?? '0.00'}
+                                {((product.prices?.[0]?.unit_amount_in_pennies ?? 0) / 100).toFixed(
+                                  2
+                                )}
                               </>
                             )}
                           </p>
@@ -188,7 +194,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                         {!product.active && <PublishProductDialog productId={product.id} />}
                         {product.active && (
                           <a
-                            href={`/public/products/${product.id}`}
+                            href={`/public/prices/${product.prices?.[0]?.id}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="hover:underline text-blue-600 dark:text-blue-400 text-sm"
@@ -204,14 +210,14 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
             </>
           )}
         </div>
-        {total > 0 && (
+        {totalItems > 0 && (
           <div className="container mx-auto px-8 pb-8">
             <ProductsPagination
               currentPage={currentPage}
-              hasMore={hasMore}
+              hasMore={has_more}
               startItem={startItem}
               endItem={endItem}
-              total={total}
+              total={totalItems}
             />
           </div>
         )}

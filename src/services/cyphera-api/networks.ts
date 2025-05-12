@@ -29,7 +29,6 @@ export class NetworksAPI extends CypheraAPI {
       });
 
       const result = await this.handleResponse<{ data: NetworkWithTokensResponse[] }>(response);
-      console.log('service result', result);
       return result.data;
     } catch (error) {
       console.error('Networks with tokens fetch failed:', error);

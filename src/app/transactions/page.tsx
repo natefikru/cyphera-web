@@ -24,6 +24,8 @@ import { requireAuth } from '@/lib/auth/require-auth';
 import { generateExplorerLink } from '@/lib/utils/explorers';
 import { getNetworksWithTokens } from '../common';
 import { TransactionsPagination } from '@/components/transactions/transactions-pagination';
+import { PaginatedResponse } from '@/types/common';
+import { TransactionResponse } from '@/types/transaction';
 
 export const dynamic = 'force-dynamic'; // Opt out of static rendering
 
@@ -50,11 +52,6 @@ export default async function TransactionsPage({
     getTransactions(currentPage),
     getNetworksWithTokens(),
   ]);
-
-  const { data: data, has_more, pagination } = transactionsData;
-
-  const startItem = pagination.total_items === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
-  const endItem = Math.min(currentPage * ITEMS_PER_PAGE, pagination.total_items);
 
   function getEventTypeLabel(eventType: SubscriptionEventType): string {
     switch (eventType) {
@@ -112,7 +109,7 @@ export default async function TransactionsPage({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.map((transaction) => {
+                {transactionsData.data.map((transaction) => {
                   const explorerLink = generateExplorerLink(
                     networks,
                     transaction.network.chain_id,
@@ -204,7 +201,7 @@ export default async function TransactionsPage({
             </Table>
           </div>
 
-          {data.length === 0 ? (
+          {transactionsData.data.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 border rounded-lg bg-white dark:bg-neutral-900">
               <Receipt className="h-12 w-12 text-muted-foreground mb-4" />
               <p className="text-muted-foreground text-center mb-4">No transactions found.</p>
@@ -212,14 +209,10 @@ export default async function TransactionsPage({
           ) : null}
         </div>
 
-        {data.length > 0 && pagination.total_items > 0 && (
+        {(transactionsData.pagination?.total_items || 0) > 0 && (
           <div className="container mx-auto px-8 pb-8">
             <TransactionsPagination
-              currentPage={currentPage}
-              hasMore={has_more}
-              startItem={startItem}
-              endItem={endItem}
-              total={pagination.total_items}
+              pageData={transactionsData as unknown as PaginatedResponse<TransactionResponse>}
             />
           </div>
         )}

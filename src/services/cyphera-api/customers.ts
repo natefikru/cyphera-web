@@ -25,12 +25,7 @@ export class CustomersAPI extends CypheraAPI {
   async getCustomers(
     context: UserRequestContext,
     params?: CustomerPaginationParams
-  ): Promise<{
-    object: string;
-    customers: CustomerResponse[];
-    hasMore: boolean;
-    total: number;
-  }> {
+  ): Promise<PaginatedResponse<CustomerResponse>> {
     const queryParams = new URLSearchParams();
     if (params?.limit) queryParams.append('limit', params.limit.toString());
     if (params?.page) queryParams.append('page', params.page.toString());
@@ -43,12 +38,7 @@ export class CustomersAPI extends CypheraAPI {
         cache: 'no-store',
       });
       const data = await this.handleResponse<PaginatedResponse<CustomerResponse>>(response);
-      return {
-        customers: data.data,
-        object: data.object,
-        hasMore: data.has_more,
-        total: data.pagination.total_items,
-      };
+      return data;
     } catch (error) {
       console.error('Customers fetch failed:', error);
       throw error;

@@ -4,15 +4,15 @@ import type { AccountRequest, FullAccountResponse } from '@/types/account';
 
 export class PublicAPI extends CypheraAPI {
   /**
-   * Get a public product by ID
+   * Get a public product by Price ID
    * Uses the public API key.
-   * @param productId - The ID of the product to get
-   * @returns Promise<PublicProduct>
+   * @param priceId - The ID of the price to get
+   * @returns Promise<PublicProductResponse>
    * @throws Error if the API call fails
    */
-  async getPublicProduct(productId: string): Promise<PublicProductResponse> {
+  async getPublicProductByPriceId(priceId: string): Promise<PublicProductResponse> {
     try {
-      const response = await fetch(`${this.baseUrl}/admin/public/products/${productId}`, {
+      const response = await fetch(`${this.baseUrl}/admin/public/prices/${priceId}`, {
         method: 'GET',
         headers: this.getPublicHeaders(),
         cache: 'no-store',

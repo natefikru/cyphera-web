@@ -86,7 +86,6 @@ const productFormSchema = z
           INTERVAL_TYPES.YEARLY,
         ])
         .optional(),
-      interval_count: z.coerce.number().positive('Interval count must be positive').optional(),
       term_length: z.coerce.number().positive('Term length must be positive').optional(),
       active: z.boolean(),
     }),
@@ -94,11 +93,7 @@ const productFormSchema = z
   .refine(
     (data) => {
       if (data.priceDetails.type === PRICE_TYPES.RECURRING) {
-        return (
-          !!data.priceDetails.interval_type &&
-          !!data.priceDetails.term_length &&
-          !!data.priceDetails.interval_count
-        );
+        return !!data.priceDetails.interval_type && !!data.priceDetails.term_length;
       }
       return true;
     },
@@ -158,7 +153,7 @@ export function CreateProductDialog({
     defaultValues: {
       name: '',
       description: '',
-      active: false,
+      active: true,
       product_tokens: [],
       wallet_id: undefined,
       new_wallet_address: undefined,
@@ -171,7 +166,6 @@ export function CreateProductDialog({
         currency: defaultCurrency,
         unit_amount_in_pennies: 0,
         interval_type: INTERVAL_TYPES.MONTHLY,
-        interval_count: 1,
         term_length: 12,
         active: true,
       },
@@ -295,10 +289,6 @@ export function CreateProductDialog({
         interval_type:
           data.priceDetails.type === PRICE_TYPES.RECURRING
             ? data.priceDetails.interval_type!
-            : undefined,
-        interval_count:
-          data.priceDetails.type === PRICE_TYPES.RECURRING
-            ? data.priceDetails.interval_count!
             : undefined,
         term_length:
           data.priceDetails.type === PRICE_TYPES.RECURRING
@@ -739,29 +729,6 @@ export function CreateProductDialog({
                           disabled={isSubmitting}
                         />
                       </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="priceDetails.interval_count"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Interval Count</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          placeholder="1"
-                          {...field}
-                          value={field.value || ''}
-                          onChange={(e) => field.onChange(e.target.valueAsNumber || undefined)}
-                          disabled={isSubmitting}
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        Number of intervals per billing cycle (e.g., 1 for monthly).
-                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}

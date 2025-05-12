@@ -898,7 +898,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                 !selectedProductToken?.product_token_id ||
                 !selectedProductToken?.token_decimals
               }
-              productId={product.id}
+              priceId={product.price.id}
               productTokenId={selectedProductToken?.product_token_id}
               requiredChainId={requiredChainId}
               tokenAddress={selectedProductToken?.token_address as Address | undefined}

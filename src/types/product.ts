@@ -140,6 +140,13 @@ export interface PublicProductTokenResponse {
 }
 
 /**
+ * Parameters for getting a public product by price ID
+ */
+export interface GetPublicProductByPriceIdParams {
+  priceId: string;
+}
+
+/**
  * Public Product Response from the API
  */
 export interface PublicProductResponse {
@@ -156,4 +163,13 @@ export interface PublicProductResponse {
   smart_account_address?: string;
   smart_account_explorer_url?: string;
   smart_account_network?: string;
+}
+
+/**
+ * Publish product response
+ */
+export interface PublishProductResponse {
+  message: string;
+  cyphera_product_id: string;
+  cyphera_product_token_id: string;
 }

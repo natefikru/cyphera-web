@@ -14,13 +14,13 @@ function formatNetworkNameForRpc(name: string): string {
 
 // Helper function to transform backend network data to Wagmi Chain format
 function transformNetworkToWagmiChain(network: NetworkWithTokensResponse): Chain | null {
-  const nativeCurrencyToken: TokenResponse | undefined = network.network.tokens?.find(
-    (token) => token.gas_token
+  const nativeCurrencyToken: TokenResponse | undefined = network.tokens?.find(
+    (token) => token.gas_token === true
   );
 
   if (!nativeCurrencyToken) {
     console.warn(
-      `Native currency (gas_token=true) not found for network: ${network.network.name} (ID: ${network.network.id}). Skipping chain.`
+      `[transformNetworkToWagmiChain] Native currency (gas_token=true) not found for network: ${network.network.name} (ID: ${network.network.id}). Skipping chain.`
     );
     return null;
   }
@@ -29,7 +29,7 @@ function transformNetworkToWagmiChain(network: NetworkWithTokensResponse): Chain
   const infuraApiKey = process.env.NEXT_PUBLIC_INFURA_API_KEY;
   if (!infuraApiKey) {
     console.error(
-      'Infura API Key (NEXT_PUBLIC_INFURA_API_KEY) is not defined in environment variables. Skipping chain:',
+      '[transformNetworkToWagmiChain] Infura API Key (NEXT_PUBLIC_INFURA_API_KEY) is not defined in environment variables. Skipping chain:',
       network.network.name
     );
     return null;
@@ -54,7 +54,7 @@ function transformNetworkToWagmiChain(network: NetworkWithTokensResponse): Chain
 
   if (!networkSubdomain) {
     console.warn(
-      `Could not determine network subdomain for RPC URL: ${network.network.name}. Skipping chain.`
+      `[transformNetworkToWagmiChain] Could not determine network subdomain for RPC URL: ${network.network.name}. Skipping chain.`
     );
     return null;
   }
@@ -62,7 +62,7 @@ function transformNetworkToWagmiChain(network: NetworkWithTokensResponse): Chain
   const infuraRpcUrl = `https://${networkSubdomain}.infura.io/v3/${infuraApiKey}`;
   // --- End Infura URL Logic ---
 
-  return {
+  const chainResult = {
     id: network.network.chain_id,
     name: network.network.name,
     nativeCurrency: {
@@ -83,6 +83,7 @@ function transformNetworkToWagmiChain(network: NetworkWithTokensResponse): Chain
     },
     testnet: network.network.is_testnet,
   } as const;
+  return chainResult;
 }
 
 // Helper to create chains and transports for Wagmi config
@@ -111,7 +112,9 @@ export function createWagmiConfigFromNetworks(networks: NetworkWithTokensRespons
     if (rpcUrl) {
       transports[chain.id] = http(rpcUrl);
     } else {
-      console.warn(`Missing RPC URL for chain ${chain.name}, transport not created.`);
+      console.warn(
+        `[createWagmiConfigFromNetworks] Missing RPC URL for chain ${chain.name}, transport not created.`
+      );
     }
   });
 

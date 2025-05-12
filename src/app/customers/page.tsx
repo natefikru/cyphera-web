@@ -39,10 +39,10 @@ async function getCustomers(page: number = 1) {
 
 export default async function CustomersPage({ searchParams }: { searchParams: { page?: string } }) {
   const currentPage = Number(searchParams.page) || 1;
-  const { customers, hasMore, total } = await getCustomers(currentPage);
+  const customersResponse = await getCustomers(currentPage);
 
-  const startItem = total === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
-  const endItem = Math.min(currentPage * ITEMS_PER_PAGE, total);
+  const customers = customersResponse.data || [];
+  const total = customersResponse.pagination?.total_items || 0;
 
   return (
     <div className="flex h-screen bg-white dark:bg-neutral-900">
@@ -119,25 +119,13 @@ export default async function CustomersPage({ searchParams }: { searchParams: { 
             </div>
           ) : (
             <div className="space-y-4">
-              <CustomersPagination
-                currentPage={currentPage}
-                hasMore={hasMore}
-                startItem={startItem}
-                endItem={endItem}
-                total={total}
-              />
+              <CustomersPagination pageData={customersResponse} />
             </div>
           )}
         </div>
         {total > 0 && (
           <div className="container mx-auto px-8 pb-8">
-            <CustomersPagination
-              currentPage={currentPage}
-              hasMore={hasMore}
-              startItem={startItem}
-              endItem={endItem}
-              total={total}
-            />
+            <CustomersPagination pageData={customersResponse} />
           </div>
         )}
       </main>

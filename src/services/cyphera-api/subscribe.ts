@@ -32,9 +32,8 @@ export class SubscribeAPI extends CypheraAPI {
    * @returns Promise with the result of the subscription request
    */
   async submitSubscription(
-    productId: string,
-    productTokenId: string,
     priceId: string,
+    productTokenId: string,
     tokenAmount: string,
     delegation: MetaMaskDelegationStruct,
     smartAccountAddress: string
@@ -42,7 +41,7 @@ export class SubscribeAPI extends CypheraAPI {
     // Validate input (keep existing checks)
     if (!delegation) throw new Error('Delegation is required for subscription');
     if (!smartAccountAddress) throw new Error('Smart account address is required for subscription');
-    if (!productId) throw new Error('Product ID is required for subscription');
+    if (!priceId) throw new Error('Price ID is required for subscription');
     if (!productTokenId) throw new Error('Product Token ID is required for subscription');
 
     try {
@@ -55,7 +54,7 @@ export class SubscribeAPI extends CypheraAPI {
         token_amount: tokenAmount,
       };
 
-      const apiEndpoint = `/admin/products/${productId}/subscribe`;
+      const apiEndpoint = `/admin/prices/${priceId}/subscribe`;
       const url = `${this.baseUrl}${apiEndpoint}`;
 
       const response = await fetch(url, {
@@ -74,10 +73,10 @@ export class SubscribeAPI extends CypheraAPI {
       };
     } catch (error) {
       // Log the error and return a structured failure response
-      console.error(`Subscription submission failed for product ${productId}:`, error);
+      console.error(`Subscription submission failed for price ${priceId}:`, error);
       return {
         success: false,
-        message: error instanceof Error ? error.message : 'Failed to subscribe to product',
+        message: error instanceof Error ? error.message : 'Failed to subscribe to price',
       };
     }
   }
