@@ -4,14 +4,18 @@ import Link from 'next/link';
 import { ProductPaymentCard } from '@/components/public/product-payment-card';
 import { PublicAPI } from '@/services/cyphera-api/public';
 import { HeaderConnectionInfo } from '@/components/public/header-connection-info';
+import { GetPublicProductByPriceIdParams } from '@/types/product';
 
 // Add caching for the page
 export const revalidate = 3600; // Revalidate every hour
 
-export default async function ProductPage({ params }: { params: { productId: string } }) {
-  // Use getAPIContext to get client and user context
+export default async function ProductByPriceIdPage({
+  params,
+}: {
+  params: GetPublicProductByPriceIdParams;
+}) {
   const publicAPI = new PublicAPI();
-  const product = await publicAPI.getPublicProduct(params.productId);
+  const product = await publicAPI.getPublicProductByPriceId(params.priceId);
 
   if (!product) {
     notFound();

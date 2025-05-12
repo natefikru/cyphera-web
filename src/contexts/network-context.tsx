@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useMemo, ReactNode, useCallback } from 'react';
 import { useAccount, useChainId, useSwitchChain } from 'wagmi';
-import type { NetworkResponse } from '@/types/api';
+import type { NetworkWithTokensResponse } from '@/types/network';
 import type { Address } from 'viem';
 
 // Define the type for the switchChain function more explicitly
@@ -10,8 +10,8 @@ type SwitchChainFunction = ReturnType<typeof useSwitchChain>['switchChain'];
 type SwitchChainAsyncFunction = ReturnType<typeof useSwitchChain>['switchChainAsync'];
 
 interface INetworkContext {
-  networks: NetworkResponse[]; // All configured networks
-  currentNetwork: NetworkResponse | null; // Network matching current chainId
+  networks: NetworkWithTokensResponse[]; // All configured networks
+  currentNetwork: NetworkWithTokensResponse | null; // Network matching current chainId
   getUsdcContractAddress: () => Address | undefined; // Helper to find USDC on current network
   isWalletConnected: boolean; // Is a wallet connected?
   isSwitchingNetwork: boolean; // Is a network switch in progress?
@@ -23,7 +23,7 @@ const NetworkContext = createContext<INetworkContext | undefined>(undefined);
 
 interface NetworkProviderProps {
   children: ReactNode;
-  networks: NetworkResponse[]; // Pass fetched networks here
+  networks: NetworkWithTokensResponse[]; // Pass fetched networks here
 }
 
 export function NetworkProvider({ children, networks = [] }: NetworkProviderProps) {
@@ -40,7 +40,7 @@ export function NetworkProvider({ children, networks = [] }: NetworkProviderProp
     if (!chainId || networks.length === 0) {
       return null;
     }
-    return networks.find((network) => network.chain_id === chainId) || null;
+    return networks.find((network) => network.network.chain_id === chainId) || null;
   }, [chainId, networks]);
 
   // Wrap the helper in useCallback

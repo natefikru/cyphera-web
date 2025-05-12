@@ -1,5 +1,5 @@
 import { CypheraAPI } from './api';
-import type { NetworkResponse } from '@/types/api';
+import type { NetworkResponse, NetworkWithTokensResponse } from '@/types/network';
 /**
  * Networks API class for handling network-related API requests
  * Extends the base CypheraAPI class (STATELESS regarding user)
@@ -14,7 +14,7 @@ export class NetworksAPI extends CypheraAPI {
   async getNetworksWithTokens(params: {
     active: boolean;
     testnet?: boolean;
-  }): Promise<NetworkResponse[]> {
+  }): Promise<NetworkWithTokensResponse[]> {
     try {
       let url = `${this.baseUrl}/networks?active=${params.active}`;
 
@@ -28,8 +28,7 @@ export class NetworksAPI extends CypheraAPI {
         cache: 'no-store',
       });
 
-      const result = await this.handleResponse<{ data: NetworkResponse[] }>(response);
-      console.log('service result', result);
+      const result = await this.handleResponse<{ data: NetworkWithTokensResponse[] }>(response);
       return result.data;
     } catch (error) {
       console.error('Networks with tokens fetch failed:', error);

@@ -1,0 +1,94 @@
+import type { UserResponse } from './user';
+import type { WorkspaceResponse } from './workspace';
+
+/**
+ * Account types as defined in the API
+ */
+export enum AccountType {
+  ADMIN = 'admin',
+  MERCHANT = 'merchant',
+}
+
+/**
+ * Request payload for creating an account
+ */
+export interface AccountRequest {
+  name: string;
+  account_type: AccountType;
+  description?: string;
+  business_name?: string;
+  business_type?: string;
+  website_url?: string;
+  support_email?: string;
+  support_phone?: string;
+  finished_onboarding?: boolean;
+  metadata?: Record<string, unknown>;
+}
+
+/**
+ * Request payload for onboarding a new user
+ */
+export interface AccountOnboardingRequest {
+  address_line1?: string;
+  address_line2?: string;
+  city?: string;
+  state?: string;
+  postal_code?: string;
+  country?: string;
+  first_name?: string;
+  last_name?: string;
+  wallet_address?: string;
+  finished_onboarding?: boolean;
+}
+
+/**
+ * Response structure for account data
+ */
+export interface AccountResponse {
+  id: string;
+  object: string;
+  name: string;
+  account_type: string;
+  business_name?: string;
+  business_type?: string;
+  website_url?: string;
+  support_email?: string;
+  support_phone?: string;
+  finished_onboarding: boolean;
+  metadata?: Record<string, unknown>;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/**
+ * Combined response structure for account initialization
+ */
+export interface FullAccountResponse {
+  account: AccountResponse;
+  user: UserResponse;
+  workspaces: WorkspaceResponse[];
+}
+
+/**
+ * Request payload for updating an account
+ */
+export interface UpdateAccountRequest {
+  name?: string;
+  description?: string;
+  business_name?: string;
+  business_type?: string;
+  website_url?: string;
+  support_email?: string;
+  support_phone?: string;
+  account_type?: AccountType;
+  finished_onboarding?: boolean;
+  metadata?: Record<string, unknown>;
+}
+
+/**
+ * Generic account response
+ */
+export interface AccountMessageResponse {
+  message: string;
+  finished_onboarding: boolean;
+}

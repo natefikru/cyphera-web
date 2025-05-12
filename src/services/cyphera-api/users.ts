@@ -1,5 +1,5 @@
 import { CypheraAPI, UserRequestContext } from './api';
-import type { UserResponse } from '@/types/api';
+import type { UserResponse } from '@/types/user';
 
 /**
  * Users API class for handling user-related API requests

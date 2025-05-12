@@ -3,21 +3,22 @@ import { SubscribeAPI } from '@/services/cyphera-api/subscribe';
 
 interface RouteParams {
   params: {
-    productId: string;
+    priceId: string;
   };
 }
 
 /**
- * POST /api/public/products/:productId/subscribe
- * Public Cyphera API endpoint to handle product subscriptions.
+ * POST /api/public/prices/:priceId/subscribe
+ * Public Cyphera API endpoint to handle price subscriptions.
  * Uses the API Key for authentication.
  */
 export async function POST(request: NextRequest, { params }: RouteParams) {
   try {
     const subscribeAPI = new SubscribeAPI();
-    const { productId } = params;
-    if (!productId) {
-      return NextResponse.json({ success: false, message: 'Missing product ID' }, { status: 400 });
+    const { priceId } = params;
+    console.log('priceId', priceId);
+    if (!priceId) {
+      return NextResponse.json({ success: false, message: 'Missing price ID' }, { status: 400 });
     }
 
     let body;
@@ -67,7 +68,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
     // Call the service method (which uses public headers internally)
     const subscriptionResult = await subscribeAPI.submitSubscription(
-      productId,
+      priceId,
       product_token_id,
       token_amount,
       processedDelegation,

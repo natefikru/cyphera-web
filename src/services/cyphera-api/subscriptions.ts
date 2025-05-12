@@ -1,9 +1,6 @@
+import { PaginatedResponse, PaginationParams } from '@/types/common';
 import { CypheraAPI, UserRequestContext } from './api';
-import type {
-  SubscriptionDetails,
-  SubscriptionPaginationParams,
-  PaginatedSubscriptionResponse,
-} from '@/types/api';
+import type { SubscriptionResponse } from '@/types/subscription';
 
 /**
  * Subscriptions API class for handling subscription-related API requests
@@ -19,16 +16,8 @@ export class SubscriptionsAPI extends CypheraAPI {
    */
   async getSubscriptions(
     context: UserRequestContext,
-    params?: SubscriptionPaginationParams
-  ): Promise<{
-    subscriptions: SubscriptionDetails[];
-    pagination: {
-      currentPage: number;
-      perPage: number;
-      totalItems: number;
-      totalPages: number;
-    };
-  }> {
+    params?: PaginationParams
+  ): Promise<PaginatedResponse<SubscriptionResponse>> {
     const queryParams = new URLSearchParams();
     if (params?.page) queryParams.append('page', params.page.toString());
     if (params?.limit) queryParams.append('limit', params.limit.toString());
@@ -41,17 +30,9 @@ export class SubscriptionsAPI extends CypheraAPI {
         cache: 'no-store', // Disable caching as we want fresh data
       });
 
-      const data = await this.handleResponse<PaginatedSubscriptionResponse>(response);
+      const data = await this.handleResponse<PaginatedResponse<SubscriptionResponse>>(response);
 
-      return {
-        subscriptions: data.data,
-        pagination: {
-          currentPage: data.pagination.current_page,
-          perPage: data.pagination.per_page,
-          totalItems: data.pagination.total_items,
-          totalPages: data.pagination.total_pages,
-        },
-      };
+      return data;
     } catch (error) {
       console.error('Subscriptions fetch failed:', error);
       throw error;
@@ -68,14 +49,14 @@ export class SubscriptionsAPI extends CypheraAPI {
   async getSubscriptionById(
     context: UserRequestContext,
     subscriptionId: string
-  ): Promise<SubscriptionDetails> {
+  ): Promise<SubscriptionResponse> {
     try {
       const response = await fetch(`${this.baseUrl}/subscriptions/${subscriptionId}`, {
         method: 'GET',
         headers: this.getHeaders(context),
         cache: 'no-store',
       });
-      return await this.handleResponse<SubscriptionDetails>(response);
+      return await this.handleResponse<SubscriptionResponse>(response);
     } catch (error) {
       console.error('Subscription fetch failed:', error);
       throw error;

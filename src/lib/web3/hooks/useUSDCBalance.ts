@@ -56,9 +56,9 @@ export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
   const isFaucetAvailableOnCurrentNetwork = useMemo(() => {
     return !!(
       currentNetwork &&
-      currentNetwork.is_testnet &&
+      currentNetwork.network.is_testnet &&
       usdcAddress &&
-      currentNetwork.circle_network_type
+      currentNetwork.network.circle_network_type
     );
   }, [currentNetwork, usdcAddress]);
 
@@ -138,7 +138,7 @@ export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
     try {
       setIsRequestingFaucet(true);
 
-      const blockchainIdentifier = currentNetwork!.circle_network_type;
+      const blockchainIdentifier = currentNetwork!.network.circle_network_type;
 
       const response = await fetch('/api/faucet', {
         method: 'POST',

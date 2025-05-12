@@ -19,12 +19,15 @@ import { ProductsRefreshHandler } from '@/components/products/products-refresh-h
 import { requireAuth } from '@/lib/auth/require-auth';
 import { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY, CURRENCY_SYMBOLS } from '@/lib/constants/currency';
 import { getNetworksWithTokens } from '../common';
+import { ProductResponse, ProductTokenResponse } from '@/types/product';
+import { TokenResponse } from '@/types/token';
+import { PaginatedResponse } from '@/types/common';
 
 export const dynamic = 'force-dynamic'; // Opt out of static rendering
 
 const ITEMS_PER_PAGE = 10;
 
-async function getProducts(page: number = 1) {
+async function getProducts(page: number = 1): Promise<PaginatedResponse<ProductResponse>> {
   await requireAuth();
   const { api, userContext } = await getAPIContext();
   const products = await api.products.getProducts(userContext, {
@@ -43,12 +46,13 @@ async function getWallets() {
 
 export default async function ProductsPage({ searchParams }: { searchParams: { page?: string } }) {
   const currentPage = Number(searchParams.page) || 1;
-  const { products, hasMore, total } = await getProducts(currentPage);
+  const { has_more, data: products, pagination } = await getProducts(currentPage);
   const activeNetworks = await getNetworksWithTokens();
   const wallets = await getWallets();
 
-  const startItem = total === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
-  const endItem = Math.min(currentPage * ITEMS_PER_PAGE, total);
+  const totalItems = pagination?.total_items ?? 0;
+  const startItem = totalItems === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
+  const endItem = Math.min(currentPage * ITEMS_PER_PAGE, totalItems);
 
   return (
     <div className="flex h-screen bg-white dark:bg-neutral-900">
@@ -86,8 +90,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {products.map((product) => {
                   console.log('[ProductCard]', {
-                    currency: product.currency,
-                    price: product.price,
+                    currency: product.prices?.[0]?.currency,
+                    price: product.prices?.[0]?.unit_amount_in_pennies,
                     name: product.name,
                   });
                   return (
@@ -123,22 +127,28 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                         <div className="flex justify-between items-center">
                           <div className="space-y-1">
                             <p className="text-sm font-medium">
-                              {formatProductType(product.product_type)}
+                              {formatProductType(product.prices?.[0]?.type || '')}
                             </p>
                             <p className="text-sm text-muted-foreground">
                               {formatProductInterval(product)}
                             </p>
                           </div>
                           <p className="text-lg font-semibold">
-                            {product.currency === 'EUR' ? (
+                            {product.prices?.[0]?.currency === 'EUR' ? (
                               <>
-                                {product.price?.toFixed(2) ?? '0.00'}
-                                {CURRENCY_SYMBOLS[product.currency] || product.currency}
+                                {((product.prices?.[0]?.unit_amount_in_pennies ?? 0) / 100).toFixed(
+                                  2
+                                )}
+                                {CURRENCY_SYMBOLS[product.prices?.[0]?.currency || ''] ||
+                                  product.prices?.[0]?.currency}
                               </>
                             ) : (
                               <>
-                                {CURRENCY_SYMBOLS[product.currency] || product.currency}
-                                {product.price?.toFixed(2) ?? '0.00'}
+                                {CURRENCY_SYMBOLS[product.prices?.[0]?.currency || ''] ||
+                                  product.prices?.[0]?.currency}
+                                {((product.prices?.[0]?.unit_amount_in_pennies ?? 0) / 100).toFixed(
+                                  2
+                                )}
                               </>
                             )}
                           </p>
@@ -157,13 +167,15 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                         <div className="flex flex-wrap gap-1">
                           {product.product_tokens
                             ?.filter(
-                              (token) =>
+                              (token: ProductTokenResponse) =>
                                 token.id && token.network_id && token.token_id && token.active
                             )
-                            .map((token) => {
-                              const network = activeNetworks.find((n) => n.id === token.network_id);
+                            .map((token: ProductTokenResponse) => {
+                              const network = activeNetworks.find(
+                                (n) => n.network.id === token.network_id
+                              );
                               const tokenInfo = network?.tokens.find(
-                                (t) => t.id === token.token_id
+                                (t: TokenResponse) => t.id === token.token_id
                               );
                               if (!network || !tokenInfo) return null;
 
@@ -172,7 +184,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                                   key={`${token.network_id}:${token.token_id}`}
                                   className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100 w-fit"
                                 >
-                                  {network.name} {tokenInfo.symbol}
+                                  {network.network.name} {tokenInfo.symbol}
                                 </span>
                               );
                             })}
@@ -182,7 +194,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                         {!product.active && <PublishProductDialog productId={product.id} />}
                         {product.active && (
                           <a
-                            href={`/public/products/${product.id}`}
+                            href={`/public/prices/${product.prices?.[0]?.id}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="hover:underline text-blue-600 dark:text-blue-400 text-sm"
@@ -198,14 +210,14 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
             </>
           )}
         </div>
-        {total > 0 && (
+        {totalItems > 0 && (
           <div className="container mx-auto px-8 pb-8">
             <ProductsPagination
               currentPage={currentPage}
-              hasMore={hasMore}
+              hasMore={has_more}
               startItem={startItem}
               endItem={endItem}
-              total={total}
+              total={totalItems}
             />
           </div>
         )}

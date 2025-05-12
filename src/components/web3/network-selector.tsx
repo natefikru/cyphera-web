@@ -28,7 +28,7 @@ export function NetworkSelector() {
 
   // Determine button text
   const buttonText = currentNetwork
-    ? currentNetwork.name
+    ? currentNetwork.network.name
     : isConnected
       ? 'Unsupported Network'
       : 'Connect Wallet';
@@ -65,7 +65,7 @@ export function NetworkSelector() {
             <Check
               className={cn(
                 'mr-2 h-4 w-4',
-                currentNetwork?.chain_id === chain.id ? 'opacity-100' : 'opacity-0'
+                currentNetwork?.network.chain_id === chain.id ? 'opacity-100' : 'opacity-0'
               )}
             />
             {chain.name}

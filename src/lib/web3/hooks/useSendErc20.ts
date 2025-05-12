@@ -98,7 +98,7 @@ export function useSendErc20({ onSuccess, onError }: UseSendErc20Args = {}): Use
       }
 
       console.log(
-        `Attempting to send ${amount} tokens [${tokenAddress}] to ${to} on network ${currentNetwork.name}`
+        `Attempting to send ${amount} tokens [${tokenAddress}] to ${to} on network ${currentNetwork.network.name}`
       );
 
       writeContract({
@@ -106,7 +106,7 @@ export function useSendErc20({ onSuccess, onError }: UseSendErc20Args = {}): Use
         abi: erc20Abi,
         functionName: 'transfer',
         args: [to, amount],
-        chainId: currentNetwork.chain_id,
+        chainId: currentNetwork.network.chain_id,
       });
     },
     [isConnected, currentNetwork, writeContract, resetWriteContract, onError, toast]

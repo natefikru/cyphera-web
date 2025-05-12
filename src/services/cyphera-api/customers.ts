@@ -1,5 +1,6 @@
 import { CypheraAPI, UserRequestContext } from './api';
-import type { Customer, CustomerRequest, CustomerResponse, PaginatedResponse } from '@/types/api';
+import type { CreateCustomerRequest, CustomerResponse } from '@/types/customer';
+import type { PaginatedResponse } from '@/types/common';
 
 /**
  * Pagination parameters for customer list requests
@@ -15,19 +16,6 @@ interface CustomerPaginationParams {
  */
 export class CustomersAPI extends CypheraAPI {
   /**
-   * Transform a CustomerResponse into a Customer with UI-specific fields
-   */
-  private transformCustomerResponse(data: CustomerResponse): Customer {
-    return {
-      ...data,
-      // Ensure required fields are present
-      name: data.name || '',
-      email: data.email || '',
-      balance: data.balance_in_pennies / 100,
-    };
-  }
-
-  /**
    * Gets customers for the current account and workspace with pagination
    * @param context - The user request context (token, IDs)
    * @param params - Pagination parameters
@@ -37,12 +25,7 @@ export class CustomersAPI extends CypheraAPI {
   async getCustomers(
     context: UserRequestContext,
     params?: CustomerPaginationParams
-  ): Promise<{
-    object: string;
-    customers: Customer[];
-    hasMore: boolean;
-    total: number;
-  }> {
+  ): Promise<PaginatedResponse<CustomerResponse>> {
     const queryParams = new URLSearchParams();
     if (params?.limit) queryParams.append('limit', params.limit.toString());
     if (params?.page) queryParams.append('page', params.page.toString());
@@ -55,12 +38,7 @@ export class CustomersAPI extends CypheraAPI {
         cache: 'no-store',
       });
       const data = await this.handleResponse<PaginatedResponse<CustomerResponse>>(response);
-      return {
-        customers: data.data.map(this.transformCustomerResponse),
-        object: data.object,
-        hasMore: data.has_more,
-        total: data.total,
-      };
+      return data;
     } catch (error) {
       console.error('Customers fetch failed:', error);
       throw error;
@@ -74,14 +52,17 @@ export class CustomersAPI extends CypheraAPI {
    * @returns Promise with the customer response
    * @throws Error if the request fails
    */
-  async getCustomerById(context: UserRequestContext, customerId: string): Promise<Customer> {
+  async getCustomerById(
+    context: UserRequestContext,
+    customerId: string
+  ): Promise<CustomerResponse> {
     try {
       const response = await fetch(`${this.baseUrl}/customers/${customerId}`, {
         method: 'GET',
         headers: this.getHeaders(context),
       });
       const data = await this.handleResponse<CustomerResponse>(response);
-      return this.transformCustomerResponse(data);
+      return data;
     } catch (error) {
       console.error('Customer fetch failed:', error);
       throw error;
@@ -97,8 +78,8 @@ export class CustomersAPI extends CypheraAPI {
    */
   async createCustomer(
     context: UserRequestContext,
-    customerData: CustomerRequest
-  ): Promise<Customer> {
+    customerData: CreateCustomerRequest
+  ): Promise<CustomerResponse> {
     try {
       const response = await fetch(`${this.baseUrl}/customers`, {
         method: 'POST',
@@ -106,7 +87,7 @@ export class CustomersAPI extends CypheraAPI {
         body: JSON.stringify(customerData),
       });
       const data = await this.handleResponse<CustomerResponse>(response);
-      return this.transformCustomerResponse(data);
+      return data;
     } catch (error) {
       console.error('Customer creation failed:', error);
       throw error;
@@ -124,8 +105,8 @@ export class CustomersAPI extends CypheraAPI {
   async updateCustomer(
     context: UserRequestContext,
     customerId: string,
-    customerData: Partial<CustomerRequest>
-  ): Promise<Customer> {
+    customerData: Partial<CreateCustomerRequest>
+  ): Promise<CustomerResponse> {
     try {
       const response = await fetch(`${this.baseUrl}/customers/${customerId}`, {
         method: 'PUT',
@@ -133,7 +114,7 @@ export class CustomersAPI extends CypheraAPI {
         body: JSON.stringify(customerData),
       });
       const data = await this.handleResponse<CustomerResponse>(response);
-      return this.transformCustomerResponse(data);
+      return data;
     } catch (error) {
       console.error('Customer update failed:', error);
       throw error;

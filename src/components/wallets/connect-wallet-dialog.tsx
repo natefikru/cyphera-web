@@ -26,7 +26,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/use-toast';
 import { Plus, AlertCircle, Loader2 } from 'lucide-react';
-import { NetworkType, NetworkResponse, CreateWalletRequest } from '@/types/api';
+import { NetworkType, NetworkWithTokensResponse } from '@/types/network';
+import { CreateWalletRequest } from '@/types/wallet';
 import { cn } from '@/lib/utils';
 import {
   Select,
@@ -59,7 +60,7 @@ const addWalletSchema = z.object({
 type AddWalletFormData = z.infer<typeof addWalletSchema>;
 
 interface AddWalletDialogProps {
-  networks: NetworkResponse[];
+  networks: NetworkWithTokensResponse[];
   onWalletCreated?: () => Promise<void>;
   isOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -118,7 +119,7 @@ export function AddWalletDialog({
         return;
       }
 
-      const selectedNetwork = networks.find((network) => network.id === data.network_id);
+      const selectedNetwork = networks.find((network) => network.network.id === data.network_id);
 
       if (!selectedNetwork) {
         toast({
@@ -134,7 +135,7 @@ export function AddWalletDialog({
         wallet_address: data.wallet_address,
         nickname: data.nickname || undefined,
         network_id: data.network_id,
-        network_type: selectedNetwork.network_type.toLowerCase() as NetworkType,
+        network_type: selectedNetwork.network.network_type.toLowerCase() as NetworkType,
         wallet_type: 'wallet',
         is_primary: false,
         verified: false,
@@ -260,10 +261,10 @@ export function AddWalletDialog({
                         </div>
                       ) : (
                         networks.map((network) => (
-                          <SelectItem key={network.id} value={network.id}>
+                          <SelectItem key={network.network.id} value={network.network.id}>
                             <div className="flex items-center justify-between w-full">
-                              <span>{network.name}</span>
-                              {network.is_testnet && (
+                              <span>{network.network.name}</span>
+                              {network.network.is_testnet && (
                                 <Badge variant="outline" className="ml-2 text-xs">
                                   Testnet
                                 </Badge>

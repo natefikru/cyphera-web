@@ -33,15 +33,16 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useToast } from '@/components/ui/use-toast';
-import { Product, UpdateProductRequest } from '@/types/api';
+import { ProductResponse, UpdateProductRequest } from '@/types/product';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { PRODUCT_TYPES, INTERVAL_TYPES } from '@/lib/constants/products';
+import { PRICE_TYPES, INTERVAL_TYPES, IntervalType, PriceType } from '@/lib/constants/products';
 import { NetworkTokenSelector } from './network-token-selector';
-import type { NetworkResponse, WalletResponse } from '@/types/api';
+import type { NetworkWithTokensResponse } from '@/types/network';
+import type { WalletResponse } from '@/types/wallet';
 
 interface EditProductDialogProps {
-  product: Product;
-  networks: NetworkResponse[];
+  product: ProductResponse;
+  networks: NetworkWithTokensResponse[];
   wallets: WalletResponse[];
   supportedCurrencies: readonly string[];
   defaultCurrency: string;
@@ -52,7 +53,7 @@ const productFormSchema = z
     name: z.string().min(1, 'Name is required'),
     wallet_id: z.string().min(1, 'A receiving wallet must be selected'),
     description: z.string().optional(),
-    product_type: z.enum([PRODUCT_TYPES.RECURRING, PRODUCT_TYPES.ONE_OFF]),
+    product_type: z.enum([PRICE_TYPES.RECURRING, PRICE_TYPES.ONE_OFF]),
     interval_type: z
       .enum([
         INTERVAL_TYPES.FIVE_MINUTES,
@@ -82,7 +83,7 @@ const productFormSchema = z
   })
   .refine(
     (data) => {
-      if (data.product_type === PRODUCT_TYPES.RECURRING) {
+      if (data.product_type === PRICE_TYPES.RECURRING) {
         return data.interval_type && data.term_length;
       }
       return true;
@@ -116,13 +117,13 @@ export function EditProductDialog({
       name: product.name,
       wallet_id: product.wallet_id,
       description: product.description || '',
-      product_type: product.product_type || PRODUCT_TYPES.RECURRING,
-      interval_type: product.interval_type || INTERVAL_TYPES.MONTHLY,
-      term_length: product.term_length || 1,
-      price_in_pennies: product.price_in_pennies / 100,
+      product_type: (product?.prices?.[0]?.type as PriceType) || PRICE_TYPES.RECURRING,
+      interval_type:
+        (product?.prices?.[0]?.interval_type as IntervalType) || INTERVAL_TYPES.MONTHLY,
+      term_length: product?.prices?.[0]?.term_length || 1,
+      price_in_pennies: product?.prices?.[0]?.unit_amount_in_pennies || 0,
       product_tokens: existingTokens,
-      merchant_paid_gas: product.merchant_paid_gas,
-      currency: product.currency || defaultCurrency,
+      currency: product?.prices?.[0]?.currency || defaultCurrency,
     },
   });
 
@@ -141,11 +142,8 @@ export function EditProductDialog({
 
       const productData: UpdateProductRequest = {
         ...data,
-        price_in_pennies: Math.round(data.price_in_pennies * 100),
-        merchant_paid_gas: data.merchant_paid_gas,
         active: false, // Products start as inactive and must be published
-        currency: data.currency,
-        ...(data.product_type === PRODUCT_TYPES.RECURRING && {
+        ...(data.product_type === PRICE_TYPES.RECURRING && {
           interval_type: data.interval_type,
           term_length: data.term_length,
         }),
@@ -283,8 +281,8 @@ export function EditProductDialog({
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value={PRODUCT_TYPES.ONE_OFF}>One Time</SelectItem>
-                        <SelectItem value={PRODUCT_TYPES.RECURRING}>Recurring</SelectItem>
+                        <SelectItem value={PRICE_TYPES.ONE_OFF}>One Time</SelectItem>
+                        <SelectItem value={PRICE_TYPES.RECURRING}>Recurring</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -349,7 +347,7 @@ export function EditProductDialog({
               </div>
 
               {/* Recurring Product Fields */}
-              {form.watch('product_type') === PRODUCT_TYPES.RECURRING && (
+              {form.watch('product_type') === PRICE_TYPES.RECURRING && (
                 <div className="grid grid-cols-2 gap-4">
                   <FormField
                     control={form.control}

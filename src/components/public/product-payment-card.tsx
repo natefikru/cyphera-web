@@ -8,7 +8,7 @@ import {
   CardDescription,
   CardFooter,
 } from '@/components/ui/card';
-import { useAccount, useBalance } from 'wagmi';
+import { useAccount, useBalance, useChainId } from 'wagmi';
 import { Button } from '@/components/ui/button';
 import { useState, useEffect, useMemo } from 'react';
 import { cn } from '@/lib/utils';
@@ -24,14 +24,14 @@ import { type Address, parseUnits, formatUnits } from 'viem';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useUSDCBalance } from '@/lib/web3/hooks/useUSDCBalance';
 import { formatDistanceToNow } from 'date-fns';
-import { PublicProduct } from '@/services/cyphera-api/public';
 import { useNetworkContext } from '@/contexts/network-context';
 import { generateExplorerLink } from '@/lib/utils/explorers';
 import { formatAddress } from '@/lib/utils/circle';
 import { Skeleton } from '@/components/ui/skeleton';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
-import type { TokenQuoteResponse, TokenQuotePayload } from '@/types/api';
+import type { TokenQuoteResponse, TokenQuotePayload } from '@/types/token';
+import { PublicProductResponse } from '@/types/product';
 // Dynamically import the ConnectWalletButton with SSR disabled
 const ConnectWalletButton = dynamic(
   () => import('@/components/public/connect-wallet-button').then((mod) => mod.ConnectWalletButton),
@@ -53,7 +53,7 @@ function ClientOnlyIcon({ icon: Icon, ...props }: { icon: any; [key: string]: an
   return <Icon {...props} />;
 }
 interface ProductPaymentCardProps {
-  product: PublicProduct;
+  product: PublicProductResponse;
 }
 
 export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
@@ -64,6 +64,9 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
   const { toast } = useToast();
   const [isMounted, setIsMounted] = useState(false);
   const [selectedOptionIndex, setSelectedOptionIndex] = useState<number>(0);
+  const [selectedProductTokenId, setSelectedProductTokenId] = useState<string | undefined>(
+    product.product_tokens?.[0]?.product_token_id
+  );
   const [amountInSelectedToken, setAmountInSelectedToken] = useState<string | null>(null);
   const [amountBigInt, setAmountBigInt] = useState<bigint | null>(null);
   const [isFetchingPrice, setIsFetchingPrice] = useState(false);
@@ -71,6 +74,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
 
   // --- Hooks ---
   const { isConnected } = useAccount();
+  const connectedChainId = useChainId();
   const {
     smartAccountAddress,
     isCreatingSmartAccount,
@@ -87,20 +91,30 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
   } = useUSDCBalance(smartAccountAddress ?? undefined);
 
   // Derive selected payment option from state
-  const selectedPaymentOption = useMemo(() => {
+  const selectedProductToken = useMemo(() => {
     // Reset price states when option changes before deriving
     setAmountInSelectedToken(null);
     setAmountBigInt(null);
     setPriceError(null);
     setIsFetchingPrice(false);
-    const option = product.paymentOptions?.[selectedOptionIndex];
+    const option = product.product_tokens?.[selectedOptionIndex];
+
+    // Log whenever the selected payment option changes
+    console.debug('[DEBUG ProductPaymentCard] Payment option selected:', {
+      index: selectedOptionIndex,
+      id: option?.product_token_id,
+      network: option?.network_name,
+      chainId: option?.network_chain_id,
+      token: option?.token_symbol,
+    });
+
     return option;
-  }, [product.paymentOptions, selectedOptionIndex]);
+  }, [product.product_tokens, selectedOptionIndex]);
 
   // Determine if the selected token is native *before* calling hooks that depend on it
   const isSelectedTokenNative = useMemo(
-    () => selectedPaymentOption?.token.symbol === 'ETH', // Or your primary native symbol
-    [selectedPaymentOption]
+    () => selectedProductToken?.token_symbol === 'ETH',
+    [selectedProductToken]
   );
 
   // --- Hook for Selected Payment Option (ERC20 Tokens) ---
@@ -112,20 +126,20 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
     error: selectedTokenError,
   } = useTokenBalance({
     userAddress: smartAccountAddress ?? undefined,
-    tokenAddress: selectedPaymentOption?.token.address as Address | undefined,
-    enabled: !isSelectedTokenNative && !!selectedPaymentOption?.token.address, // Pass the calculated enabled state
+    tokenAddress: selectedProductToken?.token_address as Address | undefined,
+    enabled: !isSelectedTokenNative && !!selectedProductToken?.token_address,
   });
 
   // --- Hook for Native Balance (e.g., ETH) ---
   const {
-    data: nativeBalanceData, // Contains value (BigInt), formatted (string), symbol (string)
+    data: nativeBalanceData,
     isLoading: isLoadingNativeBalance,
     refetch: refetchNativeBalance,
     error: nativeBalanceError,
   } = useBalance({
     address: smartAccountAddress ?? undefined,
     query: {
-      enabled: isSelectedTokenNative, // Only run this hook if it's native ETH
+      enabled: isSelectedTokenNative,
     },
   });
 
@@ -135,20 +149,39 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
   // Step 7: Network Check & Switching Logic
   const requiredChainId = useMemo(() => {
     // Derive chainId from the SELECTED payment option
-    const id = selectedPaymentOption?.network?.chainId; // Now uses the declared variable
-    return id;
-  }, [selectedPaymentOption]); // Depend on the selected option
+    const id = selectedProductToken?.network_chain_id;
+    // Log the required chain ID to debug
+    console.debug('[DEBUG ProductPaymentCard] Required chain ID:', id);
+    return id ? Number(id) : undefined;
+  }, [selectedProductToken]);
 
   const isCorrectNetwork = useMemo(() => {
     if (requiredChainId === undefined || !currentNetwork) {
       return false;
     }
-    const correct = currentNetwork.chain_id === requiredChainId;
+    // Convert both to numbers to ensure proper comparison
+    const walletChainId = Number(currentNetwork.network.chain_id);
+    const requiredChainIdNum = Number(requiredChainId);
+
+    console.debug('[DEBUG ProductPaymentCard] Network comparison:', {
+      walletNetwork: currentNetwork.network.name,
+      walletChainId,
+      requiredNetwork: selectedProductToken?.network_name,
+      requiredChainIdNum,
+      match: walletChainId === requiredChainIdNum,
+    });
+
+    const correct = walletChainId === requiredChainIdNum;
     return correct;
-  }, [currentNetwork, requiredChainId]);
+  }, [currentNetwork, requiredChainId, selectedProductToken?.network_name]);
 
   const handleSwitchNetwork = async () => {
     if (requiredChainId === undefined || !switchChainAsync) {
+      console.error('[DEBUG ProductPaymentCard] Cannot switch network:', {
+        requiredChainId,
+        switchChainAsyncAvailable: !!switchChainAsync,
+      });
+
       toast({
         title: 'Error',
         description: 'Cannot determine required network or switch function unavailable.',
@@ -156,17 +189,43 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
       });
       return;
     }
+
     try {
-      await switchChainAsync({ chainId: requiredChainId });
+      console.debug('[DEBUG ProductPaymentCard] Initiating network switch:', {
+        fromNetwork: currentNetwork?.network.name,
+        fromChainId: currentNetwork?.network.chain_id,
+        toNetwork: selectedProductToken?.network_name,
+        toChainId: requiredChainId,
+      });
+
+      // Ensure we're using a numeric chain ID for the switch
+      const chainIdToSwitch = Number(requiredChainId);
+
+      await switchChainAsync({ chainId: chainIdToSwitch });
+
       toast({
         title: 'Network Switch Initialized',
         description: 'Please confirm the switch in your wallet.',
       });
     } catch (error) {
       console.error('[DEBUG ProductPaymentCard] Network switch failed:', error);
+
+      // Attempt to provide more specific error messages
+      let errorMsg = 'Please try switching networks manually in your wallet.';
+
+      if (error instanceof Error) {
+        if (error.message.includes('rejected')) {
+          errorMsg = 'Network switch was rejected. Please try again.';
+        } else if (error.message.includes('already')) {
+          errorMsg = 'Your wallet is already connected to this network.';
+        } else if (error.message.includes('not configured')) {
+          errorMsg = 'This network may need to be added to your wallet first.';
+        }
+      }
+
       toast({
         title: 'Network Switch Failed',
-        description: 'Please try switching networks manually in your wallet.',
+        description: errorMsg,
         variant: 'destructive',
       });
     }
@@ -174,16 +233,16 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
 
   // --- Add useEffect for fetching token price ---
   useEffect(() => {
-    if (!selectedPaymentOption || !selectedPaymentOption.token.decimals) {
+    if (!selectedProductToken || !selectedProductToken.token_decimals) {
       setAmountInSelectedToken(null);
       setAmountBigInt(null);
-      if (selectedPaymentOption && !selectedPaymentOption.token.decimals) {
+      if (selectedProductToken && !selectedProductToken.token_decimals) {
         setPriceError('Token configuration error (missing decimals).');
       }
       return;
     }
 
-    const tokenDecimals = selectedPaymentOption.token.decimals;
+    const tokenDecimals = selectedProductToken.token_decimals;
 
     const fetchPrice = async () => {
       setIsFetchingPrice(true);
@@ -193,18 +252,18 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
 
       try {
         const payload: TokenQuotePayload = {
-          fiat_symbol: 'USD', // Convert FROM USD
-          token_symbol: selectedPaymentOption.token.symbol, // Convert TO selected token symbol
+          fiat_symbol: product.price.currency,
+          token_symbol: selectedProductToken.token_symbol,
         };
 
-        const priceApiUrl = `/api/tokens/quote`; // Use the correct endpoint
+        const priceApiUrl = `/api/tokens/quote`;
 
         const response = await fetch(priceApiUrl, {
-          method: 'POST', // Change method to POST
+          method: 'POST',
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify(payload), // Send payload in body
+          body: JSON.stringify(payload),
         });
 
         if (!response.ok) {
@@ -214,12 +273,8 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
           );
         }
 
-        // --- IMPORTANT: Adjust based on actual response structure ---
-        // Assuming response contains the USD price of 1 unit of the token
         const priceData: TokenQuoteResponse = await response.json();
 
-        // --- Adjust this field access based on your actual TokenAmountResponse structure ---
-        // Assume the response contains the price of 1 unit of the token in the requested fiat (USD)
         const tokenAmountInFiat = priceData.token_amount_in_fiat;
 
         if (typeof tokenAmountInFiat !== 'number' || tokenAmountInFiat <= 0) {
@@ -231,49 +286,39 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
         }
 
         try {
-          // Scale product price (USD) by intermediate precision
-          const productPriceStr = product.price.toFixed(tokenDecimals);
+          // Convert product price from pennies to a decimal string
+          const productPriceInFiat = product.price.unit_amount_in_pennies / 100;
+          const productPriceStr = productPriceInFiat.toFixed(tokenDecimals);
           const scaledProductPrice = parseUnits(productPriceStr, tokenDecimals);
 
-          // Scale token price (USD per Token) by intermediate precision
           const tokenAmountStr = tokenAmountInFiat.toFixed(tokenDecimals);
           const scaledTokenAmount = parseUnits(tokenAmountStr, tokenDecimals);
 
           if (scaledTokenAmount === BigInt(0)) {
-            // Avoid division by zero
             throw new Error('Token price is zero, cannot calculate amount.');
           }
 
-          // Calculate final amount in token's smallest unit with rounding:
           const multiplier = BigInt(10) ** BigInt(tokenDecimals);
           const numerator = scaledProductPrice * multiplier;
 
-          // --- Add rounding adjustment ---
           const halfDivisor = scaledTokenAmount / BigInt(2);
           const adjustedNumerator = numerator + halfDivisor;
-          // --- End rounding adjustment ---
 
-          // Perform division with the adjusted numerator
           const calculatedBigInt = adjustedNumerator / scaledTokenAmount;
 
           setAmountBigInt(calculatedBigInt);
 
-          // --- Format for display (Using toFixed for rounding) ---
-          const displayDecimals = Math.min(tokenDecimals, 6); // Max 6 decimals for display
+          const displayDecimals = Math.min(tokenDecimals, 6);
 
-          // Get the full precision string from formatUnits
           const fullFormattedAmount = formatUnits(calculatedBigInt, tokenDecimals);
 
-          // Use parseFloat and toFixed() to achieve standard rounding for display
           const roundedDisplayAmount = parseFloat(fullFormattedAmount).toFixed(displayDecimals);
-          // --- End Formatting ---
 
-          setAmountInSelectedToken(roundedDisplayAmount); // Set the rounded string for display
+          setAmountInSelectedToken(roundedDisplayAmount);
         } catch (e) {
           console.error('[DEBUG ProductPaymentCard] Error during BigInt amount calculation:', e);
           throw new Error('Failed to calculate token amount accurately.');
         }
-        // --- End BigInt Calculation ---
       } catch (error) {
         console.error('[DEBUG ProductPaymentCard] Price Fetch Effect: Error caught:', error);
         setPriceError(error instanceof Error ? error.message : 'Could not load token price');
@@ -285,41 +330,97 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
     };
 
     fetchPrice();
-  }, [selectedPaymentOption, product.price]); // Re-fetch if selected option or product base price changes
+  }, [
+    selectedProductToken,
+    product.price.unit_amount_in_pennies,
+    product.price.currency,
+    product.product_tokens,
+  ]);
 
   // Set isMounted to true once component mounts
   useEffect(() => {
     setIsMounted(true);
-  }, []);
 
-  // Step 2: Identify Primary Payment Option
-  const primaryPaymentOption = useMemo(() => {
-    const option = product.paymentOptions?.[0];
-    return option;
-  }, [product.paymentOptions]);
+    // Initial debug - log the current wallet and product state
+    console.debug('[DEBUG ProductPaymentCard] Component mounted:', {
+      isConnected,
+      walletChainId: connectedChainId,
+      availablePaymentOptions: product.product_tokens?.length || 0,
+      defaultNetwork: product.product_tokens?.[0]?.network_name,
+      defaultChainId: product.product_tokens?.[0]?.network_chain_id,
+    });
+  }, [isConnected, connectedChainId, product.product_tokens]);
+
+  // Network and payment option synchronization effect
+  useEffect(() => {
+    // Skip if product has no payment options
+    if (!product.product_tokens || product.product_tokens.length === 0) return;
+
+    console.debug('[DEBUG ProductPaymentCard] Network sync running:', {
+      isConnected,
+      connectedChainId,
+      availableNetworks: product.product_tokens.map((opt) => ({
+        name: opt.network_name,
+        chainId: opt.network_chain_id,
+      })),
+    });
+
+    // Find a payment option matching the current connected chain
+    if (isConnected && connectedChainId) {
+      const connectedChainIdNum = Number(connectedChainId);
+      const matchingOptionIndex = product.product_tokens.findIndex(
+        (option) => Number(option.network_chain_id) === connectedChainIdNum
+      );
+
+      console.debug('[DEBUG ProductPaymentCard] Wallet network matching result:', {
+        connectedChainIdNum,
+        matchingOptionIndex,
+        matchedNetwork:
+          matchingOptionIndex >= 0
+            ? product.product_tokens[matchingOptionIndex].network_name
+            : 'none',
+      });
+
+      if (matchingOptionIndex >= 0) {
+        // If we found a matching network, select that payment option
+        setSelectedOptionIndex(matchingOptionIndex);
+        setSelectedProductTokenId(product.product_tokens[matchingOptionIndex].product_token_id);
+        return;
+      }
+    }
+
+    // Default: If no match found or wallet not connected, select the first option
+    console.debug('[DEBUG ProductPaymentCard] Using default payment option (first one)');
+    setSelectedOptionIndex(0);
+    setSelectedProductTokenId(product.product_tokens[0].product_token_id);
+  }, [isConnected, connectedChainId, product.product_tokens]);
 
   // Step 4: Update Smart Account Explorer Link
   const smartAccountExplorerLink = useMemo(() => {
+    // This console log is for debugging the selectedPaymentOptionId value
+    console.debug('[DEBUG ProductPaymentCard] Selected product token ID:', selectedProductTokenId);
+
     return generateExplorerLink(
       networks,
-      currentNetwork?.chain_id, // Use wallet's connected chain ID
+      currentNetwork?.network.chain_id,
       'address',
-      smartAccountAddress // The address to link to
+      smartAccountAddress
     );
-  }, [networks, currentNetwork, smartAccountAddress]);
+  }, [networks, currentNetwork, smartAccountAddress, selectedProductTokenId]);
 
   // Format the base product price (always in USD until extended)
   const formatPrice = () => {
-    const priceValue = typeof product.price === 'number' ? product.price.toFixed(2) : '0.00';
-    // Always display the base price as the fiat currency, USD by default
-    const formatted = `${priceValue} USD`;
+    const priceInPennies = product.price.unit_amount_in_pennies;
+    const currency = product.price.currency || 'USD';
+    const priceValue =
+      typeof priceInPennies === 'number' ? (priceInPennies / 100).toFixed(2) : '0.00';
+    const formatted = `${priceValue} ${currency.toUpperCase()}`;
     return formatted;
   };
 
   const formatInterval = () => {
-    // First check product.interval
-    const interval = product.interval || product.paymentOptions?.[0]?.interval;
-    const count = product.interval_count || product.paymentOptions?.[0]?.interval_count || 1;
+    const interval = product.price.interval_type;
+    const count = product.price.interval_count || 1;
 
     if (!interval) return 'One-time payment';
 
@@ -386,7 +487,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
   // Render logic
   if (!isMounted) {
     // Derive primary option for SSR display (won't have hooks)
-    const ssrPrimaryOption = product.paymentOptions?.[0];
+    const ssrPrimaryOption = product.product_tokens?.[0];
     return (
       <Card className="w-full max-w-md mx-auto">
         <CardHeader>
@@ -403,7 +504,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
               <div className="font-medium">Price</div>
               <div className="font-medium">{formatPrice()}</div>
             </div>
-            {product.interval || (product.paymentOptions && product.paymentOptions[0]?.interval) ? (
+            {product.price.interval_type ? (
               <div className="flex items-center justify-between">
                 <div className="font-medium">Subscription</div>
                 <Badge variant="secondary" className="font-normal px-3 py-1">
@@ -421,7 +522,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
             <div className="flex items-center justify-between">
               <div className="font-medium">Network</div>
               <Badge variant="outline" className="font-normal bg-muted/50">
-                {ssrPrimaryOption?.network?.name || 'N/A'}
+                {ssrPrimaryOption?.network_name || 'N/A'}
               </Badge>
             </div>
 
@@ -455,7 +556,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
             <div className="font-medium">Price</div>
             <div className="font-medium">{formatPrice()}</div>
           </div>
-          {product.interval || (product.paymentOptions && product.paymentOptions[0]?.interval) ? (
+          {product.price.interval_type ? (
             <div className="flex items-center justify-between">
               <div className="font-medium">Subscription</div>
               <Badge variant="secondary" className="font-normal px-3 py-1">
@@ -473,7 +574,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
           <div className="flex items-center justify-between">
             <div className="font-medium">Network</div>
             <Badge variant="outline" className="font-normal bg-muted/50">
-              {primaryPaymentOption?.network?.name || 'N/A'}
+              {selectedProductToken?.network_name || 'N/A'}
             </Badge>
           </div>
 
@@ -485,28 +586,40 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
               value={String(selectedOptionIndex)}
               onValueChange={(value) => setSelectedOptionIndex(parseInt(value, 10))}
               className="space-y-2"
+              disabled={isConnected && !isCorrectNetwork}
             >
-              {product.paymentOptions?.map((option, index) => (
+              {product.product_tokens?.map((option, index) => (
                 <Label
-                  key={`${option.network.id}-${option.token.id}`}
+                  key={`${option.network_id}-${option.token_id}`}
                   htmlFor={`option-${index}`}
                   className={cn(
                     'flex items-center justify-between space-x-2 rounded-md border border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground',
-                    selectedOptionIndex === index && 'border-primary ring-1 ring-primary'
+                    selectedOptionIndex === index && 'border-primary ring-1 ring-primary',
+                    isConnected && !isCorrectNetwork && 'cursor-not-allowed opacity-50'
                   )}
                 >
                   <div className="flex items-center gap-2">
                     <RadioGroupItem value={String(index)} id={`option-${index}`} />
-                    <span className="font-medium">{option.token.symbol}</span>
-                    <span className="text-muted-foreground text-sm">on {option.network.name}</span>
+                    <span className="font-medium">{option.token_symbol}</span>
+                    <span className="text-muted-foreground text-sm">on {option.network_name}</span>
                   </div>
                 </Label>
               ))}
             </RadioGroup>
-            {product.paymentOptions?.length === 0 && (
+            {product.product_tokens?.length === 0 && (
               <p className="text-sm text-muted-foreground text-center">
                 No payment options available for this product.
               </p>
+            )}
+            {isConnected && !isCorrectNetwork && selectedProductToken && (
+              <div className="p-3 my-3 text-sm border rounded-md border-yellow-500 bg-yellow-50 text-yellow-700 flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5 flex-shrink-0" />
+                <div>
+                  Your wallet is connected to <strong>{currentNetwork?.network.name}</strong>.
+                  Please switch your wallet to <strong>{selectedProductToken?.network_name}</strong>{' '}
+                  using the network switcher in the header to use this payment option.
+                </div>
+              </div>
             )}
           </div>
 
@@ -524,11 +637,11 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                 <AlertTriangle className="h-4 w-4" />
                 <span className="text-sm">Error: {priceError}</span>
               </div>
-            ) : amountInSelectedToken && selectedPaymentOption ? (
+            ) : amountInSelectedToken && selectedProductToken ? (
               <div className="text-center">
                 <span className="text-sm text-muted-foreground">You will pay:</span>
                 <p className="text-lg font-semibold">
-                  {amountInSelectedToken} {selectedPaymentOption.token.symbol}
+                  {amountInSelectedToken} {selectedProductToken.token_symbol}
                 </p>
               </div>
             ) : (
@@ -667,7 +780,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                 {/* Combined Balance Card */}
                 <div className="rounded-md border bg-muted/50 p-4 space-y-3">
                   {/* --- Single Balance Display (Selected Token) --- */}
-                  {selectedPaymentOption ? (
+                  {selectedProductToken ? (
                     <div>
                       <div className="flex items-center justify-between mb-1">
                         <div className="text-sm font-medium flex items-center">
@@ -675,7 +788,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                           {(isSelectedTokenNative
                             ? nativeBalanceData?.symbol
                             : selectedTokenSymbol) ||
-                            selectedPaymentOption.token.symbol ||
+                            selectedProductToken.token_symbol ||
                             'Token'}{' '}
                           Balance
                         </div>
@@ -690,7 +803,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                           disabled={
                             isSelectedTokenNative ? isLoadingNativeBalance : isLoadingSelectedToken
                           }
-                          title={`Refresh ${selectedPaymentOption.token.symbol || 'Token'} balance`}
+                          title={`Refresh ${selectedProductToken.token_symbol || 'Token'} balance`}
                         >
                           <ClientOnlyIcon
                             icon={RefreshCw}
@@ -710,7 +823,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                             <Skeleton className="h-6 w-24" />
                           ) : (
                             // Display formatted balance from the correct hook
-                            `${isSelectedTokenNative ? nativeBalanceData?.formatted : selectedTokenBalance} ${isSelectedTokenNative ? nativeBalanceData?.symbol : selectedTokenSymbol || selectedPaymentOption.token.symbol || 'Tokens'}`
+                            `${isSelectedTokenNative ? nativeBalanceData?.formatted : selectedTokenBalance} ${isSelectedTokenNative ? nativeBalanceData?.symbol : selectedTokenSymbol || selectedProductToken.token_symbol || 'Tokens'}`
                           )}
                         </div>
                       )}
@@ -726,7 +839,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                   <Separator />
 
                   {/* Conditional Faucet Logic (already correct) */}
-                  {selectedPaymentOption && selectedPaymentOption.token.symbol === 'USDC' && (
+                  {selectedProductToken && selectedProductToken.token_symbol === 'USDC' && (
                     <div>
                       {isRequestingFaucet ? (
                         <Button size="sm" className="w-full" disabled={true}>
@@ -782,15 +895,15 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                 isFetchingPrice ||
                 !!priceError ||
                 !amountBigInt ||
-                !selectedPaymentOption?.id ||
-                !selectedPaymentOption?.token.decimals
+                !selectedProductToken?.product_token_id ||
+                !selectedProductToken?.token_decimals
               }
-              productId={product.id}
-              productTokenId={selectedPaymentOption?.id}
+              priceId={product.price.id}
+              productTokenId={selectedProductToken?.product_token_id}
               requiredChainId={requiredChainId}
-              tokenAddress={selectedPaymentOption?.token.address as Address | undefined}
+              tokenAddress={selectedProductToken?.token_address as Address | undefined}
               tokenAmount={amountBigInt}
-              tokenSymbol={selectedPaymentOption?.token.symbol}
+              tokenSymbol={selectedProductToken?.token_symbol}
             />
           </>
         )}
@@ -808,7 +921,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                   Switching Network...
                 </>
               ) : (
-                `Switch to ${primaryPaymentOption?.network?.name || 'Required Network'}`
+                `Switch to ${selectedProductToken?.network_name || 'Required Network'}`
               )}
             </Button>
           </>

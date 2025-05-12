@@ -36,10 +36,9 @@ async function getSubscriptions(page: number = 1) {
   });
 
   return {
-    subscriptions: result.subscriptions,
-    pagination: result.pagination,
-    hasMore: result.pagination.currentPage < result.pagination.totalPages,
-    total: result.pagination.totalItems,
+    subscriptions: result.data,
+    hasMore: result.pagination.current_page < result.pagination.total_pages,
+    total: result.pagination.total_items,
   };
 }
 
@@ -117,9 +116,10 @@ export default async function SubscriptionsPage({
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-col">
-                        <span className="font-medium">{subscription.product_name}</span>
+                        <span className="font-medium">{subscription.product.name}</span>
                         <span className="text-sm text-muted-foreground">
-                          {subscription.token_symbol} on {subscription.network_name}
+                          {subscription.product_token.token_symbol} on{' '}
+                          {subscription.product_token.network_name}
                         </span>
                       </div>
                     </TableCell>
@@ -139,7 +139,7 @@ export default async function SubscriptionsPage({
                       </div>
                     </TableCell>
                     <TableCell className="text-right font-medium">
-                      ${(subscription.price_in_pennies / 100).toFixed(2)}
+                      ${(subscription.price.unit_amount_in_pennies / 100).toFixed(2)}
                     </TableCell>
                     <TableCell>
                       <DropdownMenu>

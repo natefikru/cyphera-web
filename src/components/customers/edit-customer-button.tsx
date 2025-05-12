@@ -16,7 +16,7 @@ import { Label } from '@/components/ui/label';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import type { Customer } from '@/types/api';
+import type { CustomerResponse } from '@/types/customer';
 
 const updateCustomerSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -28,7 +28,7 @@ const updateCustomerSchema = z.object({
 type UpdateCustomerForm = z.infer<typeof updateCustomerSchema>;
 
 interface EditCustomerButtonProps {
-  customer: Customer;
+  customer: CustomerResponse;
 }
 
 export function EditCustomerButton({ customer }: EditCustomerButtonProps) {

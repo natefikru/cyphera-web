@@ -1,6 +1,6 @@
 import { getAPIContext } from '@/lib/cyphera-api/server-api';
 import { requireAuth } from '@/lib/auth/require-auth';
-import type { AccountOnboardingRequest, AccountMessageResponse } from '@/types/api';
+import type { AccountOnboardingRequest, AccountMessageResponse } from '@/types/account';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 

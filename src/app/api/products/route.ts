@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAPIContext } from '@/lib/cyphera-api/server-api';
 import { requireAuth } from '@/lib/auth/require-auth';
-import type { ProductRequest } from '@/types/api';
+import type { CreateProductRequest } from '@/types/product';
 
 /**
  * GET /api/products
@@ -41,7 +41,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     await requireAuth();
-    const body = (await request.json()) as ProductRequest;
+    const body = (await request.json()) as CreateProductRequest;
 
     const { api, userContext } = await getAPIContext();
     // Pass context to API call

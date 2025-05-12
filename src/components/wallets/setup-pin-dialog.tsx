@@ -15,7 +15,7 @@ import { useCircleSDK } from '@/hooks/use-circle-sdk';
 import { useToast } from '@/components/ui/use-toast';
 import { v4 as uuidv4 } from 'uuid';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { CircleUserData } from '@/services/cyphera-api/circle';
+import { CircleUserData } from '@/types/circle';
 
 interface SetupPinDialogProps {
   /**

@@ -45,18 +45,21 @@ export function PublishProductDialog({ productId }: PublishProductDialogProps) {
         throw new Error('Failed to publish product');
       }
 
-      const publishResponse = await fetch(`/api/products/${productId}/publish`, {
-        method: 'POST',
+      const updateResponse = await fetch(`/api/products/${productId}`, {
+        method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
         },
+        body: JSON.stringify({
+          active: true,
+        }),
       });
 
-      if (!publishResponse.ok) {
+      if (!updateResponse.ok) {
         throw new Error('Failed to initiate publish flow');
       }
 
-      const publishData = (await publishResponse.json()) as PublishProductResponse[];
+      const publishData = (await updateResponse.json()) as PublishProductResponse[];
 
       // Show success toast with information about all published items
       if (publishData.length > 0) {

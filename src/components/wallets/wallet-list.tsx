@@ -7,13 +7,14 @@ import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import type { WalletResponse, NetworkResponse } from '@/types/api';
+import type { WalletResponse } from '@/types/wallet';
 import Link from 'next/link';
 import { generateExplorerLink } from '@/lib/utils/explorers';
+import { NetworkWithTokensResponse } from '@/types/network';
 
 interface WalletListProps {
   initialWallets: WalletResponse[];
-  networks: NetworkResponse[];
+  networks: NetworkWithTokensResponse[];
 }
 
 /**
@@ -29,8 +30,8 @@ export function WalletList({ initialWallets, networks: initialNetworks }: Wallet
 
   // Memoize the networks map for performance
   const networksMap = useMemo(() => {
-    return initialNetworks.reduce<Record<string, NetworkResponse>>((acc, network) => {
-      acc[network.id] = network;
+    return initialNetworks.reduce<Record<string, NetworkWithTokensResponse>>((acc, network) => {
+      acc[network.network.id] = network;
       return acc;
     }, {});
   }, [initialNetworks]);
@@ -67,12 +68,12 @@ export function WalletList({ initialWallets, networks: initialNetworks }: Wallet
               // Generate explorer link using the utility function and network's chain_id
               const explorerLink = generateExplorerLink(
                 initialNetworks,
-                network?.chain_id,
+                network?.network.chain_id,
                 'address',
                 wallet.wallet_address
               );
-              const networkName = network?.name || 'Unknown Network';
-              const isTestnet = network?.is_testnet || false;
+              const networkName = network?.network.name || 'Unknown Network';
+              const isTestnet = network?.network.is_testnet || false;
 
               return (
                 <div

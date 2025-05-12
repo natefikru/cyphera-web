@@ -18,9 +18,9 @@ import { v4 as uuidv4 } from 'uuid';
 import { SetupPinDialog } from './setup-pin-dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { CircleUserData, InitializeUserRequest } from '@/services/cyphera-api/circle';
+import type { CircleUserData, InitializeUserRequest } from '@/types/circle';
 import type { UserRequestContext } from '@/services/cyphera-api/api';
-import type { NetworkResponse } from '@/types/api';
+import type { NetworkWithTokensResponse } from '@/types/network';
 import { Badge } from '@/components/ui/badge';
 
 /** Type for the status update callback */
@@ -34,7 +34,7 @@ interface CircleInitializationStatus {
  */
 interface InitializeCircleUserProps {
   workspaceId: string;
-  networks: NetworkResponse[];
+  networks: NetworkWithTokensResponse[];
   /** Callback triggered when initialization status is checked or updated */
   onStatusUpdate?: (status: CircleInitializationStatus) => void;
 }
@@ -63,7 +63,9 @@ export function InitializeCircleUser({
 
   // Filter networks to get Circle-compatible testnets
   const circleTestnetNetworks = useMemo(() => {
-    return networks.filter((network) => network.is_testnet && network.circle_network_type);
+    return networks.filter(
+      (network) => network.network.is_testnet && network.network.circle_network_type
+    );
   }, [networks]);
 
   // Helper to create UserRequestContext
@@ -157,7 +159,7 @@ export function InitializeCircleUser({
 
     // Use the filtered networks for the API call
     const circleNetworkIds = circleTestnetNetworks
-      .map((n) => n.circle_network_type)
+      .map((n) => n.network.circle_network_type)
       .filter((id): id is string => !!id); // Filter out potential null/undefined
 
     if (circleNetworkIds.length === 0) {
@@ -357,8 +359,8 @@ export function InitializeCircleUser({
         <div className="flex flex-wrap gap-2 mb-4">
           {circleTestnetNetworks.length > 0 ? (
             circleTestnetNetworks.map((network) => (
-              <Badge key={network.id} variant="secondary">
-                {network.name}
+              <Badge key={network.network.id} variant="secondary">
+                {network.network.name}
               </Badge>
             ))
           ) : (

@@ -1,50 +1,18 @@
+import { PaginatedResponse, PaginationParams } from '@/types/common';
 import { CypheraAPI, UserRequestContext } from './api';
 import type {
-  Product,
-  ProductRequest,
   ProductResponse,
-  PaginatedResponse,
   UpdateProductRequest,
   UpdateProductTokenRequest,
   ProductTokenResponse,
-} from '@/types/api';
-import { ProductType, IntervalType } from '@/lib/constants/products';
-
-/**
- * Pagination parameters for product list requests
- */
-interface ProductPaginationParams {
-  limit?: number;
-  page?: number;
-}
-
-/**
- * Publish product response
- */
-interface PublishProductResponse {
-  message: string;
-  cyphera_product_id: string;
-  cyphera_product_token_id: string;
-}
+  CreateProductRequest,
+} from '@/types/product';
 
 /**
  * Products API class for handling product-related API requests
  * Extends the base CypheraAPI class (STATELESS regarding user)
  */
 export class ProductsAPI extends CypheraAPI {
-  /**
-   * Transform a ProductResponse into a Product with UI-specific fields
-   */
-  private transformProductResponse(data: ProductResponse): Product {
-    return {
-      ...data,
-      price: data.price_in_pennies / 100,
-      product_type: data.product_type as ProductType,
-      interval_type: data.interval_type as IntervalType | undefined,
-      wallet_id: data.wallet_id,
-    };
-  }
-
   /**
    * Gets products for the current workspace with pagination
    * @param context - The user request context (token, IDs)
@@ -54,12 +22,8 @@ export class ProductsAPI extends CypheraAPI {
    */
   async getProducts(
     context: UserRequestContext,
-    params?: ProductPaginationParams
-  ): Promise<{
-    products: Product[];
-    hasMore: boolean;
-    total: number;
-  }> {
+    params?: PaginationParams
+  ): Promise<PaginatedResponse<ProductResponse>> {
     const queryParams = new URLSearchParams();
     if (params?.limit) queryParams.append('limit', params.limit.toString());
     if (params?.page) queryParams.append('page', params.page.toString());
@@ -72,14 +36,7 @@ export class ProductsAPI extends CypheraAPI {
         cache: 'no-store',
       });
       const data = await this.handleResponse<PaginatedResponse<ProductResponse>>(response);
-      if (data.object !== 'list') {
-        throw new Error('Invalid response format from getProducts');
-      }
-      return {
-        products: data.data.map(this.transformProductResponse),
-        hasMore: data.has_more,
-        total: data.total,
-      };
+      return data;
     } catch (error) {
       console.error('Products fetch failed:', error);
       throw error;
@@ -93,7 +50,7 @@ export class ProductsAPI extends CypheraAPI {
    * @returns Promise with the product response
    * @throws Error if the request fails
    */
-  async getProductById(context: UserRequestContext, productId: string): Promise<Product> {
+  async getProductById(context: UserRequestContext, productId: string): Promise<ProductResponse> {
     try {
       const response = await fetch(`${this.baseUrl}/products/${productId}`, {
         method: 'GET',
@@ -102,7 +59,7 @@ export class ProductsAPI extends CypheraAPI {
       });
 
       const data = await this.handleResponse<ProductResponse>(response);
-      return this.transformProductResponse(data);
+      return data;
     } catch (error) {
       console.error('Product fetch failed:', error);
       throw error;
@@ -116,7 +73,10 @@ export class ProductsAPI extends CypheraAPI {
    * @returns Promise with the created product response
    * @throws Error if the request fails
    */
-  async createProduct(context: UserRequestContext, productData: ProductRequest): Promise<Product> {
+  async createProduct(
+    context: UserRequestContext,
+    productData: CreateProductRequest
+  ): Promise<ProductResponse> {
     if (!productData.wallet_id) {
       throw new Error('Wallet ID is required to create a product');
     }
@@ -127,7 +87,7 @@ export class ProductsAPI extends CypheraAPI {
         body: JSON.stringify(productData),
       });
       const data = await this.handleResponse<ProductResponse>(response);
-      return this.transformProductResponse(data);
+      return data;
     } catch (error) {
       console.error('Product creation failed:', error);
       throw error;
@@ -146,7 +106,7 @@ export class ProductsAPI extends CypheraAPI {
     context: UserRequestContext,
     productId: string,
     productData: UpdateProductRequest
-  ): Promise<Product> {
+  ): Promise<ProductResponse> {
     try {
       const response = await fetch(`${this.baseUrl}/products/${productId}`, {
         method: 'PUT',
@@ -154,7 +114,7 @@ export class ProductsAPI extends CypheraAPI {
         body: JSON.stringify(productData),
       });
       const data = await this.handleResponse<ProductResponse>(response);
-      return this.transformProductResponse(data);
+      return data;
     } catch (error) {
       console.error('Product update failed:', error);
       throw error;
@@ -271,29 +231,6 @@ export class ProductsAPI extends CypheraAPI {
       await this.handleResponse<void>(response);
     } catch (error) {
       console.error('Product token deletion failed:', error);
-      throw error;
-    }
-  }
-
-  /**
-   * Publishes a product
-   * @param context - The user request context (token, IDs)
-   * @param productId - The ID of the product to publish
-   * @returns Promise with the published product response
-   * @throws Error if the request fails
-   */
-  async publishProduct(
-    context: UserRequestContext,
-    productId: string
-  ): Promise<PublishProductResponse[]> {
-    try {
-      const response = await fetch(`${this.baseUrl}/products/${productId}/publish`, {
-        method: 'POST',
-        headers: this.getHeaders(context),
-      });
-      return await this.handleResponse<PublishProductResponse[]>(response);
-    } catch (error) {
-      console.error('Product publish failed:', error);
       throw error;
     }
   }
