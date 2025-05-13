@@ -92,3 +92,12 @@ export interface AccountMessageResponse {
   message: string;
   finished_onboarding: boolean;
 }
+
+/**
+ * Response structure for account access
+ */
+export interface AccountAccessResponse {
+  User: UserResponse;
+  Account: AccountResponse;
+  Workspace: WorkspaceResponse[];
+}

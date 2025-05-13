@@ -1,6 +1,6 @@
 import type { PublicProductResponse } from '@/types/product';
 import { CypheraAPI } from './api';
-import type { AccountRequest, FullAccountResponse } from '@/types/account';
+import type { AccountAccessResponse, AccountRequest } from '@/types/account';
 
 export class PublicAPI extends CypheraAPI {
   /**
@@ -29,17 +29,17 @@ export class PublicAPI extends CypheraAPI {
    * Creates/registers an account in the Cyphera system.
    * Requires system admin API Key access.
    * @param accountData - The account creation data
-   * @returns Promise<FullAccountResponse>
+   * @returns Promise<AccountAccessResponse>
    * @throws Error if the API call fails
    */
-  async signInOrRegister(accountData: AccountRequest): Promise<FullAccountResponse> {
+  async signInOrRegister(accountData: AccountRequest): Promise<AccountAccessResponse> {
     try {
       const response = await fetch(`${this.baseUrl}/admin/accounts/signin`, {
         method: 'POST',
         headers: this.getPublicHeaders(),
         body: JSON.stringify(accountData),
       });
-      return await this.handleResponse<FullAccountResponse>(response);
+      return await this.handleResponse<AccountAccessResponse>(response);
     } catch (error) {
       console.error('Account signin failed:', error);
       throw error;
