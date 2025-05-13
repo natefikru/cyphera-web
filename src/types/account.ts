@@ -97,7 +97,6 @@ export interface AccountMessageResponse {
  * Response structure for account access
  */
 export interface AccountAccessResponse {
-  User: UserResponse;
-  Account: AccountResponse;
-  Workspace: WorkspaceResponse[];
+  account: AccountResponse;
+  user: UserResponse;
 }

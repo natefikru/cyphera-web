@@ -109,9 +109,9 @@ export async function middleware(request: NextRequest) {
         const accountData = await signInOrRegister(supabase);
         await supabase.auth.updateUser({
           data: {
-            user_id: accountData.User.id,
-            account_id: accountData.Account.id,
-            workspace_id: accountData.Account.workspaces[0]?.id,
+            user_id: accountData.user.id,
+            account_id: accountData.account.id,
+            workspace_id: accountData.account.workspaces[0]?.id,
           },
         });
       } catch (error) {
