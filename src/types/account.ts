@@ -58,15 +58,15 @@ export interface AccountResponse {
   metadata?: Record<string, unknown>;
   createdAt: number;
   updatedAt: number;
+  workspaces: WorkspaceResponse[];
 }
 
 /**
  * Combined response structure for account initialization
  */
-export interface FullAccountResponse {
+export interface AccountDetailsResponse {
   account: AccountResponse;
   user: UserResponse;
-  workspaces: WorkspaceResponse[];
 }
 
 /**
