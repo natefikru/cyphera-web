@@ -1,6 +1,6 @@
 'use strict';
 import { type NextRequest, NextResponse } from 'next/server';
-import { AccountType, FullAccountResponse } from '@/types/account';
+import { AccountType, AccountDetailsResponse } from '@/types/account';
 import { getPublicAPI } from '@/lib/cyphera-api/public-api-instance';
 import { createMiddlewareClient } from '@/lib/supabase/middleware';
 
@@ -111,7 +111,7 @@ export async function middleware(request: NextRequest) {
           data: {
             user_id: accountData.user.id,
             account_id: accountData.account.id,
-            workspace_id: accountData.workspaces[0]?.id,
+            workspace_id: accountData.account.workspaces[0]?.id,
           },
         });
       } catch (error) {
@@ -156,7 +156,7 @@ export async function middleware(request: NextRequest) {
 /**
  * Create account for new verified users
  */
-async function signInOrRegister(supabase: any): Promise<FullAccountResponse> {
+async function signInOrRegister(supabase: any): Promise<AccountDetailsResponse> {
   const {
     data: { user },
     error: userError,
