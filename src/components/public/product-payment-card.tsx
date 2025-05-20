@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 import { Loader2, AlertTriangle, Copy, Check, ExternalLink, RefreshCw } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { DelegationButton } from '@/components/public/delegation-button';
-import { useSmartAccount } from '@/lib/web3/hooks/useSmartAccount';
+import { useWalletPermissions } from '@/lib/web3/hooks/useWalletPermissions';
 import { useTokenBalance } from '@/lib/web3/hooks/useTokenBalance';
 import dynamic from 'next/dynamic';
 import { Badge } from '@/components/ui/badge';
@@ -75,20 +75,15 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
   // --- Hooks ---
   const { isConnected } = useAccount();
   const connectedChainId = useChainId();
-  const {
-    smartAccountAddress,
-    isCreatingSmartAccount,
-    isWalletCompatible,
-    isMetaMask,
-    createSmartAccount,
-  } = useSmartAccount();
+  const { eoaAddress, isLoadingPermissionsWallet, isWalletCompatible, isMetaMask } =
+    useWalletPermissions();
   const {
     isRequestingFaucet,
     requestFaucet,
     canRequestFaucet,
     lastFaucetRequest,
     timeUntilNextRequest,
-  } = useUSDCBalance(smartAccountAddress ?? undefined);
+  } = useUSDCBalance(eoaAddress ?? undefined);
 
   // Derive selected payment option from state
   const selectedProductToken = useMemo(() => {
@@ -125,7 +120,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
     refetch: refetchSelectedToken,
     error: selectedTokenError,
   } = useTokenBalance({
-    userAddress: smartAccountAddress ?? undefined,
+    userAddress: eoaAddress ?? undefined,
     tokenAddress: selectedProductToken?.token_address as Address | undefined,
     enabled: !isSelectedTokenNative && !!selectedProductToken?.token_address,
   });
@@ -137,7 +132,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
     refetch: refetchNativeBalance,
     error: nativeBalanceError,
   } = useBalance({
-    address: smartAccountAddress ?? undefined,
+    address: eoaAddress ?? undefined,
     query: {
       enabled: isSelectedTokenNative,
     },
@@ -392,21 +387,18 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
     // Default: If no match found or wallet not connected, select the first option
     console.debug('[DEBUG ProductPaymentCard] Using default payment option (first one)');
     setSelectedOptionIndex(0);
-    setSelectedProductTokenId(product.product_tokens[0].product_token_id);
+    if (product.product_tokens && product.product_tokens.length > 0) {
+      setSelectedProductTokenId(product.product_tokens[0].product_token_id);
+    }
   }, [isConnected, connectedChainId, product.product_tokens]);
 
   // Step 4: Update Smart Account Explorer Link
-  const smartAccountExplorerLink = useMemo(() => {
+  const eoaExplorerLink = useMemo(() => {
     // This console log is for debugging the selectedPaymentOptionId value
     console.debug('[DEBUG ProductPaymentCard] Selected product token ID:', selectedProductTokenId);
 
-    return generateExplorerLink(
-      networks,
-      currentNetwork?.network.chain_id,
-      'address',
-      smartAccountAddress
-    );
-  }, [networks, currentNetwork, smartAccountAddress, selectedProductTokenId]);
+    return generateExplorerLink(networks, currentNetwork?.network.chain_id, 'address', eoaAddress);
+  }, [networks, currentNetwork, eoaAddress, selectedProductTokenId]);
 
   // Format the base product price (always in USD until extended)
   const formatPrice = () => {
@@ -456,7 +448,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
         setIsCopied(true);
         toast({
           title: 'Address Copied',
-          description: 'Smart account address copied to clipboard',
+          description: 'Wallet address copied to clipboard',
         });
         setTimeout(() => setIsCopied(false), 2000);
       })
@@ -480,8 +472,8 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
   };
 
   const handleRequestFaucet = async () => {
-    if (!smartAccountAddress) return;
-    await requestFaucet(smartAccountAddress);
+    if (!eoaAddress) return;
+    await requestFaucet(eoaAddress);
   };
 
   // Render logic
@@ -666,7 +658,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
               <div className="flex items-center space-x-2 rounded-md border p-4">
                 <ClientOnlyIcon icon={AlertTriangle} className="h-5 w-5 text-amber-500" />
                 <div className="text-sm">
-                  <p>MetaMask is required for smart account creation and delegation.</p>
+                  <p>MetaMask is required for EIP-7715 permissions.</p>
                   <p>Please connect with MetaMask to continue.</p>
                 </div>
               </div>
@@ -677,38 +669,26 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                 <ClientOnlyIcon icon={AlertTriangle} className="h-5 w-5 text-amber-500" />
                 <div className="text-sm">
                   <p>
-                    Your wallet does not support message signing, which is required for smart
-                    account creation and delegation.
+                    Your wallet may not support all features required for EIP-7715 permissions
+                    (e.g., message signing).
                   </p>
                   <p>This may happen with hardware wallets or certain wallet types.</p>
                 </div>
               </div>
             </>
-          ) : !smartAccountAddress && !isCreatingSmartAccount ? (
+          ) : isLoadingPermissionsWallet ? (
+            <div className="flex items-center justify-center space-x-2 py-2">
+              <span className="mr-2 h-4 w-4">
+                {isMounted && <ClientOnlyIcon icon={Loader2} className="animate-spin" />}
+              </span>
+              Loading Wallet Information...
+            </div>
+          ) : eoaAddress ? (
             <>
               <div className="space-y-4">
                 <div className="text-sm text-muted-foreground">
-                  A smart account is required to subscribe to the product.
-                </div>
-                <Button onClick={createSmartAccount} className="w-full py-6 text-base">
-                  Connect Smart Account
-                </Button>
-              </div>
-            </>
-          ) : isCreatingSmartAccount ? (
-            <>
-              <div className="flex items-center justify-center space-x-2 py-2">
-                <span className="mr-2 h-4 w-4">
-                  {isMounted && <ClientOnlyIcon icon={Loader2} className="animate-spin" />}
-                </span>
-                Creating Smart Account...
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="space-y-4">
-                <div className="text-sm text-muted-foreground">
-                  Your smart account has been created. You can now Subscribe to the product.
+                  Your wallet is connected. You can now grant permissions to subscribe to the
+                  product.
                 </div>
 
                 {/* Smart Account Address Display */}
@@ -720,7 +700,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                         variant="ghost"
                         size="icon"
                         className="h-6 w-6"
-                        onClick={() => copyToClipboard(smartAccountAddress || '')}
+                        onClick={() => copyToClipboard(eoaAddress || '')}
                       >
                         {isCopied ? (
                           <ClientOnlyIcon icon={Check} className="h-3 w-3 text-green-500" />
@@ -730,24 +710,20 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                       </Button>
 
                       <a
-                        href={smartAccountExplorerLink || '#'}
+                        href={eoaExplorerLink || '#'}
                         target="_blank"
                         rel="noopener noreferrer"
                         className={cn(
                           'inline-flex',
-                          !smartAccountExplorerLink && 'opacity-50 cursor-not-allowed'
+                          !eoaExplorerLink && 'opacity-50 cursor-not-allowed'
                         )}
-                        title={
-                          smartAccountExplorerLink
-                            ? 'View on explorer'
-                            : 'Explorer link unavailable'
-                        }
+                        title={eoaExplorerLink ? 'View on explorer' : 'Explorer link unavailable'}
                       >
                         <Button
                           variant="ghost"
                           size="icon"
                           className="h-6 w-6"
-                          disabled={!smartAccountExplorerLink}
+                          disabled={!eoaExplorerLink}
                         >
                           <ClientOnlyIcon icon={ExternalLink} className="h-3 w-3" />
                         </Button>
@@ -762,15 +738,15 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                             className="font-mono text-sm truncate max-w-[200px]"
                             suppressHydrationWarning
                           >
-                            {smartAccountAddress ? (
-                              formatAddress(smartAccountAddress)
+                            {eoaAddress ? (
+                              formatAddress(eoaAddress)
                             ) : (
                               <Skeleton className="h-5 w-40" />
                             )}
                           </span>
                         </TooltipTrigger>
                         <TooltipContent>
-                          <p suppressHydrationWarning>{smartAccountAddress || 'Loading...'}</p>
+                          <p suppressHydrationWarning>{eoaAddress || 'Loading...'}</p>
                         </TooltipContent>
                       </Tooltip>
                     </TooltipProvider>
@@ -851,7 +827,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                           size="sm"
                           className="w-full"
                           onClick={handleRequestFaucet}
-                          disabled={!smartAccountAddress}
+                          disabled={!eoaAddress}
                         >
                           Request Testnet USDC
                         </Button>
@@ -881,16 +857,20 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                 </div>
               </div>
             </>
+          ) : (
+            <div className="text-sm text-muted-foreground text-center py-4">
+              Please connect your MetaMask wallet to continue.
+            </div>
           )}
         </div>
       </CardContent>
       <CardFooter className="w-full flex flex-col items-center gap-2 pt-4">
         {/* === Action Button Logic === */}
-        {isConnected && smartAccountAddress && isCorrectNetwork && (
+        {isConnected && eoaAddress && isCorrectNetwork && (
           <>
             <DelegationButton
               disabled={
-                isCreatingSmartAccount ||
+                isLoadingPermissionsWallet ||
                 isSwitchingNetwork ||
                 isFetchingPrice ||
                 !!priceError ||
@@ -904,11 +884,13 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
               tokenAddress={selectedProductToken?.token_address as Address | undefined}
               tokenAmount={amountBigInt}
               tokenSymbol={selectedProductToken?.token_symbol}
+              productName={product.name}
+              productPrice={product.price}
             />
           </>
         )}
 
-        {isConnected && smartAccountAddress && !isCorrectNetwork && (
+        {isConnected && eoaAddress && !isCorrectNetwork && (
           <>
             <Button
               onClick={handleSwitchNetwork}
@@ -923,18 +905,6 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
               ) : (
                 `Switch to ${selectedProductToken?.network_name || 'Required Network'}`
               )}
-            </Button>
-          </>
-        )}
-
-        {isConnected && !smartAccountAddress && !isCreatingSmartAccount && (
-          <>
-            <Button
-              onClick={createSmartAccount}
-              className="w-full py-6 text-base"
-              disabled={!isWalletCompatible || !isMetaMask}
-            >
-              Connect Smart Account
             </Button>
           </>
         )}
