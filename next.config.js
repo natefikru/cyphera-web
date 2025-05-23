@@ -9,49 +9,37 @@ const nextConfig = {
   // Add standalone output configuration
   output: 'standalone',
   webpack: (config, { dev, isServer }) => {
-    // Add more detailed webpack configuration for development
     if (dev && !isServer) {
+      // Ensure only one instance of React
+      config.resolve.alias = {
+        ...config.resolve.alias,
+        react: require.resolve('react'),
+        'react-dom': require.resolve('react-dom'),
+      };
+
+      // Standard watch options
       config.watchOptions = {
         ...config.watchOptions,
         ignored: /node_modules/,
         aggregateTimeout: 200,
         poll: 500,
-        followSymlinks: true,
-      };
-
-      // Add more detailed stats output
-      config.stats = {
-        ...config.stats,
-        colors: true,
-        reasons: true,
-        errorDetails: true,
       };
     }
 
-    // Suppress specific deprecation warnings
+    // Suppress specific deprecation warnings (if still needed)
     config.ignoreWarnings = [
-      // Ignore punycode deprecation warning from whatwg-url
       { module: /node_modules\/punycode/ },
       { module: /node_modules\/whatwg-url/ },
-      { message: /\[DEP0040\]/ }, // Ignore specific punycode deprecation message
+      { message: /\[DEP0040\]/ },
     ];
 
-    // Exclude undici from being processed by Next.js
-    if (!isServer) {
-      config.resolve.alias = {
-        ...config.resolve.alias,
-        // Prevent bundling undici from firebase
-        undici: false,
-      };
-    }
-
-    // Add a rule to ignore the private class fields syntax in undici
+    // Handle undici issues
     config.module.rules.push({
       test: /node_modules\/undici\/.*\.js$/,
       use: 'null-loader',
     });
 
-    // Avoid importing certain modules on the client
+    // Client-side fallbacks
     if (!isServer) {
       config.resolve.fallback = {
         ...config.resolve.fallback,
@@ -59,6 +47,7 @@ const nextConfig = {
         net: false,
         tls: false,
         crypto: require.resolve('crypto-browserify'),
+        undici: false, // Prevent bundling undici from firebase on client
       };
     }
 
@@ -66,7 +55,7 @@ const nextConfig = {
   },
   // Enable React strict mode for better development experience
   reactStrictMode: true,
-  // Transpile the Circle SDK for browser compatibility
+  // Only transpile packages that genuinely need it for browser compatibility
   transpilePackages: ['@circle-fin/w3s-pw-web-sdk'],
 };
 

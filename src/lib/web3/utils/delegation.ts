@@ -34,9 +34,8 @@ export function createSalt(): Hex {
 
 /**
  * Creates and signs a delegation from a user's wallet or smart account
- * @param userAccount - The address of the user's wallet
+ * @param smartAccount - The MetaMask smart account to use for delegation
  * @param targetAddress - The address to delegate to (merchant wallet)
- * @param smartAccount - Optional smart account to use for delegation
  * @returns A promise that resolves to the signed delegation
  */
 export async function createAndSignDelegation(
@@ -56,8 +55,8 @@ export async function createAndSignDelegation(
 
     // Create a delegation with no caveats using the MetaMask delegation toolkit
     const delegation = createDelegation({
-      from: smartAccount.address, // The address to delegate to (Cyphera admin wallet address)
-      to: targetAddress, // The address to delegate from (subscriber's smart account address)
+      from: smartAccount.address, // The address to delegate from (subscriber's smart account address)
+      to: targetAddress, // The address to delegate to (Cyphera admin wallet address)
       caveats: [], // No caveats for this demo
     });
 
