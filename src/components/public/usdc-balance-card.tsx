@@ -2,7 +2,7 @@
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { useSmartAccount } from '@/lib/web3/hooks/useSmartAccount';
+import { useSmartAccount } from '@/lib/web3/hooks/useWalletPermissions';
 import { useUSDCBalance } from '@/lib/web3/hooks/useUSDCBalance';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';

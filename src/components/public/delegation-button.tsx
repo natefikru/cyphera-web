@@ -12,11 +12,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/use-toast';
-import { useSmartAccount } from '@/lib/web3/hooks/useSmartAccount';
+import { useSmartAccount } from '@/lib/web3/hooks/useWalletPermissions';
 import { createAndSignDelegation, formatDelegation } from '@/lib/web3/delegation/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useEnvConfig } from '@/components/env/client';
 import type { Address } from 'viem';
+// import type { PriceResponse } from '@/types/product'; // Removed as no longer used
 
 // Client-only icon component to prevent hydration mismatches
 function ClientOnlyIcon({ icon: Icon, ...props }: { icon: any; [key: string]: any }) {
@@ -40,6 +41,7 @@ interface DelegationButtonProps {
   tokenAddress?: Address | undefined;
   tokenAmount?: bigint | null;
   tokenSymbol?: string | undefined;
+  productName?: string;
 }
 
 // Get delegate address from env or API

@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 import { Loader2, AlertTriangle, Copy, Check, ExternalLink, RefreshCw } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { DelegationButton } from '@/components/public/delegation-button';
-import { useSmartAccount } from '@/lib/web3/hooks/useSmartAccount';
+import { useSmartAccount } from '@/lib/web3/hooks/useWalletPermissions';
 import { useTokenBalance } from '@/lib/web3/hooks/useTokenBalance';
 import dynamic from 'next/dynamic';
 import { Badge } from '@/components/ui/badge';
@@ -78,9 +78,13 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
   const {
     smartAccountAddress,
     isCreatingSmartAccount,
+    isSmartAccountDeployed,
+    isCheckingDeployment,
+    isDeployingSmartAccount,
     isWalletCompatible,
     isMetaMask,
     createSmartAccount,
+    deploySmartAccount,
   } = useSmartAccount();
   const {
     isRequestingFaucet,
@@ -708,13 +712,20 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
             <>
               <div className="space-y-4">
                 <div className="text-sm text-muted-foreground">
-                  Your smart account has been created. You can now Subscribe to the product.
+                  {isSmartAccountDeployed === null
+                    ? 'Checking smart account deployment status...'
+                    : isSmartAccountDeployed
+                      ? 'Your smart account is ready for subscriptions.'
+                      : 'Your smart account needs to be deployed before you can subscribe.'}
                 </div>
 
                 {/* Smart Account Address Display */}
                 <div className="rounded-md border bg-muted/50 p-4">
                   <div className="flex items-center justify-between mb-2">
-                    <div className="text-sm font-medium">Smart Account:</div>
+                    <div className="text-sm font-medium flex items-center gap-2">
+                      Smart Account Address:
+                      {isCheckingDeployment && <Loader2 className="h-3 w-3 animate-spin" />}
+                    </div>
                     <div className="flex items-center space-x-2">
                       <Button
                         variant="ghost"
@@ -775,110 +786,163 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
                       </Tooltip>
                     </TooltipProvider>
                   </div>
+
+                  {/* Deployment Status Badge */}
+                  {isSmartAccountDeployed !== null && (
+                    <div className="mt-2">
+                      <Badge
+                        variant={isSmartAccountDeployed ? 'default' : 'secondary'}
+                        className={cn(
+                          'text-xs',
+                          isSmartAccountDeployed
+                            ? 'bg-green-100 text-green-700 border-green-200'
+                            : 'bg-yellow-100 text-yellow-700 border-yellow-200'
+                        )}
+                      >
+                        {isSmartAccountDeployed ? 'Deployed' : 'Not Deployed'}
+                      </Badge>
+                    </div>
+                  )}
                 </div>
 
-                {/* Combined Balance Card */}
-                <div className="rounded-md border bg-muted/50 p-4 space-y-3">
-                  {/* --- Single Balance Display (Selected Token) --- */}
-                  {selectedProductToken ? (
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <div className="text-sm font-medium flex items-center">
-                          {/* Display symbol from selected option or hook data */}
-                          {(isSelectedTokenNative
-                            ? nativeBalanceData?.symbol
-                            : selectedTokenSymbol) ||
-                            selectedProductToken.token_symbol ||
-                            'Token'}{' '}
-                          Balance
-                        </div>
-                        {/* Conditional Refresh Button */}
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-6 w-6"
-                          onClick={() =>
-                            isSelectedTokenNative ? refetchNativeBalance() : refetchSelectedToken()
-                          }
-                          disabled={
-                            isSelectedTokenNative ? isLoadingNativeBalance : isLoadingSelectedToken
-                          }
-                          title={`Refresh ${selectedProductToken.token_symbol || 'Token'} balance`}
-                        >
-                          <ClientOnlyIcon
-                            icon={RefreshCw}
-                            className={`h-3 w-3 ${isSelectedTokenNative ? isLoadingNativeBalance : isLoadingSelectedToken ? 'animate-spin' : ''}`}
-                          />
-                        </Button>
+                {/* Deployment Button (only show if not deployed) */}
+                {isSmartAccountDeployed === false && (
+                  <div className="space-y-2">
+                    <div className="p-3 text-sm border rounded-md border-blue-500 bg-blue-50 text-blue-700">
+                      <div className="font-medium mb-1">Deployment Required</div>
+                      <div>
+                        Your smart account needs to be deployed on the blockchain before you can use
+                        it for subscriptions.
                       </div>
-                      {/* Conditional Error Display */}
-                      {(isSelectedTokenNative ? nativeBalanceError : selectedTokenError) ? (
-                        <div className="text-xs text-red-500">Error loading balance</div>
+                    </div>
+                    <Button
+                      onClick={deploySmartAccount}
+                      disabled={isDeployingSmartAccount}
+                      className="w-full"
+                      variant="outline"
+                    >
+                      {isDeployingSmartAccount ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Deploying Smart Account...
+                        </>
                       ) : (
-                        /* Conditional Loading/Balance Display */
-                        <div className="text-lg font-semibold" suppressHydrationWarning>
-                          {(
-                            isSelectedTokenNative ? isLoadingNativeBalance : isLoadingSelectedToken
-                          ) ? (
-                            <Skeleton className="h-6 w-24" />
-                          ) : (
-                            // Display formatted balance from the correct hook
-                            `${isSelectedTokenNative ? nativeBalanceData?.formatted : selectedTokenBalance} ${isSelectedTokenNative ? nativeBalanceData?.symbol : selectedTokenSymbol || selectedProductToken.token_symbol || 'Tokens'}`
-                          )}
-                        </div>
+                        'Deploy Smart Account'
                       )}
-                    </div>
-                  ) : (
-                    // Optional: Placeholder if no option is selected yet
-                    <div className="text-sm text-muted-foreground text-center h-[60px] flex items-center justify-center">
-                      Select a payment option to view balance
-                    </div>
-                  )}
-                  {/* --- END Single Balance Display --- */}
+                    </Button>
+                  </div>
+                )}
 
-                  <Separator />
-
-                  {/* Conditional Faucet Logic (already correct) */}
-                  {selectedProductToken && selectedProductToken.token_symbol === 'USDC' && (
-                    <div>
-                      {isRequestingFaucet ? (
-                        <Button size="sm" className="w-full" disabled={true}>
-                          <ClientOnlyIcon icon={Loader2} className="mr-2 h-3 w-3 animate-spin" />
-                          Requesting USDC...
-                        </Button>
-                      ) : canRequestFaucet ? (
-                        <Button
-                          size="sm"
-                          className="w-full"
-                          onClick={handleRequestFaucet}
-                          disabled={!smartAccountAddress}
-                        >
-                          Request Testnet USDC
-                        </Button>
-                      ) : null}{' '}
-                      {/* Optionally show nothing if cannot request */}
-                      {/* Keep timer display logic */}
-                      {lastFaucetRequest && (
-                        <div
-                          className="text-xs text-muted-foreground text-center mt-2"
-                          suppressHydrationWarning
-                        >
-                          {!canRequestFaucet && timeUntilNextRequest ? (
-                            <>
-                              Available again in{' '}
-                              <span suppressHydrationWarning>{formatTimeRemaining()}</span>
-                            </>
-                          ) : (
-                            <>
-                              Last request:{' '}
-                              {formatDistanceToNow(lastFaucetRequest, { addSuffix: true })}
-                            </>
-                          )}
+                {/* Combined Balance Card - only show if deployed */}
+                {isSmartAccountDeployed && (
+                  <div className="rounded-md border bg-muted/50 p-4 space-y-3">
+                    {/* --- Single Balance Display (Selected Token) --- */}
+                    {selectedProductToken ? (
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <div className="text-sm font-medium flex items-center">
+                            {/* Display symbol from selected option or hook data */}
+                            {(isSelectedTokenNative
+                              ? nativeBalanceData?.symbol
+                              : selectedTokenSymbol) ||
+                              selectedProductToken.token_symbol ||
+                              'Token'}{' '}
+                            Balance
+                          </div>
+                          {/* Conditional Refresh Button */}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6"
+                            onClick={() =>
+                              isSelectedTokenNative
+                                ? refetchNativeBalance()
+                                : refetchSelectedToken()
+                            }
+                            disabled={
+                              isSelectedTokenNative
+                                ? isLoadingNativeBalance
+                                : isLoadingSelectedToken
+                            }
+                            title={`Refresh ${selectedProductToken.token_symbol || 'Token'} balance`}
+                          >
+                            <ClientOnlyIcon
+                              icon={RefreshCw}
+                              className={`h-3 w-3 ${isSelectedTokenNative ? isLoadingNativeBalance : isLoadingSelectedToken ? 'animate-spin' : ''}`}
+                            />
+                          </Button>
                         </div>
-                      )}
-                    </div>
-                  )}
-                </div>
+                        {/* Conditional Error Display */}
+                        {(isSelectedTokenNative ? nativeBalanceError : selectedTokenError) ? (
+                          <div className="text-xs text-red-500">Error loading balance</div>
+                        ) : (
+                          /* Conditional Loading/Balance Display */
+                          <div className="text-lg font-semibold" suppressHydrationWarning>
+                            {(
+                              isSelectedTokenNative
+                                ? isLoadingNativeBalance
+                                : isLoadingSelectedToken
+                            ) ? (
+                              <Skeleton className="h-6 w-24" />
+                            ) : (
+                              // Display formatted balance from the correct hook
+                              `${isSelectedTokenNative ? nativeBalanceData?.formatted : selectedTokenBalance} ${isSelectedTokenNative ? nativeBalanceData?.symbol : selectedTokenSymbol || selectedProductToken.token_symbol || 'Tokens'}`
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      // Optional: Placeholder if no option is selected yet
+                      <div className="text-sm text-muted-foreground text-center h-[60px] flex items-center justify-center">
+                        Select a payment option to view balance
+                      </div>
+                    )}
+                    {/* --- END Single Balance Display --- */}
+
+                    <Separator />
+
+                    {/* Conditional Faucet Logic (already correct) */}
+                    {selectedProductToken && selectedProductToken.token_symbol === 'USDC' && (
+                      <div>
+                        {isRequestingFaucet ? (
+                          <Button size="sm" className="w-full" disabled={true}>
+                            <ClientOnlyIcon icon={Loader2} className="mr-2 h-3 w-3 animate-spin" />
+                            Requesting USDC...
+                          </Button>
+                        ) : canRequestFaucet ? (
+                          <Button
+                            size="sm"
+                            className="w-full"
+                            onClick={handleRequestFaucet}
+                            disabled={!smartAccountAddress}
+                          >
+                            Request Testnet USDC
+                          </Button>
+                        ) : null}{' '}
+                        {/* Optionally show nothing if cannot request */}
+                        {/* Keep timer display logic */}
+                        {lastFaucetRequest && (
+                          <div
+                            className="text-xs text-muted-foreground text-center mt-2"
+                            suppressHydrationWarning
+                          >
+                            {!canRequestFaucet && timeUntilNextRequest ? (
+                              <>
+                                Available again in{' '}
+                                <span suppressHydrationWarning>{formatTimeRemaining()}</span>
+                              </>
+                            ) : (
+                              <>
+                                Last request:{' '}
+                                {formatDistanceToNow(lastFaucetRequest, { addSuffix: true })}
+                              </>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </>
           )}
@@ -886,11 +950,12 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
       </CardContent>
       <CardFooter className="w-full flex flex-col items-center gap-2 pt-4">
         {/* === Action Button Logic === */}
-        {isConnected && smartAccountAddress && isCorrectNetwork && (
+        {isConnected && smartAccountAddress && isCorrectNetwork && isSmartAccountDeployed && (
           <>
             <DelegationButton
               disabled={
                 isCreatingSmartAccount ||
+                isDeployingSmartAccount ||
                 isSwitchingNetwork ||
                 isFetchingPrice ||
                 !!priceError ||
@@ -904,6 +969,7 @@ export function ProductPaymentCard({ product }: ProductPaymentCardProps) {
               tokenAddress={selectedProductToken?.token_address as Address | undefined}
               tokenAmount={amountBigInt}
               tokenSymbol={selectedProductToken?.token_symbol}
+              productName={product.name}
             />
           </>
         )}

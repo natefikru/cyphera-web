@@ -1,0 +1,171 @@
+diff --git a/node_modules/permissionless/actions/pimlico.ts b/node_modules/permissionless/actions/pimlico.ts
+index 0909000..57a7a33 100644
+--- a/node_modules/permissionless/actions/pimlico.ts
++++ b/node_modules/permissionless/actions/pimlico.ts
+@@ -2,34 +2,34 @@ import {
+     type GetTokenQuotesParameters,
+     type GetTokenQuotesReturnType,
+     getTokenQuotes
+-} from "./pimlico/getTokenQuotes.js"
++} from "./pimlico/getTokenQuotes.ts"
+ import {
+     type GetUserOperationGasPriceReturnType,
+     getUserOperationGasPrice
+-} from "./pimlico/getUserOperationGasPrice.js"
++} from "./pimlico/getUserOperationGasPrice.ts"
+ import {
+     type GetUserOperationStatusParameters,
+     type GetUserOperationStatusReturnType,
+     getUserOperationStatus
+-} from "./pimlico/getUserOperationStatus.js"
++} from "./pimlico/getUserOperationStatus.ts"
+ import {
+     type SendCompressedUserOperationParameters,
+     sendCompressedUserOperation
+-} from "./pimlico/sendCompressedUserOperation.js"
++} from "./pimlico/sendCompressedUserOperation.ts"
+ import {
+     type PimlicoSponsorUserOperationParameters,
+     type SponsorUserOperationReturnType,
+     sponsorUserOperation
+-} from "./pimlico/sponsorUserOperation.js"
++} from "./pimlico/sponsorUserOperation.ts"
+ 
+-import type { PimlicoActions } from "../clients/decorators/pimlico.js"
+-import { pimlicoActions } from "../clients/decorators/pimlico.js"
++import type { PimlicoActions } from "../clients/decorators/pimlico.ts"
++import { pimlicoActions } from "../clients/decorators/pimlico.ts"
+ 
+ import {
+     type ValidateSponsorshipPolicies,
+     type ValidateSponsorshipPoliciesParameters,
+     validateSponsorshipPolicies
+-} from "./pimlico/validateSponsorshipPolicies.js"
++} from "./pimlico/validateSponsorshipPolicies.ts"
+ 
+ export type {
+     GetUserOperationGasPriceReturnType,
+diff --git a/node_modules/permissionless/actions/pimlico/getTokenQuotes.ts b/node_modules/permissionless/actions/pimlico/getTokenQuotes.ts
+index d336415..352890b 100644
+--- a/node_modules/permissionless/actions/pimlico/getTokenQuotes.ts
++++ b/node_modules/permissionless/actions/pimlico/getTokenQuotes.ts
+@@ -9,7 +9,7 @@ import {
+     hexToBigInt,
+     numberToHex
+ } from "viem"
+-import type { PimlicoRpcSchema } from "../../types/pimlico.js"
++import type { PimlicoRpcSchema } from "../../types/pimlico.ts"
+ 
+ export type GetTokenQuotesParameters<
+     TChain extends Chain | undefined,
+diff --git a/node_modules/permissionless/actions/pimlico/getUserOperationGasPrice.ts b/node_modules/permissionless/actions/pimlico/getUserOperationGasPrice.ts
+index 2f2334a..1440952 100644
+--- a/node_modules/permissionless/actions/pimlico/getUserOperationGasPrice.ts
++++ b/node_modules/permissionless/actions/pimlico/getUserOperationGasPrice.ts
+@@ -1,5 +1,5 @@
+ import type { Account, Chain, Client, Transport } from "viem"
+-import type { PimlicoRpcSchema } from "../../types/pimlico.js"
++import type { PimlicoRpcSchema } from "../../types/pimlico.ts"
+ 
+ export type GetUserOperationGasPriceReturnType = {
+     slow: {
+diff --git a/node_modules/permissionless/actions/pimlico/getUserOperationStatus.ts b/node_modules/permissionless/actions/pimlico/getUserOperationStatus.ts
+index 0ecd31c..4ae6d0d 100644
+--- a/node_modules/permissionless/actions/pimlico/getUserOperationStatus.ts
++++ b/node_modules/permissionless/actions/pimlico/getUserOperationStatus.ts
+@@ -2,7 +2,7 @@ import type { Account, Chain, Client, Hash, Transport } from "viem"
+ import type {
+     PimlicoRpcSchema,
+     PimlicoUserOperationStatus
+-} from "../../types/pimlico.js"
++} from "../../types/pimlico.ts"
+ 
+ export type GetUserOperationStatusParameters = {
+     hash: Hash
+diff --git a/node_modules/permissionless/actions/pimlico/sendCompressedUserOperation.ts b/node_modules/permissionless/actions/pimlico/sendCompressedUserOperation.ts
+index 439f6cc..229a771 100644
+--- a/node_modules/permissionless/actions/pimlico/sendCompressedUserOperation.ts
++++ b/node_modules/permissionless/actions/pimlico/sendCompressedUserOperation.ts
+@@ -7,7 +7,7 @@ import type {
+     Hex,
+     Transport
+ } from "viem"
+-import type { PimlicoRpcSchema } from "../../types/pimlico.js"
++import type { PimlicoRpcSchema } from "../../types/pimlico.ts"
+ 
+ export type SendCompressedUserOperationParameters = {
+     compressedUserOperation: Hex
+diff --git a/node_modules/permissionless/actions/pimlico/sponsorUserOperation.ts b/node_modules/permissionless/actions/pimlico/sponsorUserOperation.ts
+index 3bf78cf..d9ea618 100644
+--- a/node_modules/permissionless/actions/pimlico/sponsorUserOperation.ts
++++ b/node_modules/permissionless/actions/pimlico/sponsorUserOperation.ts
+@@ -9,8 +9,8 @@ import type {
+     Transport
+ } from "viem"
+ import type { UserOperation } from "viem/account-abstraction"
+-import type { PimlicoRpcSchema } from "../../types/pimlico.js"
+-import { deepHexlify } from "../../utils/deepHexlify.js"
++import type { PimlicoRpcSchema } from "../../types/pimlico.ts"
++import { deepHexlify } from "../../utils/deepHexlify.ts"
+ 
+ type PaymasterContext = {
+     sponsorshipPolicyId?: string
+diff --git a/node_modules/permissionless/actions/pimlico/validateSponsorshipPolicies.ts b/node_modules/permissionless/actions/pimlico/validateSponsorshipPolicies.ts
+index 4fd53ef..6c60003 100644
+--- a/node_modules/permissionless/actions/pimlico/validateSponsorshipPolicies.ts
++++ b/node_modules/permissionless/actions/pimlico/validateSponsorshipPolicies.ts
+@@ -1,7 +1,7 @@
+ import type { Account, Address, Chain, Client, Transport } from "viem"
+ import type { UserOperation } from "viem/account-abstraction"
+-import type { PimlicoRpcSchema } from "../../types/pimlico.js"
+-import { deepHexlify } from "../../utils/deepHexlify.js"
++import type { PimlicoRpcSchema } from "../../types/pimlico.ts"
++import { deepHexlify } from "../../utils/deepHexlify.ts"
+ 
+ export type ValidateSponsorshipPoliciesParameters = {
+     userOperation: UserOperation
+diff --git a/node_modules/permissionless/clients/decorators/pimlico.ts b/node_modules/permissionless/clients/decorators/pimlico.ts
+index cdaa5d6..38b6de7 100644
+--- a/node_modules/permissionless/clients/decorators/pimlico.ts
++++ b/node_modules/permissionless/clients/decorators/pimlico.ts
+@@ -8,21 +8,21 @@ import {
+     getTokenQuotes,
+     sendCompressedUserOperation,
+     validateSponsorshipPolicies
+-} from "../../actions/pimlico.js"
++} from "../../actions/pimlico.ts"
+ import {
+     type GetUserOperationGasPriceReturnType,
+     getUserOperationGasPrice
+-} from "../../actions/pimlico/getUserOperationGasPrice.js"
++} from "../../actions/pimlico/getUserOperationGasPrice.ts"
+ import {
+     type GetUserOperationStatusParameters,
+     type GetUserOperationStatusReturnType,
+     getUserOperationStatus
+-} from "../../actions/pimlico/getUserOperationStatus.js"
++} from "../../actions/pimlico/getUserOperationStatus.ts"
+ import {
+     type PimlicoSponsorUserOperationParameters,
+     type SponsorUserOperationReturnType,
+     sponsorUserOperation
+-} from "../../actions/pimlico/sponsorUserOperation.js"
++} from "../../actions/pimlico/sponsorUserOperation.ts"
+ 
+ export type PimlicoActions<
+     TChain extends Chain | undefined,
+diff --git a/node_modules/permissionless/clients/pimlico.ts b/node_modules/permissionless/clients/pimlico.ts
+index 5f41552..6b13d57 100644
+--- a/node_modules/permissionless/clients/pimlico.ts
++++ b/node_modules/permissionless/clients/pimlico.ts
+@@ -17,8 +17,8 @@ import {
+     entryPoint07Address,
+     paymasterActions
+ } from "viem/account-abstraction"
+-import type { PimlicoRpcSchema } from "../types/pimlico.js"
+-import { type PimlicoActions, pimlicoActions } from "./decorators/pimlico.js"
++import type { PimlicoRpcSchema } from "../types/pimlico.ts"
++import { type PimlicoActions, pimlicoActions } from "./decorators/pimlico.ts"
+ 
+ export type PimlicoClient<
+     entryPointVersion extends "0.6" | "0.7" = "0.7" | "0.6",
