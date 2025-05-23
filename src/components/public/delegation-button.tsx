@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/use-toast';
 import { useSmartAccount } from '@/lib/web3/hooks/useWalletPermissions';
-import { createAndSignDelegation, formatDelegation } from '@/lib/web3/delegation/utils';
+import { createAndSignDelegation, formatDelegation } from '@/lib/web3/utils/delegation';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useEnvConfig } from '@/components/env/client';
 import type { Address } from 'viem';
