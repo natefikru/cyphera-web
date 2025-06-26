@@ -1,30 +1,37 @@
-import type { CypheraUser, CypheraSupabaseUser } from '@/types/supabase';
+import type { UserResponse } from '@/types/user';
 
 /**
- * Type guard to check if a user has all required account information
- * @param user - The user object to check
- * @returns A boolean indicating if the user has all required fields
+ * Web3Auth user type guard
  */
-export function hasRequiredAccountInfo(user: CypheraUser | null): boolean {
-  if (!user) return false;
-  return !!(user.user_id && user.account_id && user.workspace_id);
+export function isWeb3AuthUser(user: any): user is UserResponse {
+  return (
+    user &&
+    typeof user.id === 'string' &&
+    typeof user.email === 'string' &&
+    typeof user.email_verified === 'boolean'
+  );
 }
 
 /**
- * Convert a CypheraUser to a CypheraSupabaseUser if it has all required fields
- * @param user - The user object to convert
- * @returns The converted user object or null if missing required fields
+ * Check if user has required properties for the application
  */
-export function asRequiredUser(user: CypheraUser | null): Partial<CypheraSupabaseUser> | null {
-  if (!hasRequiredAccountInfo(user) || !user) return null;
+export function isValidUser(user: UserResponse | null): user is UserResponse {
+  if (!user) return false;
 
-  return {
-    ...user,
-    user_id: user.user_id as string,
-    account_id: user.account_id as string,
-    workspace_id: user.workspace_id as string,
-    access_token: user.access_token || '',
-  };
+  return (
+    typeof user.id === 'string' && typeof user.email === 'string' && user.email_verified === true
+  );
+}
+
+/**
+ * Convert a user to a required format if it has all necessary fields
+ */
+export function asRequiredUser(user: UserResponse | null): UserResponse | null {
+  if (!user || !isValidUser(user)) {
+    return null;
+  }
+
+  return user;
 }
 
 /**
@@ -32,14 +39,17 @@ export function asRequiredUser(user: CypheraUser | null): Partial<CypheraSupabas
  * @param user - The user object to extract from
  * @returns An object with account information
  */
-export function getAccountInfo(user: CypheraUser | null) {
+export function getAccountInfo(user: UserResponse | null) {
   if (!user) return null;
 
   return {
-    userId: user.user_id,
-    accountId: user.account_id,
-    workspaceId: user.workspace_id,
+    userId: user.id,
+    web3authId: user.web3auth_id,
     email: user.email,
-    fullName: user.user_metadata?.full_name,
+    displayName: user.display_name,
+    firstName: user.first_name,
+    lastName: user.last_name,
+    pictureUrl: user.picture_url,
+    emailVerified: user.email_verified,
   };
 }

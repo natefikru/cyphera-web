@@ -1,8 +1,5 @@
-import { getAPIContext } from '@/lib/cyphera-api/server-api';
-import { requireAuth } from '@/lib/auth/require-auth';
-import type { AccountOnboardingRequest, AccountMessageResponse } from '@/types/account';
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { requireAuth } from '@/lib/auth/require-auth';
 
 /**
  * POST /api/accounts/onboard
@@ -10,28 +7,26 @@ import { createClient } from '@/lib/supabase/server';
  */
 export async function POST(request: NextRequest) {
   try {
-    const supabase = createClient();
-    await requireAuth();
+    // Use Web3Auth authentication instead of Supabase
+    const user = await requireAuth();
 
-    const { api, userContext } = await getAPIContext();
+    const body = await request.json();
+    const { companyName, companyWebsite } = body;
 
-    const body = (await request.json()) as AccountOnboardingRequest;
+    if (!companyName) {
+      return NextResponse.json({ error: 'Company name is required' }, { status: 400 });
+    }
 
-    const accountMessage: AccountMessageResponse = await api.accounts.onboardAccount(userContext, {
-      ...body,
-      finished_onboarding: true,
+    // TODO: Update user's onboarding status via Cyphera API
+    // This will need to be updated when the UsersAPI is migrated to Web3Auth
+    console.log('Onboarding completed for user:', user.id, { companyName, companyWebsite });
+
+    return NextResponse.json({
+      success: true,
+      message: 'Onboarding completed successfully',
     });
-
-    await supabase.auth.updateUser({
-      data: {
-        finished_onboarding: true,
-      },
-    });
-
-    return NextResponse.json(accountMessage);
   } catch (error) {
-    console.error('API Route Error - Onboard Account:', error);
-    const message = error instanceof Error ? error.message : 'Failed to onboard account';
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error('Onboarding failed:', error);
+    return NextResponse.json({ error: 'Failed to complete onboarding' }, { status: 500 });
   }
 }

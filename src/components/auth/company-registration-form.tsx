@@ -17,7 +17,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useToast } from '@/components/ui/use-toast';
-import type { CypheraUser } from '@/types/supabase';
+import type { UserResponse } from '@/types/user';
 
 const formSchema = z.object({
   business_name: z.string().min(2, 'Business name must be at least 2 characters'),
@@ -31,7 +31,7 @@ type FormData = z.infer<typeof formSchema>;
 
 // Create an interface that ensures user has required properties
 interface CompanyRegistrationFormProps {
-  user: CypheraUser & {
+  user: UserResponse & {
     user_id: string;
     account_id: string;
     workspace_id: string;

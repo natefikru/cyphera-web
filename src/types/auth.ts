@@ -1,14 +1,21 @@
-import { User } from '@supabase/supabase-js';
-
-export interface ExtendedUser extends User {
-  email_verified: boolean;
+/**
+ * Web3Auth user session type
+ */
+export interface Web3AuthUser {
+  id: string;
+  email: string;
+  name?: string;
+  picture?: string;
+  emailVerified: boolean;
 }
 
-export type CypheraSupabaseUser = User & {
-  access_token: string;
+/**
+ * Cyphera Web3Auth user with additional metadata
+ */
+export interface CypheraWeb3AuthUser extends Web3AuthUser {
+  user_id: string;
   account_id: string;
   workspace_id: string;
-  user_id: string;
-  user_metadata: Record<string, any>;
-  app_metadata: Record<string, any>;
-}; 
+  finished_onboarding?: boolean;
+  access_token?: string;
+}

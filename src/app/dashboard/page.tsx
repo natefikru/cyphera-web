@@ -1,22 +1,50 @@
-import { redirect } from 'next/navigation';
+'use client';
+
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { MainSidebar } from '@/components/layout/main-sidebar';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertCircle } from 'lucide-react';
-import { createClient } from '@/lib/supabase/server';
+import { useWeb3AuthConnect, useWeb3AuthUser } from '@web3auth/modal/react';
+import { Web3AuthStatus } from '@/components/auth/web3auth-status';
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 
-export default async function DashboardPage() {
-  const supabase = createClient();
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-  if (!user || userError) {
-    redirect('/');
+export default function DashboardPage() {
+  const { isConnected, loading: connectLoading } = useWeb3AuthConnect();
+  const { userInfo: user } = useWeb3AuthUser();
+  const isLoading = connectLoading;
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!isLoading && !isConnected) {
+      router.push('/');
+    }
+  }, [isConnected, isLoading, router]);
+
+  if (isLoading) {
+    return (
+      <div className="flex h-screen bg-white dark:bg-neutral-900">
+        <MainSidebar />
+        <main className="flex-1 overflow-y-auto">
+          <div className="container mx-auto p-8 space-y-6">
+            <div className="flex items-center justify-center h-64">
+              <div className="flex items-center space-x-2">
+                <AlertCircle className="h-4 w-4 animate-spin" />
+                <span>Loading dashboard...</span>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
   }
 
-  const accountName = user.user_metadata?.full_name || user.email || 'User';
-  const authenticated = !!user.aud;
+  if (!isConnected) {
+    return null; // Will redirect to home
+  }
+
+  const accountName = user?.name || user?.email || 'Web3Auth User';
+  const authenticated = isConnected;
 
   return (
     <div className="flex h-screen bg-white dark:bg-neutral-900">
@@ -46,28 +74,24 @@ export default async function DashboardPage() {
             </CardContent>
           </Card>
 
+          {/* Web3Auth Status Component */}
+          <div className="w-full max-w-4xl mx-auto">
+            <Web3AuthStatus />
+          </div>
+
           <Card className="w-full max-w-4xl mx-auto">
             <CardHeader>
-              <CardTitle className="text-xl font-bold">Session Information</CardTitle>
+              <CardTitle className="text-xl font-bold">Web3Auth User Information</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="bg-slate-50 dark:bg-slate-900 rounded-lg p-4 overflow-x-auto">
                 <pre className="text-sm whitespace-pre-wrap break-words">
                   {JSON.stringify(
                     {
-                      user: {
-                        id: user.id,
-                        email: user.email,
-                        ...(authenticated
-                          ? {
-                              user_id: user.user_metadata?.user_id,
-                              account_id: user.user_metadata?.account_id,
-                              workspace_id: user.user_metadata?.workspace_id,
-                            }
-                          : {
-                              status: 'Account setup incomplete',
-                            }),
-                      },
+                      user: user || null,
+                      authenticated,
+                      timestamp: new Date().toISOString(),
+                      status: authenticated ? 'Connected to Web3Auth' : 'Not connected',
                     },
                     null,
                     2

@@ -7,24 +7,24 @@ import type { UserResponse } from '@/types/user';
  */
 export class UsersAPI extends CypheraAPI {
   /**
-   * Gets user information by Supabase ID
+   * Gets user information by Web3Auth ID
    * @param context - The user request context (token, IDs)
-   * @param supabaseId - The Supabase ID of the user
+   * @param web3authId - The Web3Auth ID of the user
    * @returns Promise with the user response
    * @throws Error if the request fails
    */
-  async getUserBySupabaseId(
+  async getUserByWeb3AuthId(
     context: UserRequestContext,
-    supabaseId: string
+    web3authId: string
   ): Promise<UserResponse> {
     try {
-      const response = await fetch(`${this.baseUrl}/users/supabase/${supabaseId}`, {
+      const response = await fetch(`${this.baseUrl}/users/web3auth/${web3authId}`, {
         method: 'GET',
         headers: this.getHeaders(context),
       });
       return await this.handleResponse<UserResponse>(response);
     } catch (error) {
-      console.error('User info fetch by Supabase ID failed:', error);
+      console.error('User info fetch by Web3Auth ID failed:', error);
       throw error;
     }
   }

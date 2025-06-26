@@ -1,60 +1,61 @@
 import { cookies } from 'next/headers';
-import { createClient } from '@/lib/supabase/server';
-import type { Session } from '@supabase/auth-helpers-nextjs';
-import type { PostgrestSingleResponse } from '@supabase/supabase-js';
-import type { CypheraUser } from '@/types/supabase';
 
-/**
- * Extended Session type with our custom user properties
- */
-export interface CypheraSession extends Omit<Session, 'user'> {
-  user: CypheraUser;
+export interface Web3AuthSession {
+  token: string;
+  user: {
+    id: string;
+    email: string;
+    name?: string;
+    picture?: string;
+  };
+  expiresAt: number;
 }
 
 /**
- * Gets the session from the server context
- * For use only in server components, server actions, and API routes
+ * Get the current Web3Auth session
  */
-export async function getSession(): Promise<CypheraSession | null> {
-  cookies(); // Ensures cookies are accessed in server context
-  const supabase = createClient();
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
+export async function getSession(): Promise<Web3AuthSession | null> {
+  const cookieStore = cookies();
 
-  if (!session) return null;
+  // Get the Web3Auth token from cookies
+  const token = cookieStore.get('web3auth_token')?.value;
 
-  // Cast to our extended type that includes the metadata fields
-  return session as unknown as CypheraSession;
+  if (!token) {
+    return null;
+  }
+
+  // TODO: Validate and decode the Web3Auth JWT token
+  // This is a placeholder until Web3Auth JWT validation is implemented
+  try {
+    // Decode the JWT payload (this is just a placeholder)
+    const payload = JSON.parse(atob(token.split('.')[1]));
+
+    return {
+      token,
+      user: {
+        id: payload.sub || 'web3auth-user',
+        email: payload.email || 'user@example.com',
+        name: payload.name,
+        picture: payload.picture,
+      },
+      expiresAt: payload.exp * 1000, // Convert to milliseconds
+    };
+  } catch (error) {
+    console.error('Failed to decode Web3Auth token:', error);
+    return null;
+  }
 }
 
 /**
- * Gets the current user from the server context
- * For use only in server components, server actions, and API routes
+ * Check if the user is authenticated
  */
-export async function getUser(): Promise<CypheraUser | null> {
+export async function isAuthenticated(): Promise<boolean> {
   const session = await getSession();
-  return session?.user ?? null;
-}
 
-/**
- * Gets the user profiles from the server context
- * For use only in server components, server actions, and API routes
- */
-export async function getUserProfileById(userId: string): Promise<PostgrestSingleResponse<any>> {
-  const supabase = createClient();
+  if (!session) {
+    return false;
+  }
 
-  return supabase.from('profiles').select('*').eq('id', userId).single();
-}
-
-/**
- * Gets the current user profiles from the server context
- * For use only in server components, server actions, and API routes
- */
-export async function getCurrentUserProfile(): Promise<any | null> {
-  const user = await getUser();
-  if (!user) return null;
-
-  const { data } = await getUserProfileById(user.id);
-  return data;
+  // Check if token is expired
+  return Date.now() < session.expiresAt;
 }

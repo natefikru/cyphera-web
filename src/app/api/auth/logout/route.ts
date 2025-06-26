@@ -1,22 +1,18 @@
-import { createClient } from '@/lib/supabase/server';
-import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
 
-export async function GET(request: Request) {
-  const cookieStore = cookies();
-  const supabase = createClient();
+export async function POST() {
+  try {
+    // Clear Web3Auth session cookies
+    const cookieStore = cookies();
 
-  // Perform the sign out
-  await supabase.auth.signOut();
+    // Clear any Web3Auth related cookies
+    cookieStore.delete('web3auth_token');
+    cookieStore.delete('web3auth_session');
 
-  // Clear all cookies
-  for (const cookie of cookieStore.getAll()) {
-    cookieStore.delete(cookie.name);
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error('Logout failed:', error);
+    return NextResponse.json({ error: 'Failed to logout' }, { status: 500 });
   }
-
-  // Get the base URL from the request
-  const baseURL = new URL(request.url).origin;
-
-  // Redirect to the root page
-  return NextResponse.redirect(new URL('/', baseURL));
 }

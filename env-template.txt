@@ -1,0 +1,30 @@
+# Web3Auth Configuration
+# Get your Client ID from: https://dashboard.web3auth.io/
+NEXT_PUBLIC_WEB3AUTH_CLIENT_ID=your_web3auth_client_id_here
+
+# Web3Auth Network (optional - defaults to SAPPHIRE_DEVNET)
+NEXT_PUBLIC_WEB3AUTH_NETWORK=sapphire_devnet
+
+# Cyphera API Configuration (if you have a backend)
+NEXT_PUBLIC_CYPHERA_API_URL=http://localhost:8000
+CYPHERA_API_KEY=your_api_key_here
+
+# Circle SDK Configuration (for wallet functionality)
+NEXT_PUBLIC_CIRCLE_APP_ID=your_circle_app_id
+NEXT_PUBLIC_CIRCLE_ENVIRONMENT=sandbox
+
+# Other configurations
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+NEXT_PUBLIC_VERCEL_URL=
+
+# Pimlico API (for Smart Accounts)
+NEXT_PUBLIC_PIMLICO_API_KEY=your_pimlico_api_key
+
+# Infura API (for Web3 RPC)
+NEXT_PUBLIC_INFURA_API_KEY=your_infura_api_key
+
+# Google Maps (if using maps)
+NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=your_google_maps_api_key
+
+# Delegate Address (for delegation functionality)
+NEXT_PUBLIC_DELEGATE_ADDRESS=your_delegate_address 
