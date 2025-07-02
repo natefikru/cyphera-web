@@ -13,7 +13,7 @@ export class PublicAPI extends CypheraAPI {
    */
   async getPublicProductByPriceId(priceId: string): Promise<PublicProductResponse> {
     try {
-      const response = await fetch(`${this.baseUrl}/admin/public/prices/${priceId}`, {
+      const response = await fetch(`${this.baseUrl}/admin/prices/${priceId}`, {
         method: 'GET',
         headers: this.getPublicHeaders(),
         cache: 'no-store',

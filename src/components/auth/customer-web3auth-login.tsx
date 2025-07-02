@@ -126,19 +126,21 @@ function CustomerWeb3AuthLoginClient({ redirectTo, autoConnect = false, onSucces
         userName: userInfo?.name,
       });
       
-      // Create wallet data for customer
+      // Create wallet data for customer - Web3Auth automatically provides smart accounts
+      // when accountAbstractionConfig is configured in the Web3AuthProvider
       const walletData: CreateWalletRequest = {
         wallet_address: walletAddress,
-        wallet_type: "web3auth",
+        wallet_type: "web3auth_smart_account", // Indicate this is a smart account
         network_type: "evm",
-        nickname: "Customer Crypto Wallet",
+        nickname: "Customer Smart Account Wallet",
         is_primary: true,
         verified: true,
       };
 
-      console.log('🔐 Customer signing in with Web3Auth wallet:', {
+      console.log('🔐 Customer signing in with Web3Auth Smart Account:', {
         address: walletAddress,
         wallet_type: walletData.wallet_type,
+        is_smart_account: true,
       });
 
       // Create account request for customer (using same approach as merchant login)

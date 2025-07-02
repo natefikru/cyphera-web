@@ -179,23 +179,26 @@ function Web3AuthLoginClient({ redirectTo, autoConnect = false }: Web3AuthLoginP
       const ownerWeb3AuthId = userInfo?.email || "unknown";
       
       // Prepare wallet data matching CreateWalletRequest structure
+      // Web3Auth automatically provides smart accounts when accountAbstractionConfig is configured
       const walletData = {
-        wallet_type: "web3auth",
+        wallet_type: "web3auth_smart_account", // Indicate this is a smart account
         wallet_address: currentWalletAddress,
         network_type: "evm",
-        nickname: "Cyphera Crypto Wallet",
+        nickname: "Cyphera Smart Account Wallet",
         is_primary: true,
         verified: true,
         metadata: {
           created_via: "web3auth",
           connector_name: "web3auth",
           user_email: userInfo?.email,
+          is_smart_account: true,
         },
       };
 
-      console.log('🔐 Signing in with Web3Auth wallet:', {
+      console.log('🔐 Signing in with Web3Auth Smart Account:', {
         address: currentWalletAddress,
         wallet_type: walletData.wallet_type,
+        is_smart_account: true,
       });
 
       const accountData: AccountRequest = {

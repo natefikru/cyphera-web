@@ -5,14 +5,12 @@ import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ProductPaymentCard } from '@/components/public/product-payment-card';
-import { PublicAPI } from '@/services/cyphera-api/public';
-import { HeaderConnectionInfo } from '@/components/public/header-connection-info';
-import { CustomerWeb3AuthLogin } from '@/components/auth/customer-web3auth-login';
+import { PublicHeader } from '@/components/public/public-header';
 import { GetPublicProductByPriceIdParams, PublicProductResponse } from '@/types/product';
 import { useWeb3AuthUser, useWeb3Auth } from '@web3auth/modal/react';
 
 interface ProductByPriceIdPageProps {
-  params: GetPublicProductByPriceIdParams;
+  params: Promise<GetPublicProductByPriceIdParams>;
 }
 
 // Safe Web3Auth user hook
@@ -32,30 +30,67 @@ export default function ProductByPriceIdPage({ params }: ProductByPriceIdPagePro
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [customerData, setCustomerData] = useState<any>(null);
+  const [resolvedParams, setResolvedParams] = useState<GetPublicProductByPriceIdParams | null>(null);
   
   // Safe Web3Auth hooks
   const { userInfo, isConnected } = useSafeCustomerAuth();
 
-  // Fetch product data
+  // Resolve params first
   useEffect(() => {
+    async function resolveParams() {
+      try {
+        const resolved = await params;
+        setResolvedParams(resolved);
+      } catch (error) {
+        console.error('Failed to resolve params:', error);
+        setError('Failed to load page parameters');
+        setLoading(false);
+      }
+    }
+    resolveParams();
+  }, [params]);
+
+  // Fetch product data once params are resolved
+  useEffect(() => {
+    if (!resolvedParams?.priceId) return;
+
     async function fetchProduct() {
       try {
         setLoading(true);
-  const publicAPI = new PublicAPI();
-        const productData = await publicAPI.getPublicProductByPriceId(params.priceId);
+        setError(null);
+        
+        // Type guard to ensure resolvedParams is not null
+        if (!resolvedParams) return;
+        
+        console.log('🔄 Fetching product for priceId:', resolvedParams.priceId);
+        
+        const response = await fetch(`/api/public/prices/${resolvedParams.priceId}`);
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.error || 'Failed to fetch product');
+        }
+        
+        const productData = await response.json();
+        console.log('✅ Product data received:', productData);
         setProduct(productData);
       } catch (err) {
-        console.error('Failed to fetch product:', err);
-        setError('Failed to load product');
+        console.error('❌ Failed to fetch product:', err);
+        
+        // More detailed error handling
+        if (err instanceof Error) {
+          setError(err.message);
+        } else {
+          setError('Failed to load product');
+        }
       } finally {
         setLoading(false);
       }
     }
 
     fetchProduct();
-  }, [params.priceId]);
+  }, [resolvedParams]);
 
-  const handleCustomerSigninSuccess = (data: any) => {
+  const handleLoginSuccess = (data: any) => {
     setCustomerData(data);
     console.log('✅ Customer signed in successfully:', data);
   };
@@ -65,28 +100,74 @@ export default function ProductByPriceIdPage({ params }: ProductByPriceIdPagePro
       <div className="flex-1 container mx-auto p-8 space-y-8">
         <div className="flex items-center justify-center py-12">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
+          <p className="ml-4 text-gray-600">Loading product...</p>
         </div>
       </div>
     );
   }
 
-  if (error || !product) {
+  if (error) {
+    return (
+      <div className="flex-1 container mx-auto p-8 space-y-8">
+        <div className="text-center">
+          <h1 className="text-4xl font-bold mb-4">Error Loading Product</h1>
+          <p className="text-red-600 mb-4">{error}</p>
+          <Link 
+            href="/" 
+            className="inline-block px-4 py-2 bg-purple-600 text-white rounded hover:bg-purple-700"
+          >
+            Return Home
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (!product) {
     notFound();
   }
 
-  // Show authentication form if not connected
-  if (!isConnected || !userInfo) {
+  // Format pricing information
+  const formatPrice = () => {
+    if (product.price) {
+      const amount = (product.price.unit_amount_in_pennies / 100).toFixed(2);
+      return `$${amount} ${product.price.currency} / ${product.price.interval_type}`;
+    }
+    return 'Contact for pricing';
+  };
+
+  // Always show product information publicly
   return (
-      <div className="flex-1 container mx-auto p-8 space-y-8">
-        <div className="max-w-2xl mx-auto">
+    <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900">
+      <PublicHeader onLoginSuccess={handleLoginSuccess} />
+      
+      <div className="container mx-auto p-8 space-y-8">
+        <div className="max-w-4xl mx-auto">
+          {/* Product Header */}
           <div className="text-center mb-8">
-            <h1 className="text-4xl font-bold mb-2">{product.name}</h1>
-            <p className="text-lg text-muted-foreground">{product.description}</p>
+            <h1 className="text-5xl font-bold mb-4">{product.name || 'Product'}</h1>
+            {product.description && (
+              <p className="text-xl text-muted-foreground mb-6">{product.description}</p>
+            )}
+            
+            {/* Pricing Display */}
+            <div className="mb-6">
+              <div className="text-3xl font-bold text-purple-600 mb-2">
+                {formatPrice()}
+              </div>
+              {product.price?.term_length && (
+                <p className="text-sm text-muted-foreground">
+                  {product.price.term_length} payment term
+                </p>
+              )}
+            </div>
+
+            {/* Product Image */}
             {product.image_url && product.image_url.trim() !== '' && (
-              <div className="mt-4 relative w-full h-48 rounded-lg overflow-hidden">
+              <div className="relative w-full max-w-2xl mx-auto h-64 rounded-lg overflow-hidden mb-8">
                 <Image
                   src={product.image_url}
-                  alt={product.name}
+                  alt={product.name || 'Product'}
                   fill
                   className="object-cover"
                   priority
@@ -94,66 +175,35 @@ export default function ProductByPriceIdPage({ params }: ProductByPriceIdPagePro
               </div>
             )}
           </div>
-          
-          <div className="bg-white dark:bg-neutral-800 rounded-lg border p-8 shadow-sm">
-            <div className="text-center mb-6">
-              <h2 className="text-2xl font-semibold mb-2">Sign In Required</h2>
-              <p className="text-muted-foreground">
-                Please sign in with Web3Auth to subscribe to this product and manage your account.
-              </p>
-            </div>
-            
-            <CustomerWeb3AuthLogin 
-              autoConnect={false}
-              onSuccess={handleCustomerSigninSuccess}
-            />
-          </div>
-        </div>
-      </div>
-    );
-  }
 
-  // Show product page for authenticated customers
-  return (
-    <div className="flex-1 container mx-auto p-8 space-y-8">
-        <div>
-          <h1 className="text-4xl font-bold mb-2">{product.name}</h1>
-          <p className="text-lg text-muted-foreground">{product.description}</p>
-          {product.image_url && product.image_url.trim() !== '' && (
-            <div className="mt-4 relative w-full h-48 rounded-lg overflow-hidden">
-              <Image
-                src={product.image_url}
-                alt={product.name}
-                fill
-                className="object-cover"
-                priority
+          {/* Call to Action */}
+          <div className="text-center">
+            <div className="max-w-md mx-auto">
+              <ProductPaymentCard 
+                product={product} 
+                isAuthenticated={isConnected && !!userInfo}
               />
             </div>
-          )}
-        </div>
-
-        <div className="flex justify-center">
-          <div className="w-full max-w-md">
-            <ProductPaymentCard product={product} />
           </div>
-        </div>
 
-      {/* Customer Info Display */}
-      {customerData && (
-        <div className="mt-8 p-4 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
-          <h3 className="font-semibold text-green-800 dark:text-green-200 mb-2">
-            ✅ Customer Account Created
-          </h3>
-          <p className="text-sm text-green-700 dark:text-green-300">
-            Welcome {customerData.customer?.name}! Your account and embedded wallet have been created.
-          </p>
-          {customerData.customer?.wallet_address && (
-            <p className="text-xs text-green-600 dark:text-green-400 font-mono mt-1">
-              Wallet: {customerData.customer.wallet_address.slice(0, 6)}...{customerData.customer.wallet_address.slice(-4)}
-            </p>
+          {/* Customer Success Message */}
+          {customerData && (
+            <div className="mt-8 p-4 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
+              <h3 className="font-semibold text-green-800 dark:text-green-200 mb-2">
+                ✅ Account Created Successfully
+              </h3>
+              <p className="text-sm text-green-700 dark:text-green-300">
+                Welcome {customerData.customer?.name}! Your account and wallet have been created. You can now subscribe to products.
+              </p>
+              {customerData.customer?.wallet_address && (
+                <p className="text-xs text-green-600 dark:text-green-400 font-mono mt-1">
+                  Wallet: {customerData.customer.wallet_address.slice(0, 6)}...{customerData.customer.wallet_address.slice(-4)}
+                </p>
+              )}
+            </div>
           )}
+        </div>
       </div>
-      )}
     </div>
   );
 }

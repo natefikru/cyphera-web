@@ -12,7 +12,8 @@
     "format": "prettier --write . ",
     "prepare": "husky",
     "clean": "rm -rf .next .turbo node_modules",
-    "postinstall": "patch-package"
+    "postinstall": "patch-package",
+    "check-smart-account": "node scripts/check-smart-account.js"
   },
   "dependencies": {
     "@circle-fin/w3s-pw-web-sdk": "^1.1.11",
