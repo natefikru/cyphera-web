@@ -11,7 +11,7 @@ export const metadata = {
   description: 'Web3 Subscription Platform',
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <body className={inter.className}>

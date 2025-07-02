@@ -4,12 +4,12 @@ import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
 import { PaginationControls } from '@/components/pagination-controls';
 import { PaginatedResponse } from '@/types/common';
-import { TransactionResponse } from '@/types/transaction';
+import { SubscriptionEventResponse } from '@/types/subscription_event';
 
 export function TransactionsPagination({
   pageData,
 }: {
-  pageData: PaginatedResponse<TransactionResponse>;
+  pageData: PaginatedResponse<SubscriptionEventResponse>;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();

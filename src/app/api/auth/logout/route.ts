@@ -1,22 +1,47 @@
-import { createClient } from '@/lib/supabase/server';
-import { cookies } from 'next/headers';
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { sessionStore } from '@/lib/auth/session-store';
 
-export async function GET(request: Request) {
-  const cookieStore = cookies();
-  const supabase = createClient();
+/**
+ * POST /api/auth/logout
+ * Clears the session from memory store and removes the session cookie
+ */
+export async function POST(request: NextRequest) {
+  try {
+    // Get session ID from cookie
+    const sessionCookie = request.cookies.get('cyphera-session');
+    
+    if (sessionCookie?.value) {
+      // Remove session from memory store
+      const deleted = sessionStore.deleteSession(sessionCookie.value);
+      
+      if (deleted) {
+        // Session was found and removed
+      } else {
+        // Session was not found (may have already expired)
+      }
+    } else {
+      // No session cookie found
+    }
 
-  // Perform the sign out
-  await supabase.auth.signOut();
-
-  // Clear all cookies
-  for (const cookie of cookieStore.getAll()) {
-    cookieStore.delete(cookie.name);
+    // Create response and clear the session cookie
+    const response = NextResponse.json({ message: 'Logged out successfully' });
+    
+    // Clear the session cookie
+    response.cookies.set('cyphera-session', '', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 0, // Expire immediately
+      path: '/',
+    });
+    
+    return response;
+    
+  } catch (error) {
+    console.error('❌ Logout failed:', error);
+    return NextResponse.json(
+      { error: 'Failed to logout' },
+      { status: 500 }
+    );
   }
-
-  // Get the base URL from the request
-  const baseURL = new URL(request.url).origin;
-
-  // Redirect to the root page
-  return NextResponse.redirect(new URL('/', baseURL));
 }

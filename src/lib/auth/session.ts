@@ -1,60 +1,67 @@
-import { cookies } from 'next/headers';
-import { createClient } from '@/lib/supabase/server';
-import type { Session } from '@supabase/auth-helpers-nextjs';
-import type { PostgrestSingleResponse } from '@supabase/supabase-js';
-import type { CypheraUser } from '@/types/supabase';
+// Temporary stub file for Web3Auth migration
+// TODO: Replace with proper Web3Auth session management
 
 /**
- * Extended Session type with our custom user properties
+ * Mock user type for Web3Auth migration
+ * Matches the original CypheraUser interface structure
  */
-export interface CypheraSession extends Omit<Session, 'user'> {
-  user: CypheraUser;
+export interface CypheraUser {
+  id: string;
+  email: string;
+  name?: string;
+  // Custom metadata fields that were stored in Supabase user_metadata
+  user_id?: string;
+  account_id?: string;
+  workspace_id?: string;
+  finished_onboarding?: boolean;
+  email_verified?: boolean;
+  access_token?: string;
+  // Additional fields to match Supabase User interface
+  aud?: string;
+  user_metadata?: any;
 }
 
 /**
- * Gets the session from the server context
- * For use only in server components, server actions, and API routes
+ * Mock session type for Web3Auth migration
+ */
+export interface CypheraSession {
+  user: CypheraUser;
+  access_token: string;
+}
+
+/**
+ * Temporary stub - gets mock session during Web3Auth migration
  */
 export async function getSession(): Promise<CypheraSession | null> {
-  cookies(); // Ensures cookies are accessed in server context
-  const supabase = createClient();
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-
-  if (!session) return null;
-
-  // Cast to our extended type that includes the metadata fields
-  return session as unknown as CypheraSession;
+  // TODO: Implement Web3Auth session retrieval
+  console.log('getSession: Returning mock session during Web3Auth migration');
+  return null;
 }
 
 /**
- * Gets the current user from the server context
- * For use only in server components, server actions, and API routes
+ * Temporary stub - gets mock user during Web3Auth migration
  */
 export async function getUser(): Promise<CypheraUser | null> {
-  const session = await getSession();
-  return session?.user ?? null;
+  // TODO: Implement Web3Auth user retrieval
+  console.log('getUser: Returning mock user during Web3Auth migration');
+  return null;
 }
 
 /**
- * Gets the user profiles from the server context
- * For use only in server components, server actions, and API routes
+ * Temporary stub - gets mock user profile during Web3Auth migration
  */
-export async function getUserProfileById(userId: string): Promise<PostgrestSingleResponse<any>> {
-  const supabase = createClient();
-
-  return supabase.from('profiles').select('*').eq('id', userId).single();
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export async function getUserProfileById(_userId: string): Promise<any> {
+  // TODO: Implement proper user profile retrieval
+  console.log('getUserProfileById: Returning mock profile during Web3Auth migration');
+  return { data: null, error: null };
 }
 
 /**
- * Gets the current user profiles from the server context
- * For use only in server components, server actions, and API routes
+ * Temporary stub - gets mock current user profile during Web3Auth migration
  */
 export async function getCurrentUserProfile(): Promise<any | null> {
-  const user = await getUser();
-  if (!user) return null;
-
-  const { data } = await getUserProfileById(user.id);
-  return data;
+  // TODO: Implement proper current user profile retrieval
+  console.log('getCurrentUserProfile: Returning mock profile during Web3Auth migration');
+  return null;
 }

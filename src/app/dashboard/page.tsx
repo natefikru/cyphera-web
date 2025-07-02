@@ -1,22 +1,12 @@
-import { redirect } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { MainSidebar } from '@/components/layout/main-sidebar';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertCircle } from 'lucide-react';
-import { createClient } from '@/lib/supabase/server';
 
 export default async function DashboardPage() {
-  const supabase = createClient();
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-  if (!user || userError) {
-    redirect('/');
-  }
-
-  const accountName = user.user_metadata?.full_name || user.email || 'User';
-  const authenticated = !!user.aud;
+  // TODO: Implement Web3Auth user validation
+  const accountName = 'Web3Auth User';
+  const authenticated = false; // Will be true once Web3Auth is properly implemented
 
   return (
     <div className="flex h-screen bg-white dark:bg-neutral-900">
@@ -26,10 +16,9 @@ export default async function DashboardPage() {
           {!authenticated && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
-              <AlertTitle>Account Setup Required</AlertTitle>
+              <AlertTitle>Web3Auth Migration In Progress</AlertTitle>
               <AlertDescription>
-                We were unable to complete your account setup. Please try refreshing the page. If
-                the problem persists, please contact support.
+                We are currently migrating from Supabase to Web3Auth. Authentication features are temporarily limited.
               </AlertDescription>
             </Alert>
           )}
@@ -41,7 +30,7 @@ export default async function DashboardPage() {
             <CardContent>
               <h2 className="text-2xl font-semibold mb-6">Welcome, {accountName}! 👋</h2>
               <p className="text-muted-foreground">
-                This is your dashboard. More features coming soon!
+                This is your dashboard. Web3Auth integration coming soon!
               </p>
             </CardContent>
           </Card>
@@ -55,19 +44,8 @@ export default async function DashboardPage() {
                 <pre className="text-sm whitespace-pre-wrap break-words">
                   {JSON.stringify(
                     {
-                      user: {
-                        id: user.id,
-                        email: user.email,
-                        ...(authenticated
-                          ? {
-                              user_id: user.user_metadata?.user_id,
-                              account_id: user.user_metadata?.account_id,
-                              workspace_id: user.user_metadata?.workspace_id,
-                            }
-                          : {
-                              status: 'Account setup incomplete',
-                            }),
-                      },
+                      status: 'Web3Auth migration in progress',
+                      message: 'User authentication will be handled by Web3Auth',
                     },
                     null,
                     2

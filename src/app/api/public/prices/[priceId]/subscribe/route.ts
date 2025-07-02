@@ -16,7 +16,6 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   try {
     const subscribeAPI = new SubscribeAPI();
     const { priceId } = params;
-    console.log('priceId', priceId);
     if (!priceId) {
       return NextResponse.json({ success: false, message: 'Missing price ID' }, { status: 400 });
     }

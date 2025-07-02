@@ -1,3 +1,5 @@
+'use client';
+
 import { MainSidebar } from '@/components/layout/main-sidebar';
 import { Button } from '@/components/ui/button';
 import { Receipt, Calendar, MoreHorizontal, ExternalLink } from 'lucide-react';
@@ -16,42 +18,63 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { getAPIContext } from '@/lib/cyphera-api/server-api';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { SubscriptionEventType } from '@/types/subscription_event';
-import { requireAuth } from '@/lib/auth/require-auth';
 import { generateExplorerLink } from '@/lib/utils/explorers';
-import { getNetworksWithTokens } from '../common';
 import { TransactionsPagination } from '@/components/transactions/transactions-pagination';
 import { PaginatedResponse } from '@/types/common';
-import { TransactionResponse } from '@/types/transaction';
-
-export const dynamic = 'force-dynamic'; // Opt out of static rendering
+import { SubscriptionEventResponse } from '@/types/subscription_event';
+import { NetworkWithTokensResponse } from '@/types/network';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 
 const ITEMS_PER_PAGE = 10;
 
-async function getTransactions(page: number = 1) {
-  await requireAuth();
-  const { api, userContext } = await getAPIContext();
-  const result = await api.transactions.getTransactions(userContext, {
-    page,
-    limit: ITEMS_PER_PAGE,
-  });
+export default function TransactionsPage() {
+  const [transactionsData, setTransactionsData] = useState<PaginatedResponse<SubscriptionEventResponse> | null>(null);
+  const [networks, setNetworks] = useState<NetworkWithTokensResponse[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  
+  const searchParams = useSearchParams();
+  const currentPage = Number(searchParams.get('page')) || 1;
 
-  return result;
-}
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        setLoading(true);
+        setError(null);
+        
+        // Fetch transactions and networks in parallel
+        const [transactionsResponse, networksResponse] = await Promise.all([
+          fetch(`/api/transactions?page=${currentPage}&limit=${ITEMS_PER_PAGE}`),
+          fetch('/api/networks?active=true')
+        ]);
 
-export default async function TransactionsPage({
-  searchParams,
-}: {
-  searchParams: { page?: string };
-}) {
-  const currentPage = Number(searchParams.page) || 1;
-  const [transactionsData, networks] = await Promise.all([
-    getTransactions(currentPage),
-    getNetworksWithTokens(),
-  ]);
+        if (!transactionsResponse.ok) {
+          throw new Error(`Failed to fetch transactions: ${transactionsResponse.statusText}`);
+        }
+
+        if (!networksResponse.ok) {
+          throw new Error(`Failed to fetch networks: ${networksResponse.statusText}`);
+        }
+
+        const transactionsResult = await transactionsResponse.json();
+        const networksResult = await networksResponse.json();
+
+        setTransactionsData(transactionsResult);
+        setNetworks(networksResult || []);
+      } catch (err) {
+        console.error('Failed to fetch data:', err);
+        setError(err instanceof Error ? err.message : 'Failed to fetch data');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchData();
+  }, [currentPage]);
 
   function getEventTypeLabel(eventType: SubscriptionEventType): string {
     switch (eventType) {
@@ -77,6 +100,38 @@ export default async function TransactionsPage({
       default:
         return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100';
     }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex h-screen bg-white dark:bg-neutral-900">
+        <MainSidebar />
+        <main className="flex-1 flex flex-col min-h-screen">
+          <div className="flex-1 container mx-auto p-8 space-y-6">
+            <h1 className="text-3xl font-bold">Transactions</h1>
+            <div className="flex items-center justify-center py-8">
+              <div className="text-muted-foreground">Loading transactions...</div>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex h-screen bg-white dark:bg-neutral-900">
+        <MainSidebar />
+        <main className="flex-1 flex flex-col min-h-screen">
+          <div className="flex-1 container mx-auto p-8 space-y-6">
+            <h1 className="text-3xl font-bold">Transactions</h1>
+            <div className="flex items-center justify-center py-8">
+              <div className="text-red-500">Error: {error}</div>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
   }
 
   return (
@@ -109,7 +164,7 @@ export default async function TransactionsPage({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {transactionsData.data.map((transaction) => {
+                {transactionsData?.data?.map((transaction) => {
                   const explorerLink = generateExplorerLink(
                     networks,
                     transaction.network.chain_id,
@@ -201,7 +256,7 @@ export default async function TransactionsPage({
             </Table>
           </div>
 
-          {transactionsData.data.length === 0 ? (
+          {(!transactionsData?.data || transactionsData.data.length === 0) ? (
             <div className="flex flex-col items-center justify-center py-12 border rounded-lg bg-white dark:bg-neutral-900">
               <Receipt className="h-12 w-12 text-muted-foreground mb-4" />
               <p className="text-muted-foreground text-center mb-4">No transactions found.</p>
@@ -209,11 +264,9 @@ export default async function TransactionsPage({
           ) : null}
         </div>
 
-        {(transactionsData.pagination?.total_items || 0) > 0 && (
+        {(transactionsData?.pagination?.total_items || 0) > 0 && transactionsData && (
           <div className="container mx-auto px-8 pb-8">
-            <TransactionsPagination
-              pageData={transactionsData as unknown as PaginatedResponse<TransactionResponse>}
-            />
+            <TransactionsPagination pageData={transactionsData} />
           </div>
         )}
       </main>

@@ -1,7 +1,9 @@
 import { ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { getAPIContext } from '@/lib/cyphera-api/server-api';
+import { CypheraAPIClient } from '@/services/cyphera-api';
+import { sessionStore } from '@/lib/auth/session-store';
+import { cookies } from 'next/headers';
 import { WalletResponse } from '@/types/wallet';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -9,9 +11,9 @@ import { WalletDetailActions } from '@/components/wallets/wallet-detail-actions'
 import { requireAuth } from '@/lib/auth/require-auth';
 
 interface WalletDetailsPageProps {
-  params: {
+  params: Promise<{
     id: string;
-  };
+  }>;
 }
 
 export const dynamic = 'force-dynamic'; // Opt out of static rendering
@@ -22,7 +24,33 @@ export const dynamic = 'force-dynamic'; // Opt out of static rendering
 async function getWalletData(id: string): Promise<WalletResponse> {
   await requireAuth();
 
-  const { api, userContext } = await getAPIContext();
+  // Get session from cookies
+  const cookieStore = await cookies();
+  const sessionCookie = cookieStore.get('cyphera-session');
+  
+  if (!sessionCookie) {
+    throw new Error('No session cookie found');
+  }
+
+  const sessionId = sessionCookie.value;
+  
+  // Look up session in store
+  const session = sessionStore.getSession(sessionId);
+  
+  if (!session) {
+    throw new Error('Session not found or expired');
+  }
+
+  // Create user context from session data
+  const userContext = {
+    access_token: session.access_token,
+    account_id: session.account_id,
+    user_id: session.user_id,
+    workspace_id: session.workspace_id,
+  };
+
+  // Create API client instance
+  const api = new CypheraAPIClient();
   const wallet = await api.wallets.getWallet(userContext, id);
   return wallet;
 }
@@ -50,7 +78,9 @@ function getStatusBadge(state: string) {
 }
 
 export default async function WalletDetailsPage({ params }: WalletDetailsPageProps) {
-  const wallet = await getWalletData(params.id);
+  // Await params as required by Next.js 15
+  const { id } = await params;
+  const wallet = await getWalletData(id);
 
   return (
     <div className="container mx-auto py-6 space-y-8">

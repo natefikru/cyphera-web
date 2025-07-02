@@ -1,6 +1,6 @@
 import { http, type Chain } from 'viem';
 import { createBundlerClient, createPaymasterClient } from 'viem/account-abstraction';
-import { base, baseSepolia, sepolia, mainnet } from 'viem/chains';
+import { baseSepolia, sepolia, base } from 'viem/chains';
 
 /**
  * Pimlico configuration for different networks
@@ -25,7 +25,7 @@ function getPimlicoApiKey(): string {
 
   if (!apiKey) {
     throw new Error(
-      'PIMLICO_API_KEY environment variable is not set. Please set NEXT_PUBLIC_PIMLICO_API_KEY for client-side usage.'
+      'PIMLICO_API_KEY environment variable is not set. Please set PIMLICO_API_KEY for server-side or NEXT_PUBLIC_PIMLICO_API_KEY for client-side usage.'
     );
   }
   return apiKey;
@@ -34,89 +34,73 @@ function getPimlicoApiKey(): string {
 /**
  * Get network configuration for a specific chain ID
  * This is lazy-loaded to avoid calling getPimlicoApiKey() at module initialization
+ * Supports both testnet and mainnet networks
  */
-function getPimlicoNetworkConfig(chainId: number): PimlicoNetworkConfig {
+export function getPimlicoConfig(chainId: number) {
   const apiKey = getPimlicoApiKey();
-
-  const configs: Record<number, PimlicoNetworkConfig> = {
-    // Ethereum Mainnet
-    1: {
-      bundlerUrl: `https://api.pimlico.io/v2/ethereum/rpc?apikey=${apiKey}`,
-      paymasterUrl: `https://api.pimlico.io/v2/ethereum/rpc?apikey=${apiKey}`,
-      chain: mainnet,
-      name: 'Ethereum Mainnet',
-    },
-    // Ethereum Sepolia Testnet
+  
+  const networkConfigs: Record<number, { bundlerUrl: string; paymasterUrl: string; chain: Chain }> = {
+    // Ethereum Sepolia (testnet)
     11155111: {
-      bundlerUrl: `https://api.pimlico.io/v2/sepolia/rpc?apikey=${apiKey}`,
-      paymasterUrl: `https://api.pimlico.io/v2/sepolia/rpc?apikey=${apiKey}`,
+      bundlerUrl: `https://api.pimlico.io/v2/11155111/rpc?apikey=${apiKey}`,
+      paymasterUrl: `https://api.pimlico.io/v2/11155111/rpc?apikey=${apiKey}`,
       chain: sepolia,
-      name: 'Ethereum Sepolia',
+    },
+    // Base Sepolia (testnet)
+    84532: {
+      bundlerUrl: `https://api.pimlico.io/v2/84532/rpc?apikey=${apiKey}`,
+      paymasterUrl: `https://api.pimlico.io/v2/84532/rpc?apikey=${apiKey}`,
+      chain: baseSepolia,
     },
     // Base Mainnet
     8453: {
-      bundlerUrl: `https://api.pimlico.io/v2/base/rpc?apikey=${apiKey}`,
-      paymasterUrl: `https://api.pimlico.io/v2/base/rpc?apikey=${apiKey}`,
+      bundlerUrl: `https://api.pimlico.io/v2/8453/rpc?apikey=${apiKey}`,
+      paymasterUrl: `https://api.pimlico.io/v2/8453/rpc?apikey=${apiKey}`,
       chain: base,
-      name: 'Base Mainnet',
-    },
-    // Base Sepolia Testnet
-    84532: {
-      bundlerUrl: `https://api.pimlico.io/v2/base-sepolia/rpc?apikey=${apiKey}`,
-      paymasterUrl: `https://api.pimlico.io/v2/base-sepolia/rpc?apikey=${apiKey}`,
-      chain: baseSepolia,
-      name: 'Base Sepolia',
     },
   };
 
-  return configs[chainId];
+  const config = networkConfigs[chainId];
+  if (!config) {
+    throw new Error(`Pimlico configuration not found for chain ID: ${chainId}`);
+  }
+
+  return config;
 }
 
 /**
- * Create a bundler client for the specified chain with paymaster integration
- * This enables automatic gas sponsorship through Pimlico's paymaster
+ * Create a bundler client for the specified chain
  */
 export function createBundlerClientForChain(chainId: number) {
-  const config = getPimlicoNetworkConfig(chainId);
+  const config = getPimlicoConfig(chainId);
   if (!config) {
     throw new Error(`Bundler configuration not found for chain ID: ${chainId}`);
   }
 
-  try {
-    // Create paymaster client for sponsorship
-    const paymasterClient = createPaymasterClient({
-      transport: http(config.paymasterUrl),
-    });
-
-    // Create bundler client with paymaster integration
-    return createBundlerClient({
-      chain: config.chain,
-      transport: http(config.bundlerUrl),
-      paymaster: paymasterClient, // This enables automatic sponsorship
-    });
-  } catch (error) {
-    console.error(`Failed to create bundler client for ${config.name}:`, error);
-    throw new Error(`Failed to create bundler client for chain ${chainId}`);
-  }
+  return createBundlerClient({
+    transport: http(config.bundlerUrl),
+    chain: config.chain,
+  });
 }
 
 /**
  * Check if Pimlico is supported for the given chain
+ * Now supports testnets and Base Mainnet
  */
 export function isPimlicoSupported(chainId: number): boolean {
-  const supportedChains = [1, 11155111, 8453, 84532]; // Ethereum, Sepolia, Base, Base Sepolia
+  const supportedChains = [11155111, 84532, 8453]; // Sepolia, Base Sepolia, Base Mainnet
   return supportedChains.includes(chainId);
 }
 
 /**
- * Get the network name for a given chain ID
+ * Get human-readable network name for Pimlico supported chains
  */
 export function getPimlicoNetworkName(chainId: number): string {
   try {
-    const config = getPimlicoNetworkConfig(chainId);
-    return config?.name || `Unknown Network (${chainId})`;
+    const config = getPimlicoConfig(chainId);
+    return config?.chain.name || `Unknown Network (${chainId})`;
   } catch {
-    return `Unknown Network (${chainId})`;
+    return `Unsupported Network (${chainId})`;
   }
 }
 
@@ -133,31 +117,25 @@ export function isPimlicoConfigured(): boolean {
 }
 
 /**
- * Create a paymaster client for gas sponsorship
- * This enables Pimlico to sponsor UserOperation gas fees
+ * Create a paymaster client for the specified chain
  */
 export async function createPaymasterClientForChain(chainId: number) {
-  const config = getPimlicoNetworkConfig(chainId);
+  const config = getPimlicoConfig(chainId);
   if (!config) {
     throw new Error(`Paymaster configuration not found for chain ID: ${chainId}`);
   }
-  try {
-    return createPaymasterClient({
-      transport: http(config.paymasterUrl),
-    });
-  } catch (error) {
-    console.error(`Failed to create paymaster client for ${config.name}:`, error);
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    throw new Error(`Failed to create paymaster client for chain ${chainId}: ${errorMessage}`);
-  }
+
+  return createPaymasterClient({
+    transport: http(config.paymasterUrl),
+  });
 }
 
 /**
- * Check if paymaster sponsorship is available for the chain
+ * Check if paymaster sponsorship is available for the given chain
  */
 export function isPaymasterSponsorshipAvailable(chainId: number): boolean {
   try {
-    const config = getPimlicoNetworkConfig(chainId);
+    const config = getPimlicoConfig(chainId);
     return !!config && isPimlicoConfigured();
   } catch {
     return false;

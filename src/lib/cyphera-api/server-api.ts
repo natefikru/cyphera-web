@@ -1,77 +1,95 @@
+import { NextRequest } from 'next/server';
 import { CypheraAPIClient } from '@/services/cyphera-api';
-import { createClient } from '@/lib/supabase/server';
-// Remove getBaseAPI import if no longer needed for other purposes
-// import { getBaseAPI } from './api-instance';
-import type { UserRequestContext } from '@/services/cyphera-api/api'; // Import the context type
+import { sessionStore } from '@/lib/auth/session-store';
 
-// Mark the file as server-only
-export const dynamic = 'force-dynamic';
-
-/**
- * Represents the necessary context for making authenticated API calls.
- */
-interface AuthenticatedAPIContext {
-  api: CypheraAPIClient; // The stateless API client instance
-  userContext: UserRequestContext; // The context needed for authenticated calls
+export interface UserRequestContext {
+  access_token: string;
+  account_id?: string;
+  user_id?: string;
+  workspace_id?: string;
 }
 
 /**
- * Gets a stateless CypheraAPIClient instance and the required user context.
- * Server-side only function.
- * @returns Promise containing the API client and user context.
- * @throws Error if required session data is missing or invalid.
+ * Extract API context from session store (for API routes)
+ * This replaces the previous middleware-based injection approach
  */
-export async function getAPIContext(): Promise<AuthenticatedAPIContext> {
-  const supabase = createClient();
-  // Use getUser() to fetch authenticated user data and session
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
+export async function getAPIContextFromSession(request: NextRequest) {
+  // Get session ID from cookie
+  const sessionCookie = request.cookies.get('cyphera-session');
+  
+  console.log('🔍 [Session Debug] All cookies:', request.cookies.getAll().map(c => ({ name: c.name, value: c.value.substring(0, 20) + '...' })));
+  
+  if (!sessionCookie) {
+    console.log('❌ [Session Debug] No session cookie found');
+    throw new Error('No session cookie found');
+  }
 
-  if (userError) throw new Error(`Auth Error: ${userError.message}`);
-  if (!user) throw new Error('No authenticated user found');
+  const sessionId = sessionCookie.value;
+  console.log('🔍 [Session Debug] Found session cookie:', sessionId.substring(0, 20) + '...');
+  
+  // Look up session in store
+  const session = sessionStore.getSession(sessionId);
+  
+  if (!session) {
+    console.log('❌ [Session Debug] Session not found in store for ID:', sessionId.substring(0, 20) + '...');
+    console.log('🔍 [Session Debug] Session store stats:', sessionStore.getStats());
+    throw new Error('Session not found or expired');
+  }
 
-  // Check authentication status based on `aud` property
-  if (user.aud !== 'authenticated') throw new Error('User is not authenticated');
-
-  // Access token is typically needed from the session, getUser might not directly provide it
-  // We still need to retrieve the session for the token
-  const {
-    data: { session },
-    error: sessionError,
-  } = await supabase.auth.getSession();
-
-  if (sessionError) throw new Error(`Session Error: ${sessionError.message}`);
-  if (!session) throw new Error('No active session found for token retrieval');
-  if (!session.access_token) throw new Error('Access token missing from session');
-
-  const metadata = user.user_metadata || {};
-
-  // Validate required metadata fields more strictly
-  const account_id = metadata.account_id as string | undefined;
-  const workspace_id = metadata.workspace_id as string | undefined;
-  const user_id = metadata.user_id as string | undefined;
-
-  // Note: Depending on API calls, some IDs might be optional. Adjust checks as needed.
-  if (!account_id) throw new Error('Missing required session data: account_id');
-  if (!workspace_id) throw new Error('Missing required session data: workspace_id');
-  if (!user_id) throw new Error('Missing required session data: user_id');
-
-  // Create the context object to be passed into API methods
+  console.log('✅ [Session Debug] Found session for user:', session.email);
+  
+  // Create user context from session data
   const userContext: UserRequestContext = {
-    access_token: session.access_token, // Get token from the session
-    account_id: account_id,
-    workspace_id: workspace_id,
-    user_id: user_id,
+    access_token: session.access_token,
+    account_id: session.account_id,
+    user_id: session.user_id,
+    workspace_id: session.workspace_id,
   };
 
-  // Instantiate a new STATELESS client for this request
+  // Create API client instance
   const api = new CypheraAPIClient();
 
-  // Return both the client and the context
-  return {
-    api,
-    userContext,
+  return { api, userContext };
+}
+
+/**
+ * LEGACY: Extract API context from request headers (for middleware-injected requests)
+ * This is kept for backward compatibility but should be replaced with getAPIContextFromSession
+ */
+export async function getAPIContext(request: NextRequest) {
+  // Get headers from the request
+  const headers = request.headers;
+
+  // Extract authorization header
+  const authHeader = headers.get('authorization');
+  
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    throw new Error('No valid authorization header found');
+  }
+
+  // Extract JWT token from Authorization header
+  const accessToken = authHeader.replace('Bearer ', '');
+
+  // Extract context headers that were injected by middleware
+  const accountId = headers.get('x-account-id');
+  const userId = headers.get('x-user-id');
+  const workspaceId = headers.get('x-workspace-id');
+
+  // Create user context
+  const userContext: UserRequestContext = {
+    access_token: accessToken,
+    account_id: accountId || undefined,
+    user_id: userId || undefined,
+    workspace_id: workspaceId || undefined,
   };
+
+  // Validate that we have the required access token
+  if (!userContext.access_token) {
+    throw new Error('Missing access token in context');
+  }
+
+  // Create API client instance
+  const api = new CypheraAPIClient();
+
+  return { api, userContext };
 }

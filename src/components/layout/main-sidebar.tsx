@@ -16,6 +16,30 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { useRouter, usePathname } from 'next/navigation';
+import { useWeb3AuthDisconnect } from "@web3auth/modal/react";
+
+// Logout flag to prevent auto-connect after logout
+function setLogoutFlag() {
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem('web3auth-logout', 'true');
+  }
+}
+
+// Safe Web3Auth hook that handles missing context
+function useSafeWeb3AuthDisconnect() {
+  try {
+    return useWeb3AuthDisconnect();
+  } catch (error) {
+    // If Web3Auth context is not available, return fallback values
+    console.warn('⚠️ Web3Auth context not available in sidebar, using fallback');
+    return {
+      disconnect: async () => {
+        console.log('🔄 Web3Auth not available, skipping disconnect');
+      },
+      loading: false,
+    };
+  }
+}
 
 const iconAnimation = {
   initial: { y: 0, scale: 1 },
@@ -23,7 +47,7 @@ const iconAnimation = {
     y: -3,
     scale: 1.3,
     transition: {
-      type: 'spring',
+      type: 'spring' as const,
       stiffness: 400,
       damping: 10,
     },
@@ -34,15 +58,40 @@ export function MainSidebar() {
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const { disconnect, loading: disconnectLoading } = useSafeWeb3AuthDisconnect();
 
   const handleSignOut = async () => {
     try {
-      const response = await fetch('/api/auth/logout');
+      // First, disconnect from Web3Auth
+      try {
+        await disconnect();
+      } catch (web3AuthError) {
+        console.warn('⚠️ Web3Auth disconnect failed (may not be connected):', web3AuthError);
+      }
+      
+      // Call logout API with POST method to clear session
+      const response = await fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+      
       if (response.ok) {
-        router.push('/');
+        // Set logout flag and redirect
+        setLogoutFlag();
+        window.location.href = '/';
+      } else {
+        console.error('❌ Logout API failed:', response.status);
+        // Still try to redirect even if API fails
+        setLogoutFlag();
+        window.location.href = '/';
       }
     } catch (error) {
-      console.error('Failed to sign out:', error);
+      console.error('❌ Logout failed:', error);
+      // Force redirect anyway
+      setLogoutFlag();
+      window.location.href = '/';
     }
   };
 
@@ -132,14 +181,14 @@ export function MainSidebar() {
   ];
 
   const signOutLink = {
-    label: 'Sign Out',
+    label: disconnectLoading ? 'Signing Out...' : 'Sign Out',
     icon: (
       <motion.div whileHover="hover" initial="initial" variants={iconAnimation}>
         <LogOut className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />
       </motion.div>
     ),
     href: '#',
-    onClick: handleSignOut,
+    onClick: disconnectLoading ? undefined : handleSignOut,
   };
 
   return (

@@ -4,7 +4,7 @@ import { Building2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CompanyRegistrationForm } from '@/components/auth/company-registration-form';
-import type { CypheraUser } from '@/types/supabase';
+import type { CypheraUser } from '@/lib/auth/session';
 import { hasRequiredAccountInfo } from '@/lib/auth/user-guards';
 
 interface SettingsFormProps {

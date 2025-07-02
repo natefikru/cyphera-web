@@ -1,47 +1,85 @@
+'use client';
+
 import { PageHeader } from '@/components/page-header';
 import { PageContainer } from '@/components/page-container';
 import { WalletList } from '@/components/wallets/wallet-list';
 import { WalletActions } from '@/components/wallets/wallet-actions';
-import { getAPIContext } from '@/lib/cyphera-api/server-api';
-import { requireAuth } from '@/lib/auth/require-auth';
 import type { WalletResponse } from '@/types/wallet';
-import { getNetworksWithTokens } from '../common';
-// Ensure page is always dynamic and never cached
-export const dynamic = 'force-dynamic';
-export const revalidate = 0;
-export const fetchCache = 'force-no-store';
-
-/**
- * Fetches all wallets for the current user
- */
-async function getWallets(): Promise<WalletResponse[]> {
-  await requireAuth();
-  const { api, userContext } = await getAPIContext();
-  try {
-    const wallets = await api.wallets.listWallets(userContext);
-    return wallets || [];
-  } catch (error) {
-    console.error('Failed to fetch wallets:', error);
-    return [];
-  }
-}
+import { useEffect, useState } from 'react';
+import { NetworkWithTokensResponse } from '@/types/network';
 
 /**
  * Wallets page component
  * Lists all wallets for the current account
  */
-export default async function WalletsPage() {
-  // Fetch wallets and networks in parallel
-  const [wallets, networks] = await Promise.all([getWallets(), getNetworksWithTokens()]);
+export default function WalletsPage() {
+  const [wallets, setWallets] = useState<WalletResponse[]>([]);
+  const [networks, setNetworks] = useState<NetworkWithTokensResponse[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const { userContext } = await getAPIContext();
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        setLoading(true);
+        
+        // Fetch wallets and networks in parallel
+        const [walletsResponse, networksResponse] = await Promise.all([
+          fetch('/api/wallets'),
+          fetch('/api/networks?active=true')
+        ]);
+
+        if (!walletsResponse.ok) {
+          throw new Error(`Failed to fetch wallets: ${walletsResponse.statusText}`);
+        }
+
+        if (!networksResponse.ok) {
+          throw new Error(`Failed to fetch networks: ${networksResponse.statusText}`);
+        }
+
+        const walletsData = await walletsResponse.json();
+        const networksData = await networksResponse.json();
+
+        setWallets(walletsData || []);
+        setNetworks(networksData || []);
+      } catch (err) {
+        console.error('Failed to fetch data:', err);
+        setError(err instanceof Error ? err.message : 'Failed to fetch data');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchData();
+  }, []);
+
+  if (loading) {
+    return (
+      <PageContainer>
+        <PageHeader title="Wallets" />
+        <div className="flex items-center justify-center py-8">
+          <div className="text-muted-foreground">Loading wallets...</div>
+        </div>
+      </PageContainer>
+    );
+  }
+
+  if (error) {
+    return (
+      <PageContainer>
+        <PageHeader title="Wallets" />
+        <div className="flex items-center justify-center py-8">
+          <div className="text-red-500">Error: {error}</div>
+        </div>
+      </PageContainer>
+    );
+  }
 
   return (
     <PageContainer>
       <PageHeader title="Wallets" />
       <div className="flex flex-col space-y-6">
-        {/* Pass networks prop to WalletActions */}
-        {userContext?.workspace_id && <WalletActions networks={networks} />}
+        <WalletActions networks={networks} />
         <WalletList initialWallets={wallets} networks={networks} />
       </div>
     </PageContainer>

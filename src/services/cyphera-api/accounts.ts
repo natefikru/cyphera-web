@@ -18,14 +18,21 @@ export class AccountsAPI extends CypheraAPI {
     accountData: Partial<AccountOnboardingRequest>
   ): Promise<AccountMessageResponse> {
     try {
-      const response = await fetch(`${this.baseUrl}/accounts/onboard`, {
+      const url = `${this.baseUrl}/accounts/onboard`;
+      const headers = this.getHeaders(context);
+      const body = JSON.stringify(accountData);
+      
+      const response = await fetch(url, {
         method: 'POST',
-        headers: this.getHeaders(context),
-        body: JSON.stringify(accountData),
+        headers: headers,
+        body: body,
       });
-      return await this.handleResponse<AccountMessageResponse>(response);
+      
+      const result = await this.handleResponse<AccountMessageResponse>(response);
+      
+      return result;
     } catch (error) {
-      console.error('Account onboarding failed:', error);
+      console.error('❌ AccountsAPI: Account onboarding failed:', error);
       throw error;
     }
   }

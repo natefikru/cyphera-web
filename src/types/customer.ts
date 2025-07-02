@@ -59,8 +59,8 @@ export interface CustomerResponse {
   tax_exempt: boolean;
   tax_ids?: Record<string, unknown>;
   livemode: boolean;
-  createdAt: number;
-  updatedAt: number;
+  created_at: number;
+  updated_at: number;
   workspace_name?: string;
   business_name?: string;
 }

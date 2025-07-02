@@ -1,5 +1,6 @@
 import type { UserResponse } from './user';
 import type { WorkspaceResponse } from './workspace';
+import type { CreateWalletRequest } from './wallet';
 
 /**
  * Account types as defined in the API
@@ -23,6 +24,8 @@ export interface AccountRequest {
   support_phone?: string;
   finished_onboarding?: boolean;
   metadata?: Record<string, unknown>;
+  // Web3Auth embedded wallet data to be created during registration
+  wallet_data?: CreateWalletRequest;
 }
 
 /**
@@ -42,7 +45,7 @@ export interface AccountOnboardingRequest {
 }
 
 /**
- * Response structure for account data
+ * Response structure for account data (matches Go backend format)
  */
 export interface AccountResponse {
   id: string;
@@ -56,8 +59,8 @@ export interface AccountResponse {
   support_phone?: string;
   finished_onboarding: boolean;
   metadata?: Record<string, unknown>;
-  createdAt: number;
-  updatedAt: number;
+  created_at: number;
+  updated_at: number;
   workspaces: WorkspaceResponse[];
 }
 

@@ -119,7 +119,6 @@ export function InitializeCircleUser({
           status = { isInitialized: false, isPinEnabled: false };
         }
       } catch (error: any) {
-        console.log('Assuming user not initialized due to error:', error);
         setIsInitialized(false);
         status = { isInitialized: false, isPinEnabled: false };
         if (error?.status !== 404) {
@@ -194,8 +193,6 @@ export function InitializeCircleUser({
         blockchains: circleNetworkIds,
         account_type: 'SCA',
       };
-
-      console.log('Initializing Circle user with blockchains:', circleNetworkIds);
 
       const initResponse = await circleApi.initializeUser(context, initRequestBody);
 

@@ -1,5 +1,5 @@
-import { NextResponse } from 'next/server';
-import { getAPIContext } from '@/lib/cyphera-api/server-api';
+import { NextRequest, NextResponse } from 'next/server';
+import { getAPIContextFromSession } from '@/lib/cyphera-api/server-api';
 import { requireAuth } from '@/lib/auth/require-auth';
 import type { CreateProductRequest } from '@/types/product';
 
@@ -7,7 +7,7 @@ import type { CreateProductRequest } from '@/types/product';
  * GET /api/products
  * Gets all products for the current account
  */
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   try {
     await requireAuth();
 
@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     const page = searchParams.get('page') || undefined;
     const limit = searchParams.get('limit') || undefined;
 
-    const { api, userContext } = await getAPIContext();
+    const { api, userContext } = await getAPIContextFromSession(request);
 
     // Pass context and pagination params to API call
     const productsResponse = await api.products.getProducts(userContext, {
@@ -38,12 +38,12 @@ export async function GET(request: Request) {
  * POST /api/products
  * Creates a new product
  */
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
     await requireAuth();
     const body = (await request.json()) as CreateProductRequest;
 
-    const { api, userContext } = await getAPIContext();
+    const { api, userContext } = await getAPIContextFromSession(request);
     // Pass context to API call
     const product = await api.products.createProduct(userContext, body);
 

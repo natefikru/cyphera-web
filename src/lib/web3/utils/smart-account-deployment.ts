@@ -106,25 +106,20 @@ export async function deploySmartAccount(
  */
 function getOptimizedGasPrices(chainId: number) {
   const gasPriceMap: Record<number, { maxFeePerGas: bigint; maxPriorityFeePerGas: bigint }> = {
-    // Ethereum Mainnet
-    1: {
-      maxFeePerGas: BigInt(50000000000), // 50 gwei
-      maxPriorityFeePerGas: BigInt(2000000000), // 2 gwei
-    },
-    // Ethereum Sepolia
+    // Ethereum Sepolia (testnet)
     11155111: {
       maxFeePerGas: BigInt(30000000000), // 30 gwei
       maxPriorityFeePerGas: BigInt(2000000000), // 2 gwei
     },
-    // Base Mainnet
-    8453: {
-      maxFeePerGas: BigInt(1000000000), // 1 gwei
-      maxPriorityFeePerGas: BigInt(100000000), // 0.1 gwei
-    },
-    // Base Sepolia - increased for MetaMask smart accounts
+    // Base Sepolia (testnet) - increased for MetaMask smart accounts
     84532: {
       maxFeePerGas: BigInt(40000000000), // 40 gwei (increased for complex deployments)
       maxPriorityFeePerGas: BigInt(5000000000), // 5 gwei (increased)
+    },
+    // Base Mainnet - optimized for production use
+    8453: {
+      maxFeePerGas: BigInt(2000000000), // 2 gwei (Base is typically low cost)
+      maxPriorityFeePerGas: BigInt(100000000), // 0.1 gwei
     },
   };
 

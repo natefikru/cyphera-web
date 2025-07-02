@@ -14,53 +14,67 @@ function formatNetworkNameForRpc(name: string): string {
 
 // Helper function to transform backend network data to Wagmi Chain format
 function transformNetworkToWagmiChain(network: NetworkWithTokensResponse): Chain | null {
-  const nativeCurrencyToken: TokenResponse | undefined = network.tokens?.find(
+
+  let nativeCurrencyToken: TokenResponse | undefined = network.tokens?.find(
     (token) => token.gas_token === true
   );
 
+  // Fallback: Create default ETH token if no gas token found
   if (!nativeCurrencyToken) {
-    console.warn(
-      `[transformNetworkToWagmiChain] Native currency (gas_token=true) not found for network: ${network.network.name} (ID: ${network.network.id}). Skipping chain.`
-    );
-    return null;
+
+    
+    // Create a default ETH token for the network
+    nativeCurrencyToken = {
+      id: `${network.network.id}-eth-fallback`,
+      object: 'token',
+      network_id: network.network.id,
+      name: 'Ethereum',
+      symbol: 'ETH',
+      decimals: 18,
+      contract_address: '', // Native token has no contract address
+      gas_token: true,
+      active: true,
+      created_at: Date.now(),
+      updated_at: Date.now(),
+    };
   }
 
-  // --- Infura URL Logic ---
-  const infuraApiKey = process.env.NEXT_PUBLIC_INFURA_API_KEY;
-  if (!infuraApiKey) {
-    console.error(
-      '[transformNetworkToWagmiChain] Infura API Key (NEXT_PUBLIC_INFURA_API_KEY) is not defined in environment variables. Skipping chain:',
-      network.network.name
-    );
-    return null;
-  }
-
-  let networkSubdomain: string;
+  // --- RPC URL Logic ---
+  let rpcUrl: string;
+  
+  // Handle different networks with appropriate RPC providers
   switch (network.network.name) {
-    case 'Ethereum Mainnet':
-      networkSubdomain = 'mainnet';
+    case 'Base Mainnet':
+      rpcUrl = 'https://mainnet.base.org';
+      break;
+    case 'Base Sepolia':
+      rpcUrl = 'https://sepolia.base.org';
       break;
     case 'Ethereum Sepolia':
-      networkSubdomain = 'sepolia';
+      const infuraApiKey = process.env.NEXT_PUBLIC_INFURA_API_KEY;
+      if (!infuraApiKey) {
+        return null;
+      }
+      rpcUrl = `https://sepolia.infura.io/v3/${infuraApiKey}`;
       break;
-    case 'Ethereum Goerli': // Assuming "Hoodi" was meant to be Goerli - adjust if needed
-      networkSubdomain = 'goerli';
+    case 'Ethereum Goerli':
+      const infuraApiKeyGoerli = process.env.NEXT_PUBLIC_INFURA_API_KEY;
+      if (!infuraApiKeyGoerli) {
+        return null;
+      }
+      rpcUrl = `https://goerli.infura.io/v3/${infuraApiKeyGoerli}`;
       break;
     default:
-      // For other networks, use the formatted name
-      networkSubdomain = formatNetworkNameForRpc(network.network.name);
+      // For unknown networks, try to construct a generic RPC URL
+      const networkSubdomain = formatNetworkNameForRpc(network.network.name);
+      const fallbackInfuraKey = process.env.NEXT_PUBLIC_INFURA_API_KEY;
+      if (!fallbackInfuraKey) {
+        return null;
+      }
+      rpcUrl = `https://${networkSubdomain}.infura.io/v3/${fallbackInfuraKey}`;
       break;
   }
-
-  if (!networkSubdomain) {
-    console.warn(
-      `[transformNetworkToWagmiChain] Could not determine network subdomain for RPC URL: ${network.network.name}. Skipping chain.`
-    );
-    return null;
-  }
-
-  const infuraRpcUrl = `https://${networkSubdomain}.infura.io/v3/${infuraApiKey}`;
-  // --- End Infura URL Logic ---
+  // --- End RPC URL Logic ---
 
   const chainResult = {
     id: network.network.chain_id,
@@ -72,8 +86,8 @@ function transformNetworkToWagmiChain(network: NetworkWithTokensResponse): Chain
     },
     // Use the constructed Infura URL
     rpcUrls: {
-      default: { http: [infuraRpcUrl] },
-      public: { http: [infuraRpcUrl] },
+      default: { http: [rpcUrl] },
+      public: { http: [rpcUrl] },
     },
     blockExplorers: {
       default: {

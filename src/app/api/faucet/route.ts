@@ -86,7 +86,6 @@ export async function POST(request: NextRequest) {
           responseData = JSON.parse(responseText);
         } catch {
           // If response is not JSON but status is OK, it's still a success
-          console.log('Response is not JSON but status is OK:', responseText);
         }
       }
 

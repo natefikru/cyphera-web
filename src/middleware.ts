@@ -1,187 +1,87 @@
-'use strict';
-import { type NextRequest, NextResponse } from 'next/server';
-import { AccountType, AccountAccessResponse } from '@/types/account';
-import { getPublicAPI } from '@/lib/cyphera-api/public-api-instance';
-import { createMiddlewareClient } from '@/lib/supabase/middleware';
+// Middleware disabled - using direct JWT authentication instead
+// export { default } from 'next-auth/middleware'
 
-// Paths that can bypass middleware checks
-const systemPaths = [
-  '/_next',
-  '/api',
-  '/auth/callback',
-  '/auth/logout',
-  '/public',
-  '/favicon.ico',
-  '/__nextjs_original-stack-frame',
-  '/static',
-  '/images',
-  '/assets',
+import { NextRequest, NextResponse } from 'next/server';
+// import { sessionStore } from '@/lib/auth/session-store';
+
+// Routes that don't require authentication
+const publicRoutes = [
+  '/',
+  '/api/auth/signin',
+  '/api/auth/callback',
+  '/verify-email',
 ];
 
-// Authentication flow paths
-const authFlowPaths = [
-  '/', // Landing/login page
-  '/verify-email', // Email verification page
-  '/onboarding', // Onboarding page
+// Routes that require authentication
+const protectedRoutes = [
+  '/dashboard',
+  '/onboarding', 
+  '/customers',
+  '/products',
+  '/subscriptions',
+  '/transactions',
+  '/wallets',
+  '/settings',
 ];
 
-// Rate limiting for auth requests
-const AUTH_REQUESTS = new Map<string, number>();
-const RATE_LIMIT_WINDOW = 10 * 1000; // 10 seconds
-const MAX_REQUESTS_PER_WINDOW = 20;
+// API routes that need JWT injection
+const protectedAPIRoutes = [
+  '/api/customers',
+  '/api/products', 
+  '/api/subscriptions',
+  '/api/transactions',
+  '/api/wallets',
+  '/api/accounts/onboard',
+];
 
-/**
- * Middleware to handle authentication and routing flow based on:
- * 1. Email verification (ev)
- * 2. Finished onboarding (fo)
- *
- * All paths are protected by default unless explicitly listed in systemPaths or authFlowPaths
- */
-export async function middleware(request: NextRequest) {
-  // Skip middleware for system paths - do this check first and with minimal logging
-  if (systemPaths.some((path) => request.nextUrl.pathname.startsWith(path))) {
+export function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  
+  // Skip middleware for static files and Next.js internals
+  if (
+    pathname.startsWith('/_next') ||
+    pathname.startsWith('/favicon') ||
+    pathname.startsWith('/icon') ||
+    pathname.includes('.')
+  ) {
     return NextResponse.next();
   }
 
-  const response = NextResponse.next();
-  const supabase = createMiddlewareClient(request, response);
+  // Get session ID from cookie (lightweight)
+  const sessionCookie = request.cookies.get('cyphera-session');
 
-  // Simple rate limiting for auth requests
-  const clientIp = request.ip || 'unknown';
-  const now = Date.now();
-  const requestKey = `${clientIp}:${now - (now % RATE_LIMIT_WINDOW)}`;
+  // Check if this is a protected route
+  const isProtectedRoute = protectedRoutes.some(route => pathname.startsWith(route));
+  const isProtectedAPI = protectedAPIRoutes.some(route => pathname.startsWith(route));
+  const isPublicRoute = publicRoutes.includes(pathname);
 
-  const currentRequests = AUTH_REQUESTS.get(requestKey) || 0;
-  if (currentRequests >= MAX_REQUESTS_PER_WINDOW) {
-    return NextResponse.json(
-      { error: 'Too many requests, please try again later' },
-      { status: 429 }
-    );
+  // For protected routes, check if we have a valid session
+  if (isProtectedRoute && !sessionCookie) {
+    const redirectUrl = new URL('/', request.url);
+    redirectUrl.searchParams.set('redirect', pathname);
+    return NextResponse.redirect(redirectUrl);
   }
 
-  AUTH_REQUESTS.set(requestKey, currentRequests + 1);
-
-  // Clean up old rate limit entries every 10 minutes
-  if (Math.random() < 0.01) {
-    // Only run cleanup occasionally (1% chance per request)
-    const cutoff = Date.now() - RATE_LIMIT_WINDOW;
-    for (const [key] of AUTH_REQUESTS.entries()) {
-      const keyTime = parseInt(key.split(':')[1]);
-      if (keyTime < cutoff) {
-        AUTH_REQUESTS.delete(key);
-      }
-    }
+  // TEMPORARILY DISABLE SESSION INJECTION DUE TO EDGE RUNTIME LIMITATIONS
+  // For protected API routes or server components, inject JWT from session store
+  if ((isProtectedAPI || isProtectedRoute) && sessionCookie) {
+    // For now, just pass through without session injection
+    // Authentication will be handled by individual API routes
+    return NextResponse.next();
   }
 
-  try {
-    // Get session and user
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser();
-
-    // Handle unauthenticated users
-    if (!user || userError) {
-      // Allow access to root only
-      if (request.nextUrl.pathname === '/') {
-        return response;
-      }
-      // Redirect all other paths to root
-      return NextResponse.redirect(new URL('/', request.url));
-    }
-
-    // Get authentication status
-    const emailVerified = user.user_metadata?.email_verified || false;
-    const finishedOnboarding = user.user_metadata?.finished_onboarding || false;
-    const hasAccountId = user.user_metadata?.account_id;
-
-    // Handle email verification required
-    if (!emailVerified) {
-      if (request.nextUrl.pathname !== '/verify-email') {
-        return NextResponse.redirect(new URL('/verify-email', request.url));
-      }
-      return response;
-    }
-
-    // Handle account creation after email verification
-    if (emailVerified && !hasAccountId) {
-      try {
-        const accountData = await signInOrRegister(supabase);
-        await supabase.auth.updateUser({
-          data: {
-            user_id: accountData.user.id,
-            account_id: accountData.account.id,
-            workspace_id: accountData.account.workspaces[0]?.id,
-          },
-        });
-      } catch (error) {
-        console.error('[Middleware] Account creation error:', error);
-      }
-    }
-
-    // Handle onboarding required
-    if (emailVerified && !finishedOnboarding) {
-      if (request.nextUrl.pathname !== '/onboarding') {
-        return NextResponse.redirect(new URL('/onboarding', request.url));
-      }
-      return response;
-    }
-
-    // Handle fully authenticated users (ev=true and fo=true)
-    if (emailVerified && finishedOnboarding) {
-      // Redirect root to dashboard
-      if (request.nextUrl.pathname === '/') {
-        return NextResponse.redirect(new URL('/dashboard', request.url));
-      }
-
-      // Allow access to all paths except auth flow paths
-      if (!authFlowPaths.includes(request.nextUrl.pathname)) {
-        return response;
-      }
-
-      // Redirect auth flow paths to dashboard
-      return NextResponse.redirect(new URL('/dashboard', request.url));
-    }
-  } catch (error) {
-    // Handle errors gracefully without crashing the middleware
-    console.error('[Middleware] Error:', error);
-    // For errors, just continue to the page - the client-side code can handle auth issues
-    return response;
-  }
-
-  // Default: redirect to root for any unhandled paths
-  return NextResponse.redirect(new URL('/', request.url));
-}
-
-/**
- * Create account for new verified users
- */
-async function signInOrRegister(supabase: any): Promise<AccountAccessResponse> {
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-  if (userError || !user) throw new Error('No authenticated user found');
-
-  const {
-    data: { session },
-    error: sessionError,
-  } = await supabase.auth.getSession();
-  if (sessionError || !session?.access_token) throw new Error('No access token available');
-
-  const account = await getPublicAPI().signInOrRegister({
-    name: user.email || '',
-    account_type: AccountType.MERCHANT,
-    metadata: {
-      ownerSupabaseId: user.id,
-      email: user.email,
-    },
-  });
-
-  return account;
+  return NextResponse.next();
 }
 
 export const config = {
-  matcher:
-    '/((?!_next/static|_next/image|favicon.ico|public/|__nextjs_original-stack-frame|static/|images/|assets/).*)',
+  matcher: [
+    /*
+     * Match all request paths except for the ones starting with:
+     * - api (API routes)
+     * - _next/static (static files)
+     * - _next/image (image optimization files)
+     * - favicon.ico (favicon file)
+     */
+    '/((?!_next/static|_next/image|favicon.ico).*)',
+  ],
 };

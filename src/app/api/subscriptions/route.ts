@@ -1,12 +1,12 @@
-import { NextResponse } from 'next/server';
-import { getAPIContext } from '@/lib/cyphera-api/server-api';
+import { NextRequest, NextResponse } from 'next/server';
+import { getAPIContextFromSession } from '@/lib/cyphera-api/server-api';
 import { requireAuth } from '@/lib/auth/require-auth';
 
 /**
  * GET /api/subscriptions
  * Gets subscriptions for the current account with pagination
  */
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   try {
     await requireAuth();
 
@@ -14,7 +14,7 @@ export async function GET(request: Request) {
     const page = searchParams.get('page') || undefined;
     const limit = searchParams.get('limit') || undefined;
 
-    const { api, userContext } = await getAPIContext();
+    const { api, userContext } = await getAPIContextFromSession(request);
     const result = await api.subscriptions.getSubscriptions(userContext, {
       page: page ? Number(page) : undefined,
       limit: limit ? Number(limit) : undefined,

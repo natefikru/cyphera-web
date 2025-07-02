@@ -1,28 +1,23 @@
-import { NextResponse } from 'next/server';
-import { getAPIContext } from '@/lib/cyphera-api/server-api';
-import { requireAuth } from '@/lib/auth/require-auth';
+import { NextRequest, NextResponse } from 'next/server';
+import { getAPIContextFromSession } from '@/lib/cyphera-api/server-api';
 
 /**
  * POST /api/circle/users/{circleUserId}/token
  * Creates a Circle user token.
  * Calls the backend service which uses an Admin API Key.
  */
-export async function POST(request: Request, { params }: { params: { circleUserId: string } }) {
+export async function POST(request: NextRequest, { params }: { params: { circleUserId: string } }) {
   try {
-    await requireAuth();
-
     const { circleUserId } = params;
     if (!circleUserId) {
       return NextResponse.json({ error: 'User ID is required in path' }, { status: 400 });
     }
 
-    const { userContext } = await getAPIContext();
+    const { api, userContext } = await getAPIContextFromSession(request);
     const workspaceId = userContext?.workspace_id;
     if (!workspaceId) {
       return NextResponse.json({ error: 'Workspace ID is required in context' }, { status: 400 });
     }
-
-    const { api } = await getAPIContext();
 
     // Call createUserToken service method
     const tokenResponse = await api.circle.createUserToken(workspaceId, {
@@ -31,7 +26,7 @@ export async function POST(request: Request, { params }: { params: { circleUserI
 
     return NextResponse.json(tokenResponse);
   } catch (error) {
-    if (error instanceof Error && error.message === 'Unauthorized') {
+    if (error instanceof Error && error.message.includes('session')) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
     console.error('Error creating Circle user token:', error);

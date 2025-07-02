@@ -1,4 +1,5 @@
-import { requireAuth } from '@/lib/auth/require-auth';
+'use client';
+
 import { MainSidebar } from '@/components/layout/main-sidebar';
 import { Button } from '@/components/ui/button';
 import { CreditCard, Calendar, MoreHorizontal } from 'lucide-react';
@@ -17,41 +18,48 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { getAPIContext } from '@/lib/cyphera-api/server-api';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { SubscriptionsPagination } from '@/components/subscriptions/subscriptions-pagination';
-
-export const dynamic = 'force-dynamic'; // Opt out of static rendering
+import { PaginatedResponse } from '@/types/common';
+import { SubscriptionResponse } from '@/types/subscription';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 
 const ITEMS_PER_PAGE = 10;
 
-async function getSubscriptions(page: number = 1) {
-  await requireAuth();
+export default function SubscriptionsPage() {
+  const [subscriptionsData, setSubscriptionsData] = useState<PaginatedResponse<SubscriptionResponse> | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  
+  const searchParams = useSearchParams();
+  const currentPage = Number(searchParams.get('page')) || 1;
 
-  const { api, userContext } = await getAPIContext();
-  const result = await api.subscriptions.getSubscriptions(userContext, {
-    page,
-    limit: ITEMS_PER_PAGE,
-  });
+  useEffect(() => {
+    async function fetchSubscriptions() {
+      try {
+        setLoading(true);
+        setError(null);
+        
+        const response = await fetch(`/api/subscriptions?page=${currentPage}&limit=${ITEMS_PER_PAGE}`);
 
-  return {
-    subscriptions: result.data,
-    hasMore: result.pagination.current_page < result.pagination.total_pages,
-    total: result.pagination.total_items,
-  };
-}
+        if (!response.ok) {
+          throw new Error(`Failed to fetch subscriptions: ${response.statusText}`);
+        }
 
-export default async function SubscriptionsPage({
-  searchParams,
-}: {
-  searchParams: { page?: string };
-}) {
-  const currentPage = Number(searchParams.page) || 1;
-  const { subscriptions, hasMore, total } = await getSubscriptions(currentPage);
+        const result = await response.json();
+        setSubscriptionsData(result);
+      } catch (err) {
+        console.error('Failed to fetch subscriptions:', err);
+        setError(err instanceof Error ? err.message : 'Failed to fetch subscriptions');
+      } finally {
+        setLoading(false);
+      }
+    }
 
-  const startItem = (currentPage - 1) * ITEMS_PER_PAGE + 1;
-  const endItem = Math.min(currentPage * ITEMS_PER_PAGE, total);
+    fetchSubscriptions();
+  }, [currentPage]);
 
   function getStatusColor(status: string) {
     switch (status) {
@@ -67,6 +75,44 @@ export default async function SubscriptionsPage({
         return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100';
     }
   }
+
+  if (loading) {
+    return (
+      <div className="flex h-screen bg-white dark:bg-neutral-900">
+        <MainSidebar />
+        <main className="flex-1 flex flex-col min-h-screen">
+          <div className="flex-1 container mx-auto p-8 space-y-6">
+            <h1 className="text-3xl font-bold">Subscriptions</h1>
+            <div className="flex items-center justify-center py-8">
+              <div className="text-muted-foreground">Loading subscriptions...</div>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex h-screen bg-white dark:bg-neutral-900">
+        <MainSidebar />
+        <main className="flex-1 flex flex-col min-h-screen">
+          <div className="flex-1 container mx-auto p-8 space-y-6">
+            <h1 className="text-3xl font-bold">Subscriptions</h1>
+            <div className="flex items-center justify-center py-8">
+              <div className="text-red-500">Error: {error}</div>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  const subscriptions = subscriptionsData?.data || [];
+  const total = subscriptionsData?.pagination?.total_items || 0;
+  const hasMore = subscriptionsData?.has_more || false;
+  const startItem = total === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
+  const endItem = Math.min(currentPage * ITEMS_PER_PAGE, total);
 
   return (
     <div className="flex h-screen bg-white dark:bg-neutral-900">

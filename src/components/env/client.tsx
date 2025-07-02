@@ -4,9 +4,8 @@ import { createContext, useContext, ReactNode } from 'react';
 
 // Define the shape of our config context
 interface PublicConfig {
-  // Supabase
-  supabaseUrl: string;
-  supabaseAnonKey: string;
+  // Web3Auth
+  web3AuthClientId: string;
 
   // Web3/Blockchain
   usdcContractAddress: string;
@@ -26,9 +25,8 @@ interface PublicConfig {
 
 // Create context with a default empty state
 const EnvConfigContext = createContext<PublicConfig>({
-  // Supabase
-  supabaseUrl: '',
-  supabaseAnonKey: '',
+  // Web3Auth
+  web3AuthClientId: '',
 
   // Web3/Blockchain
   usdcContractAddress: '',

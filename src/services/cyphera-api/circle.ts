@@ -36,12 +36,16 @@ export class CircleAPI extends CypheraAPI {
   ): Promise<CircleUserData> {
     if (!workspaceId) throw new Error('Workspace ID is required');
     try {
-      // Use workspaceId in path, use public headers
-      const response = await fetch(`${this.baseUrl}/admin/circle/users/${workspaceId}`, {
+      const headers = this.getPublicHeaders();
+      const url = `${this.baseUrl}/admin/circle/users/${workspaceId}`;
+      
+      // Use workspaceId in path, use public headers for admin API
+      const response = await fetch(url, {
         method: 'POST',
-        headers: this.getPublicHeaders(),
+        headers,
         body: JSON.stringify(request),
       });
+      
       // Assuming backend returns CircleUserData directly or within a data object
       // Adjust this based on actual backend response structure if necessary
       const result = await this.handleResponse<{ data: CircleUserData } | CircleUserData>(response);
@@ -59,13 +63,11 @@ export class CircleAPI extends CypheraAPI {
   async getUserByToken(context: UserRequestContext): Promise<CircleUserResponse> {
     if (!context.workspace_id) throw new Error('Workspace ID is required in context');
     try {
-      // Use workspaceId in path, use public headers
+      // Use workspaceId in path, use public headers for admin API
       const response = await fetch(
         `${this.baseUrl}/admin/circle/users/${context.workspace_id}/token`,
         {
           method: 'GET',
-          // Backend route requires user_token header, which *should* be in getHeaders
-          // BUT user asked for public headers only. This might fail if backend strictly enforces user_token header.
           headers: this.getPublicHeaders(),
         }
       );
@@ -78,7 +80,7 @@ export class CircleAPI extends CypheraAPI {
 
   /**
    * Gets a specific user by ID.
-   * Uses public headers.
+   * Uses public headers for admin API.
    */
   async getUserById(userId: string): Promise<CircleUserResponse> {
     try {
@@ -95,7 +97,7 @@ export class CircleAPI extends CypheraAPI {
 
   /**
    * Creates a token for a Circle user.
-   * Requires workspaceId in the path. Uses public headers.
+   * Requires workspaceId in the path. Uses public headers for admin API.
    */
   async createUserToken(
     workspaceId: string,
@@ -279,7 +281,7 @@ export class CircleAPI extends CypheraAPI {
   ): Promise<CircleCreateWalletsResponse> {
     if (!workspace_id) throw new Error('Workspace ID is required in context');
     try {
-      // Use workspaceId in path, use public headers
+      // Use workspaceId in path, use public headers for admin API
       const response = await fetch(`${this.baseUrl}/admin/circle/wallets/${workspace_id}`, {
         method: 'POST',
         headers: this.getPublicHeaders(),
@@ -319,7 +321,7 @@ export class CircleAPI extends CypheraAPI {
       const queryString = queryParams.toString();
       const url = `${this.baseUrl}/admin/circle/wallets/${context.workspace_id}${queryString ? `?${queryString}` : ''}`;
 
-      // Use workspaceId in path, use public headers
+      // Use workspaceId in path, use public headers for admin API
       const response = await fetch(url, {
         method: 'GET',
         headers: this.getPublicHeaders(),

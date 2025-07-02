@@ -1,27 +1,16 @@
-import { createClient } from '@/lib/supabase/server';
 import EnvConfigClient from './client';
 import React from 'react';
 
 // This is a server component (no "use client" directive)
 export default async function EnvConfigProvider({ children }: { children: React.ReactNode }) {
-  // Access environment variables securely on the server
-  const supabase = createClient();
-
-  // Get session data
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  const isAuthenticated = !!user;
-
-  // Log the specific environment variable on the server
-  console.log('[Server Env] CIRCLE_APP_ID:', process.env.NEXT_PUBLIC_CIRCLE_APP_ID);
+  // TODO: Get authentication status from Web3Auth
+  const isAuthenticated = false; // Will be determined by Web3Auth client-side
 
   // Access all environment variables securely
   // These can be either NEXT_PUBLIC_ prefixed or private variables
   const config = {
-    // Supabase
-    supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL || '',
-    supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '',
+    // Web3Auth
+    web3AuthClientId: process.env.NEXT_PUBLIC_WEB3AUTH_CLIENT_ID || '',
 
     // Web3/Blockchain
     usdcContractAddress: process.env.NEXT_PUBLIC_USDC_CONTRACT_ADDRESS || '',

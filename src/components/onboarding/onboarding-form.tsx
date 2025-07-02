@@ -23,6 +23,7 @@ import Script from 'next/script';
 import dynamic from 'next/dynamic';
 import { useEnvConfig } from '@/components/env/client';
 
+
 // Dynamically import the GooglePlacesAutocomplete with no SSR
 const DynamicGooglePlacesAutocomplete = dynamic(() => import('react-google-places-autocomplete'), {
   ssr: false,
@@ -32,9 +33,13 @@ export function OnboardingForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGoogleLoaded, setIsGoogleLoaded] = useState(false);
   const [scriptError, setScriptError] = useState<string | null>(null);
+
   const router = useRouter();
   const { toast } = useToast();
   const envConfig = useEnvConfig();
+
+  // Authentication is now handled by middleware and session store
+  // No need for client-side JWT management
 
   // Get Google Maps API key from environment config
   const googleMapsApiKey = envConfig.googleMapsApiKey;
@@ -144,7 +149,6 @@ export function OnboardingForm() {
 
   const onSubmit = async (data: OnboardingFormValues) => {
     if (!data) {
-      console.error('No form data available');
       toast({
         title: 'Error',
         description: 'No form data available. Please try again.',
@@ -160,28 +164,42 @@ export function OnboardingForm() {
         ...data,
         finished_onboarding: true,
       };
+      
+      // Authentication headers will be automatically injected by middleware
+      const headers = {
+        'Content-Type': 'application/json',
+      };
 
       const response = await fetch('/api/accounts/onboard', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
+        headers,
         body: JSON.stringify(requestBody),
       });
 
       if (!response.ok) {
-        throw new Error('Failed to update account');
+        let errorMessage = 'Failed to update account';
+        try {
+          const errorData = await response.text();
+          errorMessage = `Failed to update account: ${response.status} ${response.statusText}`;
+        } catch (parseError) {
+          // Error parsing error response
+        }
+        throw new Error(errorMessage);
       }
 
-      await response.json();
+      const result = await response.json();
+
+      // Note: Authentication cookie is httpOnly and will be updated by the backend API response
 
       toast({
         title: 'Success',
         description: 'Your profile has been updated successfully.',
       });
 
-      router.push('/dashboard');
+      // Check for redirect parameter or go to dashboard
+      const urlParams = new URLSearchParams(window.location.search);
+      const redirectTo = urlParams.get('redirect') || '/dashboard';
+      router.push(redirectTo);
     } catch (error) {
       console.error('Form submission error:', {
         name: error instanceof Error ? error.name : 'Unknown',
@@ -201,6 +219,8 @@ export function OnboardingForm() {
       setIsSubmitting(false);
     }
   };
+
+
 
   return (
     <>

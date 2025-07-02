@@ -1,3 +1,5 @@
+'use client';
+
 import { MainSidebar } from '@/components/layout/main-sidebar';
 import { Button } from '@/components/ui/button';
 import { Package, MoreHorizontal } from 'lucide-react';
@@ -7,7 +9,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { getAPIContext } from '@/lib/cyphera-api/server-api';
 import { CreateProductDialog } from '@/components/products/create-product-dialog';
 import { EditProductDialog } from '@/components/products/edit-product-dialog';
 import { DeleteProductButton } from '@/components/products/delete-product-button';
@@ -16,41 +17,104 @@ import { formatProductInterval, formatProductType } from '@/lib/utils/products';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { ProductsPagination } from '@/components/products/products-pagination';
 import { ProductsRefreshHandler } from '@/components/products/products-refresh-handler';
-import { requireAuth } from '@/lib/auth/require-auth';
 import { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY, CURRENCY_SYMBOLS } from '@/lib/constants/currency';
-import { getNetworksWithTokens } from '../common';
 import { ProductResponse, ProductTokenResponse } from '@/types/product';
 import { TokenResponse } from '@/types/token';
 import { PaginatedResponse } from '@/types/common';
-
-export const dynamic = 'force-dynamic'; // Opt out of static rendering
+import { NetworkWithTokensResponse } from '@/types/network';
+import { WalletResponse } from '@/types/wallet';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 
 const ITEMS_PER_PAGE = 10;
 
-async function getProducts(page: number = 1): Promise<PaginatedResponse<ProductResponse>> {
-  await requireAuth();
-  const { api, userContext } = await getAPIContext();
-  const products = await api.products.getProducts(userContext, {
-    limit: ITEMS_PER_PAGE,
-    page: page,
-  });
-  return products;
-}
+export default function ProductsPage() {
+  const [productsData, setProductsData] = useState<PaginatedResponse<ProductResponse> | null>(null);
+  const [activeNetworks, setActiveNetworks] = useState<NetworkWithTokensResponse[]>([]);
+  const [wallets, setWallets] = useState<WalletResponse[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  
+  const searchParams = useSearchParams();
+  const currentPage = Number(searchParams.get('page')) || 1;
 
-async function getWallets() {
-  await requireAuth();
-  const { api, userContext } = await getAPIContext();
-  const wallets = await api.wallets.listWallets(userContext);
-  return wallets;
-}
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        setLoading(true);
+        setError(null);
+        
+        // Fetch products, networks, and wallets in parallel
+        const [productsResponse, networksResponse, walletsResponse] = await Promise.all([
+          fetch(`/api/products?page=${currentPage}&limit=${ITEMS_PER_PAGE}`),
+          fetch('/api/networks?active=true'),
+          fetch('/api/wallets')
+        ]);
 
-export default async function ProductsPage({ searchParams }: { searchParams: { page?: string } }) {
-  const currentPage = Number(searchParams.page) || 1;
-  const { has_more, data: products, pagination } = await getProducts(currentPage);
-  const activeNetworks = await getNetworksWithTokens();
-  const wallets = await getWallets();
+        if (!productsResponse.ok) {
+          throw new Error(`Failed to fetch products: ${productsResponse.statusText}`);
+        }
 
-  const totalItems = pagination?.total_items ?? 0;
+        if (!networksResponse.ok) {
+          throw new Error(`Failed to fetch networks: ${networksResponse.statusText}`);
+        }
+
+        if (!walletsResponse.ok) {
+          throw new Error(`Failed to fetch wallets: ${walletsResponse.statusText}`);
+        }
+
+        const productsResult = await productsResponse.json();
+        const networksResult = await networksResponse.json();
+        const walletsResult = await walletsResponse.json();
+
+        setProductsData(productsResult);
+        setActiveNetworks(networksResult || []);
+        setWallets(walletsResult || []);
+      } catch (err) {
+        console.error('Failed to fetch data:', err);
+        setError(err instanceof Error ? err.message : 'Failed to fetch data');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchData();
+  }, [currentPage]);
+
+  if (loading) {
+    return (
+      <div className="flex h-screen bg-white dark:bg-neutral-900">
+        <MainSidebar />
+        <main className="flex-1 flex flex-col min-h-screen">
+          <div className="flex-1 container mx-auto p-8 space-y-6">
+            <h1 className="text-3xl font-bold">Products</h1>
+            <div className="flex items-center justify-center py-8">
+              <div className="text-muted-foreground">Loading products...</div>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex h-screen bg-white dark:bg-neutral-900">
+        <MainSidebar />
+        <main className="flex-1 flex flex-col min-h-screen">
+          <div className="flex-1 container mx-auto p-8 space-y-6">
+            <h1 className="text-3xl font-bold">Products</h1>
+            <div className="flex items-center justify-center py-8">
+              <div className="text-red-500">Error: {error}</div>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  const products = productsData?.data || [];
+  const totalItems = productsData?.pagination?.total_items ?? 0;
   const startItem = totalItems === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
   const endItem = Math.min(currentPage * ITEMS_PER_PAGE, totalItems);
 
@@ -89,11 +153,6 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
             <>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {products.map((product) => {
-                  console.log('[ProductCard]', {
-                    currency: product.prices?.[0]?.currency,
-                    price: product.prices?.[0]?.unit_amount_in_pennies,
-                    name: product.name,
-                  });
                   return (
                     <Card
                       key={product.id}
@@ -199,7 +258,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
                             rel="noopener noreferrer"
                             className="hover:underline text-blue-600 dark:text-blue-400 text-sm"
                           >
-                            Subscription Link →
+                            View Public Link
                           </a>
                         )}
                       </CardFooter>
@@ -210,11 +269,12 @@ export default async function ProductsPage({ searchParams }: { searchParams: { p
             </>
           )}
         </div>
-        {totalItems > 0 && (
+
+        {productsData && (productsData.pagination?.total_items || 0) > 0 && (
           <div className="container mx-auto px-8 pb-8">
             <ProductsPagination
               currentPage={currentPage}
-              hasMore={has_more}
+              hasMore={productsData.has_more}
               startItem={startItem}
               endItem={endItem}
               total={totalItems}

@@ -1,5 +1,5 @@
-import { NextResponse } from 'next/server';
-import { getAPIContext } from '@/lib/cyphera-api/server-api';
+import { NextRequest, NextResponse } from 'next/server';
+import { getAPIContextFromSession } from '@/lib/cyphera-api/server-api';
 import { requireAuth } from '@/lib/auth/require-auth';
 import type { UpdateWalletRequest } from '@/types/wallet';
 
@@ -13,12 +13,12 @@ interface RouteParams {
  * PUT /api/wallets/[walletId]
  * Updates a specific wallet by ID
  */
-export async function PUT(request: Request, { params }: RouteParams) {
+export async function PUT(request: NextRequest, { params }: RouteParams) {
   try {
     await requireAuth();
     const body = (await request.json()) as UpdateWalletRequest;
 
-    const { api, userContext } = await getAPIContext();
+    const { api, userContext } = await getAPIContextFromSession(request);
     const wallet = await api.wallets.updateWallet(userContext, params.walletId, body);
 
     return NextResponse.json(wallet);
@@ -36,10 +36,10 @@ export async function PUT(request: Request, { params }: RouteParams) {
  * DELETE /api/wallets/[walletId]
  * Deletes a specific wallet by ID
  */
-export async function DELETE(_: Request, { params }: RouteParams) {
+export async function DELETE(request: NextRequest, { params }: RouteParams) {
   try {
     await requireAuth();
-    const { api, userContext } = await getAPIContext();
+    const { api, userContext } = await getAPIContextFromSession(request);
     await api.wallets.deleteWallet(userContext, params.walletId);
     return new NextResponse(null, { status: 204 });
   } catch (error) {

@@ -1,6 +1,5 @@
-import { NextResponse } from 'next/server';
-import { getAPIContext } from '@/lib/cyphera-api/server-api';
-import { requireAuth } from '@/lib/auth/require-auth';
+import { NextRequest, NextResponse } from 'next/server';
+import { getAPIContextFromSession } from '@/lib/cyphera-api/server-api';
 import { CreateWalletsRequest } from '@/types/circle';
 
 /**
@@ -8,9 +7,8 @@ import { CreateWalletsRequest } from '@/types/circle';
  * Creates Circle wallets.
  * Calls the backend service which uses Public Headers + User-Token header.
  */
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
-    await requireAuth();
     const body = (await request.json()) as CreateWalletsRequest; // Expect body without user_token
 
     if (!body.idempotency_key || !body.blockchains || body.blockchains.length === 0) {
@@ -20,8 +18,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const { api } = await getAPIContext();
-    const { userContext } = await getAPIContext();
+    const { api, userContext } = await getAPIContextFromSession(request);
     const workspaceId = userContext?.workspace_id;
     if (!workspaceId) {
       return NextResponse.json({ error: 'Workspace ID is required in context' }, { status: 400 });
@@ -37,7 +34,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(createResponse);
   } catch (error) {
-    if (error instanceof Error && error.message === 'Unauthorized') {
+    if (error instanceof Error && error.message.includes('session')) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
     console.error('Error creating Circle wallets:', error);
@@ -51,15 +48,14 @@ export async function POST(request: Request) {
  * Lists Circle wallets.
  * Calls the backend service which uses Public Headers + User-Token header.
  */
-export async function GET(request: Request, { params }: { params: { workspaceId: string } }) {
+export async function GET(request: NextRequest, { params }: { params: { workspaceId: string } }) {
   try {
-    await requireAuth();
     const { workspaceId } = params;
     if (!workspaceId) {
       return NextResponse.json({ error: 'Workspace ID is required in path' }, { status: 400 });
     }
 
-    const { api, userContext } = await getAPIContext();
+    const { api, userContext } = await getAPIContextFromSession(request);
 
     const { searchParams } = new URL(request.url);
     const listParams = {
@@ -79,7 +75,7 @@ export async function GET(request: Request, { params }: { params: { workspaceId:
 
     return NextResponse.json(listResponse);
   } catch (error) {
-    if (error instanceof Error && error.message === 'Unauthorized') {
+    if (error instanceof Error && error.message.includes('session')) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
     console.error('Error listing Circle wallets:', error);

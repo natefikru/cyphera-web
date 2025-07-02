@@ -1,3 +1,5 @@
+'use client';
+
 import { MainSidebar } from '@/components/layout/main-sidebar';
 import { Button } from '@/components/ui/button';
 import { Users2, Mail, MoreHorizontal } from 'lucide-react';
@@ -16,33 +18,84 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { requireAuth } from '@/lib/auth/require-auth';
-import { getAPIContext } from '@/lib/cyphera-api/server-api';
 import { CustomersPagination } from '@/components/customers/customers-pagination';
 import { DeleteCustomerButton } from '@/components/customers/delete-customer-button';
 import { EditCustomerButton } from '@/components/customers/edit-customer-button';
 import { CreateCustomerButton } from '@/components/customers/create-customer-button';
-
-export const dynamic = 'force-dynamic'; // Opt out of static rendering
+import { PaginatedResponse } from '@/types/common';
+import { CustomerResponse } from '@/types/customer';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 
 const ITEMS_PER_PAGE = 10;
 
-async function getCustomers(page: number = 1) {
-  await requireAuth();
-  const { api, userContext } = await getAPIContext();
-  const customers = await api.customers.getCustomers(userContext, {
-    limit: ITEMS_PER_PAGE,
-    page: page,
-  });
-  return customers;
-}
+export default function CustomersPage() {
+  const [customersData, setCustomersData] = useState<PaginatedResponse<CustomerResponse> | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  
+  const searchParams = useSearchParams();
+  const currentPage = Number(searchParams.get('page')) || 1;
 
-export default async function CustomersPage({ searchParams }: { searchParams: { page?: string } }) {
-  const currentPage = Number(searchParams.page) || 1;
-  const customersResponse = await getCustomers(currentPage);
+  useEffect(() => {
+    async function fetchCustomers() {
+      try {
+        setLoading(true);
+        setError(null);
+        
+        const response = await fetch(`/api/customers?page=${currentPage}&limit=${ITEMS_PER_PAGE}`);
 
-  const customers = customersResponse.data || [];
-  const total = customersResponse.pagination?.total_items || 0;
+        if (!response.ok) {
+          throw new Error(`Failed to fetch customers: ${response.statusText}`);
+        }
+
+        const result = await response.json();
+        setCustomersData(result);
+      } catch (err) {
+        console.error('Failed to fetch customers:', err);
+        setError(err instanceof Error ? err.message : 'Failed to fetch customers');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchCustomers();
+  }, [currentPage]);
+
+  if (loading) {
+    return (
+      <div className="flex h-screen bg-white dark:bg-neutral-900">
+        <MainSidebar />
+        <main className="flex-1 flex flex-col min-h-screen">
+          <div className="flex-1 container mx-auto p-8 space-y-6">
+            <h1 className="text-3xl font-bold">Customers</h1>
+            <div className="flex items-center justify-center py-8">
+              <div className="text-muted-foreground">Loading customers...</div>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex h-screen bg-white dark:bg-neutral-900">
+        <MainSidebar />
+        <main className="flex-1 flex flex-col min-h-screen">
+          <div className="flex-1 container mx-auto p-8 space-y-6">
+            <h1 className="text-3xl font-bold">Customers</h1>
+            <div className="flex items-center justify-center py-8">
+              <div className="text-red-500">Error: {error}</div>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  const customers = customersData?.data || [];
+  const total = customersData?.pagination?.total_items || 0;
 
   return (
     <div className="flex h-screen bg-white dark:bg-neutral-900">
@@ -118,14 +171,16 @@ export default async function CustomersPage({ searchParams }: { searchParams: { 
               <CreateCustomerButton />
             </div>
           ) : (
-            <div className="space-y-4">
-              <CustomersPagination pageData={customersResponse} />
-            </div>
+            customersData && (
+              <div className="space-y-4">
+                <CustomersPagination pageData={customersData} />
+              </div>
+            )
           )}
         </div>
-        {total > 0 && (
+        {total > 0 && customersData && (
           <div className="container mx-auto px-8 pb-8">
-            <CustomersPagination pageData={customersResponse} />
+            <CustomersPagination pageData={customersData} />
           </div>
         )}
       </main>

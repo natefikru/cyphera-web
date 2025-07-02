@@ -141,8 +141,6 @@ export function AddWalletDialog({
         verified: false,
       };
 
-      console.log('[connect-wallet-dialog] Sending data:', JSON.stringify(fullData, null, 2));
-
       const response = await fetch('/api/wallets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

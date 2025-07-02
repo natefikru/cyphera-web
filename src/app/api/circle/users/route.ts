@@ -1,13 +1,12 @@
-import { NextResponse } from 'next/server';
-import { getAPIContext } from '@/lib/cyphera-api/server-api';
-import { requireAuth } from '@/lib/auth/require-auth';
+import { NextRequest, NextResponse } from 'next/server';
+import { getAPIContextFromSession } from '@/lib/cyphera-api/server-api';
 
 /**
  * POST /api/circle/users
  * Creates a new Circle user associated with the workspace.
  * Calls the backend service which uses an Admin API Key.
  */
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
     const { external_user_id } = await request.json();
     if (!external_user_id) {
@@ -17,13 +16,9 @@ export async function POST(request: Request) {
       );
     }
 
-    // Require frontend auth to get context (like account ID if needed by getAPIContext)
-    await requireAuth();
-
-    // Get the API client
-    const { api } = await getAPIContext();
-
-    const { userContext } = await getAPIContext();
+    // Get the API context from session
+    const { api, userContext } = await getAPIContextFromSession(request);
+    
     const workspaceId = userContext?.workspace_id;
     if (!workspaceId) {
       return NextResponse.json({ error: 'Workspace ID is required in context' }, { status: 400 });
@@ -36,7 +31,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(userResponse);
   } catch (error) {
-    if (error instanceof Error && error.message === 'Unauthorized') {
+    if (error instanceof Error && error.message.includes('session')) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
     console.error('Error creating Circle user:', error);

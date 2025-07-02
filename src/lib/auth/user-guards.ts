@@ -1,4 +1,14 @@
-import type { CypheraUser, CypheraSupabaseUser } from '@/types/supabase';
+import type { CypheraUser } from '@/lib/auth/session';
+
+/**
+ * Type for user data with all required fields
+ */
+interface CypheraWeb3AuthUser extends CypheraUser {
+  user_id: string;
+  account_id: string;
+  workspace_id: string;
+  access_token: string;
+}
 
 /**
  * Type guard to check if a user has all required account information
@@ -11,11 +21,11 @@ export function hasRequiredAccountInfo(user: CypheraUser | null): boolean {
 }
 
 /**
- * Convert a CypheraUser to a CypheraSupabaseUser if it has all required fields
+ * Convert a CypheraUser to a CypheraWeb3AuthUser if it has all required fields
  * @param user - The user object to convert
  * @returns The converted user object or null if missing required fields
  */
-export function asRequiredUser(user: CypheraUser | null): Partial<CypheraSupabaseUser> | null {
+export function asRequiredUser(user: CypheraUser | null): Partial<CypheraWeb3AuthUser> | null {
   if (!hasRequiredAccountInfo(user) || !user) return null;
 
   return {

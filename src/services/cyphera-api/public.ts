@@ -28,12 +28,22 @@ export class PublicAPI extends CypheraAPI {
   /**
    * Creates/registers an account in the Cyphera system.
    * Requires system admin API Key access.
-   * @param accountData - The account creation data
+   * @param accountData - The account creation data (including optional wallet data)
    * @returns Promise<AccountAccessResponse>
    * @throws Error if the API call fails
    */
   async signInOrRegister(accountData: AccountRequest): Promise<AccountAccessResponse> {
     try {
+      // Log wallet data being sent to backend if present
+      if (accountData.wallet_data) {
+        console.log('🚀 Sending Web3Auth wallet data to backend:', {
+          wallet_type: accountData.wallet_data.wallet_type,
+          wallet_address: accountData.wallet_data.wallet_address,
+          network_id: accountData.wallet_data.network_id,
+          nickname: accountData.wallet_data.nickname,
+        });
+      }
+
       const response = await fetch(`${this.baseUrl}/admin/accounts/signin`, {
         method: 'POST',
         headers: this.getPublicHeaders(),
