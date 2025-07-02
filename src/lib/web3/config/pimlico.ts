@@ -2,15 +2,7 @@ import { http, type Chain } from 'viem';
 import { createBundlerClient, createPaymasterClient } from 'viem/account-abstraction';
 import { baseSepolia, sepolia, base } from 'viem/chains';
 
-/**
- * Pimlico configuration for different networks
- */
-interface PimlicoNetworkConfig {
-  bundlerUrl: string;
-  paymasterUrl: string;
-  chain: Chain;
-  name: string;
-}
+
 
 /**
  * Get Pimlico API key from environment

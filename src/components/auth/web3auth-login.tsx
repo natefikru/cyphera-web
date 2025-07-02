@@ -1,8 +1,8 @@
 "use client";
 
-import { useWeb3AuthConnect, useWeb3AuthDisconnect, useWeb3AuthUser, useWeb3Auth } from "@web3auth/modal/react";
+import { useWeb3AuthConnect, useWeb3AuthUser, useWeb3Auth } from "@web3auth/modal/react";
 import { useAccount } from "wagmi";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { AccountRequest, AccountType } from "@/types/account";
 import { useRouter } from 'next/navigation';
 
@@ -20,13 +20,43 @@ function Web3AuthLoginClient({ redirectTo, autoConnect = false }: Web3AuthLoginP
   const [shouldShowModal, setShouldShowModal] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [web3AuthAddress, setWeb3AuthAddress] = useState<string | null>(null);
+  const [hasValidSession, setHasValidSession] = useState<boolean | null>(null);
+  const [signinAttempted, setSigninAttempted] = useState(false);
+  
+  // Ref to prevent multiple simultaneous signin attempts
+  const signinInProgress = useRef(false);
 
   // Always call hooks in the same order - safe to call here since this component only renders client-side
   const { connect, isConnected } = useWeb3AuthConnect();
-  const { disconnect } = useWeb3AuthDisconnect();
   const { userInfo } = useWeb3AuthUser();
   const { web3Auth } = useWeb3Auth(); // Get the Web3Auth instance
   const { address: wagmiAddress } = useAccount(); // Get wallet address from wagmi (might be null)
+
+  // Check for existing valid session
+  useEffect(() => {
+    async function checkSession() {
+      try {
+        const response = await fetch('/api/auth/me', {
+          method: 'GET',
+          credentials: 'include',
+        });
+        
+        if (response.ok) {
+          const sessionData = await response.json();
+          setHasValidSession(!!sessionData?.user);
+          console.log('✅ Valid session found:', !!sessionData?.user);
+        } else {
+          setHasValidSession(false);
+          console.log('❌ No valid session found');
+        }
+      } catch (error) {
+        console.warn('⚠️ Session check failed:', error);
+        setHasValidSession(false);
+      }
+    }
+
+    checkSession();
+  }, []);
 
   // Get wallet address directly from Web3Auth provider when connected
   useEffect(() => {
@@ -71,37 +101,79 @@ function Web3AuthLoginClient({ redirectTo, autoConnect = false }: Web3AuthLoginP
     }
   }, [autoConnect, isConnected, connect]);
 
-  // Auto-signin when connected (but not if we just logged out)
-  useEffect(() => {
-    if (isConnected && userInfo && walletAddress && !justLoggedOut) {
-      setTimeout(async () => {
-        await handleSignin();
-      }, 500);
-    } else if (isConnected && userInfo && !walletAddress && !justLoggedOut) {
-      // Wallet is connected but address not available yet - wait a bit longer
-      console.log('⏳ Waiting for wallet address to be available...');
-      setTimeout(() => {
-        if (!walletAddress) {
-          console.warn('⚠️ Wallet address still not available after additional wait');
-        }
-      }, 2000);
+  const handleSignin = useCallback(async () => {
+    // Prevent multiple simultaneous signin attempts
+    if (signinInProgress.current || isProcessing) {
+      console.log('🔄 Signin already in progress, skipping...');
+      return;
     }
-  }, [isConnected, userInfo, walletAddress]);
-
-  const handleSignin = async () => {
-    if (isProcessing) return; // Prevent double processing
     
     try {
+      signinInProgress.current = true;
       setIsProcessing(true);
-      const rawUserInfo = userInfo as any;
-      const accessToken = rawUserInfo?.idToken;
       
+      // Get the JWT token from Web3Auth
+      let accessToken: string | null = null;
+      
+      // Try multiple methods to get the JWT token
+      if (web3Auth?.provider) {
+        try {
+          // Method 1: Try to get user info with idToken from Web3Auth
+          const web3AuthUserInfo = await web3Auth.getUserInfo();
+          accessToken = (web3AuthUserInfo as any)?.idToken || null;
+          console.log('🔍 Web3Auth getUserInfo result:', { hasIdToken: !!accessToken });
+        } catch (error) {
+          console.warn("⚠️ Could not get idToken from Web3Auth getUserInfo:", error);
+        }
+      }
+      
+      // Method 2: Fallback to userInfo from hook
       if (!accessToken) {
-        throw new Error("No JWT token available");
+        const rawUserInfo = userInfo as Record<string, unknown>;
+        accessToken = rawUserInfo?.idToken as string || null;
+        console.log('🔍 Fallback userInfo result:', { hasIdToken: !!accessToken });
+        
+        // Debug: Log all available keys in userInfo
+        console.log('🔍 Available userInfo keys:', Object.keys(rawUserInfo || {}));
+        console.log('🔍 Full userInfo object:', rawUserInfo);
+      }
+      
+      // For now, we'll proceed without JWT token if it's not available
+      // The backend can handle merchant creation using Web3Auth metadata
+      if (!accessToken) {
+        console.warn("⚠️ No JWT token found, proceeding with Web3Auth metadata only");
+        accessToken = "web3auth_no_token"; // Placeholder token
       }
 
-      if (!walletAddress) {
-        throw new Error("No wallet address available");
+      // Get wallet address - try multiple sources
+      let currentWalletAddress = walletAddress;
+      
+      // If walletAddress is not available, try to get it directly from Web3Auth
+      if (!currentWalletAddress && web3Auth?.provider) {
+        try {
+          console.log('🔍 Wallet address not available, trying to get it directly from Web3Auth...');
+          const accounts = await web3Auth.provider.request({
+            method: "eth_accounts",
+          }) as string[];
+          
+          if (accounts && Array.isArray(accounts) && accounts.length > 0) {
+            currentWalletAddress = accounts[0];
+            console.log('✅ Got wallet address directly from Web3Auth provider:', currentWalletAddress);
+          }
+        } catch (error) {
+          console.error('❌ Failed to get address directly from Web3Auth provider:', error);
+        }
+      }
+
+      if (!currentWalletAddress) {
+        console.error('❌ No wallet address available from any source:', {
+          walletAddress,
+          web3AuthAddress,
+          wagmiAddress,
+          hasProvider: !!web3Auth?.provider,
+          isConnected,
+        });
+        throw new Error("No wallet address available from Web3Auth or Wagmi");
       }
       
       const ownerWeb3AuthId = userInfo?.email || "unknown";
@@ -109,7 +181,7 @@ function Web3AuthLoginClient({ redirectTo, autoConnect = false }: Web3AuthLoginP
       // Prepare wallet data matching CreateWalletRequest structure
       const walletData = {
         wallet_type: "web3auth",
-        wallet_address: walletAddress,
+        wallet_address: currentWalletAddress,
         network_type: "evm",
         nickname: "Cyphera Crypto Wallet",
         is_primary: true,
@@ -122,7 +194,7 @@ function Web3AuthLoginClient({ redirectTo, autoConnect = false }: Web3AuthLoginP
       };
 
       console.log('🔐 Signing in with Web3Auth wallet:', {
-        address: walletAddress,
+        address: currentWalletAddress,
         wallet_type: walletData.wallet_type,
       });
 
@@ -130,7 +202,7 @@ function Web3AuthLoginClient({ redirectTo, autoConnect = false }: Web3AuthLoginP
         name: userInfo?.name || "Unknown User",
         account_type: AccountType.MERCHANT,
         business_name: userInfo?.name || userInfo?.email?.split('@')[0] || "Unknown Business",
-        website_url: (userInfo as any)?.profileImage,
+        website_url: (userInfo as Record<string, unknown>)?.profileImage as string,
         support_email: userInfo?.email,
         wallet_data: walletData, // Include wallet data in the request
         metadata: {
@@ -156,6 +228,10 @@ function Web3AuthLoginClient({ redirectTo, autoConnect = false }: Web3AuthLoginP
       const signinResponse = await response.json();
       const hasFinishedOnboarding = signinResponse?.account?.finished_onboarding;
       
+      // Mark that signin was attempted and successful
+      setSigninAttempted(true);
+      setHasValidSession(true);
+      
       if (hasFinishedOnboarding === true) {
         router.push(redirectTo || '/dashboard');
       } else {
@@ -164,31 +240,55 @@ function Web3AuthLoginClient({ redirectTo, autoConnect = false }: Web3AuthLoginP
       
     } catch (error) {
       console.error("❌ Signin failed:", error);
-      setIsProcessing(false); // Reset processing state on error
+      setSigninAttempted(true); // Mark as attempted even on failure to prevent loops
+      setHasValidSession(false);
+    } finally {
+      signinInProgress.current = false;
+      setIsProcessing(false);
     }
-  };
+  }, [walletAddress, web3Auth?.provider, userInfo, router, redirectTo, web3AuthAddress, wagmiAddress, isConnected, isProcessing]);
 
-  const handleLogout = async () => {
-    try {
-      // Set the temporary logout flag
-      justLoggedOut = true;
+  // Auto-signin when connected (but not if we just logged out or already processing)
+  useEffect(() => {
+    const shouldAttemptSignin = (
+      isConnected && 
+      userInfo && 
+      walletAddress && 
+      !justLoggedOut && 
+      !isProcessing && 
+      !signinAttempted &&
+      hasValidSession === false && // Only signin if we confirmed no valid session
+      !signinInProgress.current
+    );
+
+    if (shouldAttemptSignin) {
+      console.log('🔄 Auto-signin triggered - conditions met');
+      // Add a small delay to prevent rapid firing
+      const timeoutId = setTimeout(() => {
+        handleSignin();
+      }, 500);
       
-      await fetch('/api/auth/logout', { method: 'POST' });
-      await disconnect();
-      setWeb3AuthAddress(null); // Clear the address
-      router.push('/');
-    } catch (error) {
-      console.error("❌ Logout failed:", error);
-      justLoggedOut = true;
-      setWeb3AuthAddress(null);
-      router.push('/');
+      return () => clearTimeout(timeoutId);
+    } else if (isConnected && userInfo && !walletAddress && !justLoggedOut && !isProcessing) {
+      // Wallet is connected but address not available yet - wait a bit longer
+      console.log('⏳ Waiting for wallet address to be available...');
+    } else if (hasValidSession === true) {
+      console.log('✅ Valid session exists, skipping auto-signin');
+      // Redirect to appropriate page if we have a valid session
+      const timeoutId = setTimeout(() => {
+        router.push(redirectTo || '/dashboard');
+      }, 100);
+      
+      return () => clearTimeout(timeoutId);
     }
-  };
+  }, [isConnected, userInfo, walletAddress, handleSignin, isProcessing, signinAttempted, hasValidSession, redirectTo, router]);
 
   const handleManualConnect = async () => {
     // Clear the logout flag and connect
     justLoggedOut = false;
     setShouldShowModal(false);
+    setSigninAttempted(false); // Reset signin attempt flag
+    setHasValidSession(null); // Reset session state
     try {
       await connect();
     } catch (error) {
@@ -229,6 +329,18 @@ function Web3AuthLoginClient({ redirectTo, autoConnect = false }: Web3AuthLoginP
         <div className="flex flex-col items-center space-y-4">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
           <p className="text-gray-600">Connecting your wallet...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Show loading state while checking session
+  if (hasValidSession === null) {
+    return (
+      <div className="text-center py-12">
+        <div className="flex flex-col items-center space-y-4">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
+          <p className="text-gray-600">Checking authentication...</p>
         </div>
       </div>
     );

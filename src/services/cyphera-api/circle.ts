@@ -497,6 +497,7 @@ export class CircleAPI extends CypheraAPI {
         }
       );
       // Adjust based on actual backend response structure
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const result = await this.handleResponse<{ data: any } | any>(response);
       return 'data' in result ? result.data : result;
     } catch (error) {

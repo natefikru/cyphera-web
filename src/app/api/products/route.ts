@@ -56,6 +56,7 @@ export async function POST(request: NextRequest) {
     const message = error instanceof Error ? error.message : 'Failed to create product';
     // Check if it might be a validation error (e.g., 400, 422) vs server error (500)
     // This requires the API to return appropriate status codes
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const status = (error as any)?.status === 400 || (error as any)?.status === 422 ? 400 : 500;
     return NextResponse.json({ error: message }, { status });
   }

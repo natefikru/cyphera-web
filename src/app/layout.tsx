@@ -15,12 +15,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en">
       <body className={inter.className}>
-        <Web3Provider>
-          <CircleSDKProvider>
-            {children}
-            <Toaster />
-          </CircleSDKProvider>
-        </Web3Provider>
+          <Web3Provider>
+            <CircleSDKProvider>
+              {children}
+              <Toaster />
+            </CircleSDKProvider>
+          </Web3Provider>
       </body>
     </html>
   );

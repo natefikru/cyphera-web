@@ -183,9 +183,9 @@ function WagmiConfigProvider({ children, initialState }: { children: ReactNode; 
   // Render state: Config successfully created
   if (config) {
     return (
-      <WagmiProvider config={config} initialState={initialState}>
-        <NetworkProvider networks={fetchedNetworks}>{children}</NetworkProvider>
-      </WagmiProvider>
+        <WagmiProvider config={config} initialState={initialState}>
+          <NetworkProvider networks={fetchedNetworks}>{children}</NetworkProvider>
+        </WagmiProvider>
     );
   }
 

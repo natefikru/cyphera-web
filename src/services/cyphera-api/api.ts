@@ -94,6 +94,7 @@ export class CypheraAPI {
     }
 
     const text = await response.text();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let data: any;
 
     try {

@@ -29,7 +29,7 @@ function setLogoutFlag() {
 function useSafeWeb3AuthDisconnect() {
   try {
     return useWeb3AuthDisconnect();
-  } catch (error) {
+  } catch {
     // If Web3Auth context is not available, return fallback values
     console.warn('⚠️ Web3Auth context not available in sidebar, using fallback');
     return {
@@ -65,8 +65,8 @@ export function MainSidebar() {
       // First, disconnect from Web3Auth
       try {
         await disconnect();
-      } catch (web3AuthError) {
-        console.warn('⚠️ Web3Auth disconnect failed (may not be connected):', web3AuthError);
+      } catch {
+        console.warn('⚠️ Web3Auth disconnect failed (may not be connected)');
       }
       
       // Call logout API with POST method to clear session

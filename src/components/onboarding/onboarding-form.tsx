@@ -72,6 +72,7 @@ export function OnboardingForm() {
   });
 
   // Handle Google Places selection
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const handlePlaceSelect = async (place: any) => {
     if (!place?.value?.place_id) return;
 
@@ -179,15 +180,15 @@ export function OnboardingForm() {
       if (!response.ok) {
         let errorMessage = 'Failed to update account';
         try {
-          const errorData = await response.text();
+          await response.text();
           errorMessage = `Failed to update account: ${response.status} ${response.statusText}`;
-        } catch (parseError) {
+        } catch {
           // Error parsing error response
         }
         throw new Error(errorMessage);
       }
 
-      const result = await response.json();
+      await response.json();
 
       // Note: Authentication cookie is httpOnly and will be updated by the backend API response
 

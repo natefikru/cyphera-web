@@ -19,6 +19,70 @@ export interface CreateCustomerRequest {
 }
 
 /**
+ * Request payload for customer signin/register endpoint
+ */
+export interface CustomerSignInRequest {
+  email: string;
+  name?: string;
+  phone?: string;
+  metadata: {
+    web3auth_id: string;
+    verifier?: string;
+    verifier_id?: string;
+    [key: string]: any;
+  };
+  wallet_data?: {
+    wallet_address: string;
+    network_type: "evm" | "solana" | "cosmos" | "bitcoin" | "polkadot";
+    nickname?: string;
+    ens?: string;
+    is_primary?: boolean;
+    verified?: boolean;
+    metadata?: Record<string, unknown>;
+  };
+}
+
+/**
+ * Customer wallet response structure
+ */
+export interface CustomerWalletResponse {
+  id: string;
+  object: "customer_wallet";
+  customer_id: string;
+  wallet_address: string;
+  network_type: string;
+  nickname?: string;
+  ens?: string;
+  is_primary: boolean;
+  verified: boolean;
+  metadata?: Record<string, unknown>;
+  created_at: number;
+  updated_at: number;
+}
+
+/**
+ * Customer signin/register response structure
+ */
+export interface CustomerSignInResponse {
+  success: boolean;
+  data: {
+    customer: {
+      id: string;
+      object: "customer";
+      external_id?: string;
+      email: string;
+      name?: string;
+      phone?: string;
+      description?: string;
+      metadata?: Record<string, unknown>;
+      created_at: number;
+      updated_at: number;
+    };
+    wallet?: CustomerWalletResponse;
+  };
+}
+
+/**
  * Request payload for updating a customer
  */
 export interface UpdateCustomerRequest {

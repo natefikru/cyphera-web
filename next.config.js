@@ -30,7 +30,7 @@ const nextConfig = {
     esmExternals: true,
   },
   // Webpack config to handle React Native module warnings
-  webpack: (config, { dev, isServer }) => {
+  webpack: (config, { isServer }) => {
     if (!isServer) {
       // Set fallbacks for React Native modules to false
       config.resolve.fallback = {

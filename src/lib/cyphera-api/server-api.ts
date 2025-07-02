@@ -37,7 +37,7 @@ export async function getAPIContextFromSession(request: NextRequest) {
   }
 
   console.log('✅ [Session Debug] Found session for user:', session.email);
-  
+
   // Create user context from session data
   const userContext: UserRequestContext = {
     access_token: session.access_token,

@@ -1,6 +1,7 @@
 import type { PublicProductResponse } from '@/types/product';
 import { CypheraAPI } from './api';
 import type { AccountAccessResponse, AccountRequest } from '@/types/account';
+import type { CustomerSignInRequest, CustomerSignInResponse } from '@/types/customer';
 
 export class PublicAPI extends CypheraAPI {
   /**
@@ -52,6 +53,47 @@ export class PublicAPI extends CypheraAPI {
       return await this.handleResponse<AccountAccessResponse>(response);
     } catch (error) {
       console.error('Account signin failed:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Customer signin/register endpoint for Web3Auth integration
+   * @param customerData - The customer signin data
+   * @param workspaceId - Optional workspace ID to associate the customer with
+   * @returns Promise<CustomerSignInResponse>
+   * @throws Error if the API call fails
+   */
+  async customerSignInOrRegister(
+    customerData: CustomerSignInRequest, 
+    workspaceId?: string
+  ): Promise<CustomerSignInResponse> {
+    try {
+      // Log customer data being sent to backend
+      console.log('🚀 Sending customer signin data to backend:', {
+        email: customerData.email,
+        name: customerData.name,
+        web3auth_id: customerData.metadata.web3auth_id,
+        wallet_address: customerData.wallet_data?.wallet_address,
+        network_type: customerData.wallet_data?.network_type,
+      });
+
+      const headers = this.getPublicHeaders();
+      
+      // Add workspace ID header if provided
+      if (workspaceId) {
+        headers['X-Workspace-ID'] = workspaceId;
+      }
+
+      const response = await fetch(`${this.baseUrl}/admin/customers/signin`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(customerData),
+      });
+      
+      return await this.handleResponse<CustomerSignInResponse>(response);
+    } catch (error) {
+      console.error('Customer signin failed:', error);
       throw error;
     }
   }

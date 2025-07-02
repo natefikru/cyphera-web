@@ -18,6 +18,7 @@ export interface CypheraUser {
   access_token?: string;
   // Additional fields to match Supabase User interface
   aud?: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   user_metadata?: any;
 }
 
@@ -50,7 +51,7 @@ export async function getUser(): Promise<CypheraUser | null> {
 /**
  * Temporary stub - gets mock user profile during Web3Auth migration
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+// eslint-disable-next-line @typescript-eslint/no-unused-vars, @typescript-eslint/no-explicit-any
 export async function getUserProfileById(_userId: string): Promise<any> {
   // TODO: Implement proper user profile retrieval
   console.log('getUserProfileById: Returning mock profile during Web3Auth migration');
@@ -60,6 +61,7 @@ export async function getUserProfileById(_userId: string): Promise<any> {
 /**
  * Temporary stub - gets mock current user profile during Web3Auth migration
  */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function getCurrentUserProfile(): Promise<any | null> {
   // TODO: Implement proper current user profile retrieval
   console.log('getCurrentUserProfile: Returning mock profile during Web3Auth migration');

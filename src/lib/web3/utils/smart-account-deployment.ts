@@ -51,6 +51,7 @@ export async function isSmartAccountDeployed(
  * @param gasConfig - Optional gas configuration for deployment
  * @returns Promise<void>
  */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function deploySmartAccount(
   smartAccount: any,
   gasConfig?: DeploymentGasConfig
@@ -138,6 +139,7 @@ function getOptimizedGasPrices(chainId: number) {
  * @param chainId - The chain ID for the deployment
  * @returns Promise<void>
  */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function deploySmartAccountWithPimlico(
   smartAccount: any,
   chainId: number
@@ -288,6 +290,7 @@ export async function deploySmartAccountWithPimlico(
  * @param publicClient - The viem public client for blockchain interaction
  * @returns Promise<bigint> - Estimated gas limit for deployment
  */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function estimateDeploymentGas(
   smartAccount: any,
   publicClient: PublicClient
@@ -319,6 +322,7 @@ export async function estimateDeploymentGas(
  * @param chainId - The chain ID for the deployment
  * @returns Promise<void>
  */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function deploySmartAccountWithSponsoredGas(
   smartAccount: any,
   chainId: number

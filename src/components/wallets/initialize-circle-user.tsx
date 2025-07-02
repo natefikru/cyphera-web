@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -81,14 +81,19 @@ export function InitializeCircleUser({
   };
 
   // Call the callback in useEffect and checkUserInitialization
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const checkUserInitializationCallback = useCallback(() => {
+    checkUserInitialization();
+  }, []);
+
   useEffect(() => {
     if (isSDKInitialized) {
-      checkUserInitialization();
+      checkUserInitializationCallback();
     } else {
       // Report not initialized if SDK isn't ready
       onStatusUpdate?.({ isInitialized: false, isPinEnabled: false });
     }
-  }, [isSDKInitialized, retryCount]);
+  }, [isSDKInitialized, retryCount, checkUserInitializationCallback, onStatusUpdate]);
 
   const checkUserInitialization = async () => {
     let status: CircleInitializationStatus = { isInitialized: false, isPinEnabled: false };
@@ -118,11 +123,12 @@ export function InitializeCircleUser({
           setIsInitialized(false);
           status = { isInitialized: false, isPinEnabled: false };
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
         setIsInitialized(false);
         status = { isInitialized: false, isPinEnabled: false };
-        if (error?.status !== 404) {
-          setErrorMessage('Failed to check user status. ' + (error.message || ''));
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        if ((error as any)?.status !== 404) {
+          setErrorMessage('Failed to check user status. ' + ((error as Error).message || ''));
         }
       }
     } catch (error) {

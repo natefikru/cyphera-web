@@ -8,20 +8,32 @@ import { NextRequest, NextResponse } from 'next/server';
 const publicRoutes = [
   '/',
   '/api/auth/signin',
+  '/api/auth/me',
   '/api/auth/callback',
+  '/api/auth/customer/signin',
+  '/api/auth/customer/me',
+  '/api/auth/customer/logout',
   '/verify-email',
+  '/customers/signin',
 ];
 
-// Routes that require authentication
+// Routes that require merchant authentication
 const protectedRoutes = [
   '/dashboard',
-  '/onboarding', 
-  '/customers',
+  '/onboarding',
   '/products',
   '/subscriptions',
   '/transactions',
   '/wallets',
   '/settings',
+];
+
+// Routes that require customer authentication
+const customerProtectedRoutes = [
+  '/customers/dashboard',
+  '/customers/subscriptions',
+  '/customers/wallet',
+  '/customers/settings',
 ];
 
 // API routes that need JWT injection
@@ -47,24 +59,38 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Get session ID from cookie (lightweight)
-  const sessionCookie = request.cookies.get('cyphera-session');
+  // Get session IDs from cookies
+  const merchantSessionCookie = request.cookies.get('cyphera-session');
+  const customerSessionCookie = request.cookies.get('cyphera-customer-session');
 
-  // Check if this is a protected route
+  // Check route types
+  const isPublicRoute = publicRoutes.includes(pathname) || pathname.startsWith('/public/prices');
   const isProtectedRoute = protectedRoutes.some(route => pathname.startsWith(route));
+  const isCustomerProtectedRoute = customerProtectedRoutes.some(route => pathname.startsWith(route));
   const isProtectedAPI = protectedAPIRoutes.some(route => pathname.startsWith(route));
-  const isPublicRoute = publicRoutes.includes(pathname);
 
-  // For protected routes, check if we have a valid session
-  if (isProtectedRoute && !sessionCookie) {
+  // Allow public routes without authentication
+  if (isPublicRoute) {
+    return NextResponse.next();
+  }
+
+  // For merchant protected routes, check merchant session
+  if (isProtectedRoute && !merchantSessionCookie) {
     const redirectUrl = new URL('/', request.url);
     redirectUrl.searchParams.set('redirect', pathname);
     return NextResponse.redirect(redirectUrl);
   }
 
+  // For customer protected routes, check customer session
+  if (isCustomerProtectedRoute && !customerSessionCookie) {
+    // Redirect to the customer signin page
+    const redirectUrl = new URL('/customers/signin', request.url);
+    return NextResponse.redirect(redirectUrl);
+  }
+
   // TEMPORARILY DISABLE SESSION INJECTION DUE TO EDGE RUNTIME LIMITATIONS
   // For protected API routes or server components, inject JWT from session store
-  if ((isProtectedAPI || isProtectedRoute) && sessionCookie) {
+  if ((isProtectedAPI || isProtectedRoute) && merchantSessionCookie) {
     // For now, just pass through without session injection
     // Authentication will be handled by individual API routes
     return NextResponse.next();
