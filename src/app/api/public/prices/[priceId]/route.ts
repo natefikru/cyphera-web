@@ -3,10 +3,10 @@ import { PublicAPI } from '@/services/cyphera-api/public';
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { priceId: string } }
+  { params }: { params: Promise<{ priceId: string }> }
 ) {
   try {
-    const { priceId } = params;
+    const { priceId } = await params;
     
     const publicAPI = new PublicAPI();
     const product = await publicAPI.getPublicProductByPriceId(priceId);

@@ -29,199 +29,106 @@ export function ProductPaymentCard({ product, isAuthenticated = false }: Product
 
   // Format pricing information
   const formatPrice = () => {
-    if (product.price) {
-      const amount = (product.price.unit_amount_in_pennies / 100).toFixed(2);
-      return `${amount} ${product.price.currency}`;
+    if (!product.price || product.price.unit_amount_in_pennies === null || product.price.unit_amount_in_pennies === undefined) {
+      return 'Price not available';
     }
-    return 'Contact for pricing';
-  };
-
-  // Format interval information
-  const formatInterval = () => {
-    if (product.price?.interval_type) {
-      return `Every ${product.price.interval_type}`;
-    }
-    return 'One-time payment';
+    
+    const amount = Number(product.price.unit_amount_in_pennies) / 100; // Convert cents to dollars
+    return `$${amount.toFixed(2)}`;
   };
 
   // Get primary payment option for display
   const primaryOption = product.product_tokens?.[0];
 
-  // Don't render anything on server-side to prevent hydration mismatches
+  // Don't render until component is mounted (prevents hydration issues)
   if (!isMounted) {
     return (
-      <Card className="w-full max-w-md mx-auto">
-        <CardHeader>
-          <CardTitle>Complete your purchase</CardTitle>
-          <CardDescription></CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4 py-4">
-            <div className="flex items-center justify-between">
-              <div className="font-medium">Product</div>
-              <div className="font-medium">{product.name}</div>
-            </div>
-            <div className="flex items-center justify-between">
-              <div className="font-medium">Price</div>
-              <div className="font-medium">{formatPrice()}</div>
-            </div>
-            <div className="flex items-center justify-between">
-              <div className="font-medium">Subscription</div>
-              <Badge variant="secondary" className="font-normal px-3 py-1">
-                {formatInterval()}
-              </Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <div className="font-medium">Network</div>
-              <Badge variant="outline" className="font-normal bg-muted/50">
-                {primaryOption?.network_name || 'N/A'}
-              </Badge>
-            </div>
-
-            <Separator className="my-4" />
-
-            <div className="space-y-4">
-              <div className="text-sm text-muted-foreground">
-                Loading payment options...
-              </div>
-            </div>
+      <Card className="w-full max-w-md">
+        <CardContent className="p-6">
+          <div className="animate-pulse">
+            <div className="h-4 bg-gray-200 rounded w-3/4 mb-2"></div>
+            <div className="h-4 bg-gray-200 rounded w-1/2"></div>
           </div>
         </CardContent>
-        <CardFooter className="flex justify-center">
-          <Button disabled className="w-full">Loading...</Button>
-        </CardFooter>
       </Card>
     );
   }
 
   return (
-    <Card className="w-full max-w-md mx-auto">
-      <CardHeader>
-        <CardTitle>Complete your purchase</CardTitle>
-        <CardDescription></CardDescription>
+    <Card className="w-full max-w-md shadow-lg">
+      <CardHeader className="text-center">
+        <CardTitle className="text-xl font-bold">
+          Subscribe to {product.name}
+        </CardTitle>
+        <CardDescription>
+          {product.description || 'Get access to this product'}
+        </CardDescription>
       </CardHeader>
-      <CardContent>
-        <div className="space-y-4 py-4">
-          <div className="flex items-center justify-between">
-            <div className="font-medium">Product</div>
-            <div className="font-medium">{product.name}</div>
+
+      <CardContent className="space-y-4">
+        {/* Pricing Information */}
+        <div className="text-center">
+          <div className="text-3xl font-bold text-purple-600 mb-2">
+            {formatPrice()}
           </div>
-          <div className="flex items-center justify-between">
-            <div className="font-medium">Price</div>
-            <div className="font-medium">{formatPrice()}</div>
-          </div>
-          {product.price.interval_type ? (
-            <div className="flex items-center justify-between">
-              <div className="font-medium">Subscription</div>
-              <Badge variant="secondary" className="font-normal px-3 py-1">
-                {formatInterval()}
-              </Badge>
-            </div>
-          ) : (
-            <div className="flex items-center justify-between">
-              <div className="font-medium">Payment Type</div>
-              <Badge variant="outline" className="font-normal px-3 py-1">
-                One-time payment
-              </Badge>
-            </div>
+          {product.price?.term_length && (
+            <p className="text-sm text-muted-foreground">
+              {product.price.term_length} payment term
+            </p>
           )}
-          <div className="flex items-center justify-between">
-            <div className="font-medium">Network</div>
-            <Badge variant="outline" className="font-normal bg-muted/50">
-              {primaryOption?.network_name || 'N/A'}
+        </div>
+
+        <Separator />
+
+        {/* Payment Method */}
+        {primaryOption && (
+          <div className="space-y-2">
+            <h4 className="font-medium text-center">Payment Method</h4>
+                         <div className="flex items-center justify-center gap-2">
+               <Badge variant="outline" className="flex items-center gap-1">
+                 {primaryOption.token_symbol}
             </Badge>
+               <span className="text-sm text-muted-foreground">
+                 on {primaryOption.network_name}
+               </span>
+             </div>
           </div>
+        )}
 
-          <Separator className="my-4" />
+        <Separator />
 
-          {/* Payment Options Display */}
-          {product.product_tokens && product.product_tokens.length > 0 && (
-            <div className="space-y-3">
-              <div className="font-medium text-sm">Payment Options</div>
-              {product.product_tokens.map((option, index) => (
-                <div
-                  key={`${option.network_id}-${option.token_id}`}
-                  className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700 rounded border"
-                >
-                  <div>
-                    <span className="font-medium">{option.token_symbol}</span>
-                    <div className="text-sm text-muted-foreground">
-                      on {option.network_name}
-                    </div>
-                  </div>
-                  {index === 0 && (
-                    <Badge variant="default" className="text-xs">
-                      Default
-                    </Badge>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-
-          <Separator className="my-4" />
-
-          {/* Authentication-aware subscription section */}
-          <div className="space-y-4">
-            {isAuthenticated ? (
-              // Authenticated user - show coming soon message
-              <>
-                <div className="text-center p-4 border rounded-md bg-blue-50 dark:bg-blue-900/20">
-                  <p className="text-sm text-blue-700 dark:text-blue-300 font-medium">
-                    🚧 Smart Account Subscription Coming Soon
-                  </p>
-                  <p className="text-xs text-blue-600 dark:text-blue-400 mt-2">
-                    We're integrating Web3Auth embedded smart accounts for seamless crypto payments. 
-                    Your wallet will be automatically configured as a smart account.
-                  </p>
-                </div>
-                
-                <div className="text-xs text-muted-foreground text-center space-y-1">
-                  <p>✅ Web3Auth embedded wallet detected</p>
-                  <p>✅ Smart account capabilities enabled</p>
-                  <p>🔄 Subscription flow integration in progress</p>
-                </div>
-              </>
-            ) : (
-              // Unauthenticated user - show sign in required
-              <div className="text-center p-4 border rounded-md bg-yellow-50 dark:bg-yellow-900/20">
-                <p className="text-sm text-yellow-700 dark:text-yellow-300 font-medium">
-                  🔐 Sign In Required
-                </p>
-                <p className="text-xs text-yellow-600 dark:text-yellow-400 mt-2">
-                  Please sign up or log in using the buttons in the header to subscribe to this product.
-                </p>
-                <p className="text-xs text-yellow-600 dark:text-yellow-400 mt-1">
-                  We'll create a secure Web3 wallet for you automatically.
+        {/* Authentication Status Message */}
+        <div className="space-y-4">
+          {isAuthenticated ? (
+            // Authenticated user - show coming soon message
+            <div className="text-center p-4 border rounded-md bg-blue-50 dark:bg-blue-900/20">
+              <p className="text-sm text-blue-700 dark:text-blue-300 font-medium">
+                🚧 Smart Account Subscription Coming Soon
+              </p>
+              <p className="text-xs text-blue-600 dark:text-blue-400 mt-2">
+                We're integrating Web3Auth embedded smart accounts for seamless crypto payments. 
+                Your wallet will be automatically configured as a smart account.
                 </p>
               </div>
-            )}
-          </div>
+            ) : (
+            // Not authenticated - show sign in message
+            <div className="text-center p-4 border rounded-md bg-orange-50 dark:bg-orange-900/20">
+              <p className="text-sm text-orange-700 dark:text-orange-300 font-medium">
+                🔐 Sign In Required
+              </p>
+              <p className="text-xs text-orange-600 dark:text-orange-400 mt-2">
+                Please sign in using the Login or Sign Up buttons in the header to subscribe to this product.
+              </p>
+              </div>
+          )}
         </div>
       </CardContent>
+
       <CardFooter className="flex justify-center">
         <Button disabled className="w-full py-6 text-base">
           {isAuthenticated ? "Subscribe (Coming Soon)" : "Sign In to Subscribe"}
-        </Button>
+            </Button>
       </CardFooter>
     </Card>
   );
 }
-
-/*
-// TODO: Original complex smart account logic commented out for reference
-// The original ProductPaymentCard included:
-// - ConnectWalletButton integration
-// - MetaMask requirement checks
-// - Smart account creation and deployment
-// - Network switching logic
-// - Token balance displays
-// - Faucet functionality for testnet tokens
-// - Complex conditional rendering based on wallet state
-// 
-// This should be replaced with Web3Auth embedded smart account logic that:
-// - Assumes Web3Auth wallet is already a smart account
-// - Handles subscription payments directly through the embedded wallet
-// - Provides simplified UX without manual smart account deployment
-// - Integrates with the existing subscription backend APIs
-*/ 

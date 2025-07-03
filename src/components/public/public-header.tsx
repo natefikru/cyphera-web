@@ -2,30 +2,26 @@
 
 import React from 'react';
 import { Button } from '@/components/ui/button';
-import { useWeb3AuthUser, useWeb3Auth, useWeb3AuthConnect } from '@web3auth/modal/react';
+import { useWeb3AuthConnect } from '@web3auth/modal/react';
 import { CustomerWalletDropdown } from './customer-wallet-dropdown';
 import { useRouter } from 'next/navigation';
+import { useWeb3AuthInitialization } from '@/hooks/use-web3auth-initialization';
 
 interface PublicHeaderProps {
   onLoginSuccess?: (customerData: any) => void;
 }
 
-// Safe Web3Auth user hook
-function useSafeCustomerAuth() {
-  try {
-    const { userInfo } = useWeb3AuthUser();
-    const { isConnected } = useWeb3Auth();
-    const { connect } = useWeb3AuthConnect();
-    return { userInfo, isConnected, connect };
-  } catch (error) {
-    console.warn('⚠️ Web3Auth context not available');
-    return { userInfo: null, isConnected: false, connect: null };
-  }
-}
-
 export function PublicHeader({ onLoginSuccess }: PublicHeaderProps) {
   const router = useRouter();
-  const { userInfo, isConnected, connect } = useSafeCustomerAuth();
+  const { isInitializing, isAuthenticated, userInfo, isConnected } = useWeb3AuthInitialization();
+  const { connect } = (() => {
+    try {
+      return useWeb3AuthConnect();
+    } catch (error) {
+      console.warn('⚠️ Web3Auth connect hook not available');
+      return { connect: null };
+    }
+  })();
 
   const handleLoginClick = async () => {
     try {
@@ -49,7 +45,7 @@ export function PublicHeader({ onLoginSuccess }: PublicHeaderProps) {
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           {/* Logo */}
           <div className="flex items-center">
-            {isConnected && userInfo ? (
+            {!isInitializing && isAuthenticated ? (
               <button
                 onClick={() => router.push('/customers/dashboard')}
                 className="text-2xl font-bold bg-gradient-to-r from-purple-600 to-blue-600 bg-clip-text text-transparent hover:opacity-80 transition-opacity cursor-pointer"
@@ -65,7 +61,15 @@ export function PublicHeader({ onLoginSuccess }: PublicHeaderProps) {
 
           {/* Auth Buttons */}
           <div className="flex items-center gap-4">
-            {isConnected && userInfo ? (
+            {isInitializing ? (
+              // Web3Auth is still initializing - show loading state
+              <div className="flex items-center gap-2">
+                <div className="animate-pulse flex space-x-2">
+                  <div className="h-8 w-16 bg-gray-200 dark:bg-gray-700 rounded"></div>
+                  <div className="h-8 w-20 bg-gray-200 dark:bg-gray-700 rounded"></div>
+                </div>
+              </div>
+            ) : isAuthenticated ? (
               // User is logged in - show wallet dropdown
               <CustomerWalletDropdown />
             ) : (

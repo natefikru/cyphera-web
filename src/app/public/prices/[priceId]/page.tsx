@@ -6,23 +6,12 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ProductPaymentCard } from '@/components/public/product-payment-card';
 import { PublicHeader } from '@/components/public/public-header';
+import { USDCBalanceCard } from '@/components/public/usdc-balance-card';
 import { GetPublicProductByPriceIdParams, PublicProductResponse } from '@/types/product';
-import { useWeb3AuthUser, useWeb3Auth } from '@web3auth/modal/react';
+import { useWeb3AuthInitialization } from '@/hooks/use-web3auth-initialization';
 
 interface ProductByPriceIdPageProps {
   params: Promise<GetPublicProductByPriceIdParams>;
-}
-
-// Safe Web3Auth user hook
-function useSafeCustomerAuth() {
-  try {
-    const { userInfo } = useWeb3AuthUser();
-    const { isConnected } = useWeb3Auth();
-    return { userInfo, isConnected };
-  } catch (error) {
-    console.warn('⚠️ Web3Auth context not available');
-    return { userInfo: null, isConnected: false };
-  }
 }
 
 export default function ProductByPriceIdPage({ params }: ProductByPriceIdPageProps) {
@@ -32,8 +21,8 @@ export default function ProductByPriceIdPage({ params }: ProductByPriceIdPagePro
   const [customerData, setCustomerData] = useState<any>(null);
   const [resolvedParams, setResolvedParams] = useState<GetPublicProductByPriceIdParams | null>(null);
   
-  // Safe Web3Auth hooks
-  const { userInfo, isConnected } = useSafeCustomerAuth();
+  // Web3Auth initialization tracking
+  const { isInitializing, isAuthenticated, userInfo, isConnected } = useWeb3AuthInitialization();
 
   // Resolve params first
   useEffect(() => {
@@ -95,12 +84,15 @@ export default function ProductByPriceIdPage({ params }: ProductByPriceIdPagePro
     console.log('✅ Customer signed in successfully:', data);
   };
 
-  if (loading) {
+  // Show loading state for product data OR Web3Auth initialization
+  if (loading || isInitializing) {
     return (
       <div className="flex-1 container mx-auto p-8 space-y-8">
         <div className="flex items-center justify-center py-12">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
-          <p className="ml-4 text-gray-600">Loading product...</p>
+          <p className="ml-4 text-gray-600">
+            {loading ? 'Loading product...' : 'Initializing authentication...'}
+          </p>
         </div>
       </div>
     );
@@ -177,13 +169,20 @@ export default function ProductByPriceIdPage({ params }: ProductByPriceIdPagePro
           </div>
 
           {/* Call to Action */}
-          <div className="text-center">
+          <div className="text-center space-y-6">
             <div className="max-w-md mx-auto">
               <ProductPaymentCard 
                 product={product} 
-                isAuthenticated={isConnected && !!userInfo}
+                isAuthenticated={isAuthenticated}
               />
             </div>
+            
+            {/* USDC Balance & Faucet - Only show when authenticated */}
+            {isAuthenticated && (
+              <div className="max-w-md mx-auto">
+                <USDCBalanceCard productNetwork={product.product_tokens?.[0]} />
+              </div>
+            )}
           </div>
 
           {/* Customer Success Message */}
