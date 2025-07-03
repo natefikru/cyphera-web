@@ -1,12 +1,12 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { type Address } from 'viem';
+import { Hex, type Address } from 'viem';
 import { useWeb3AuthSmartAccount } from '@/hooks/use-web3auth-smart-account';
 import { useWeb3AuthInitialization } from '@/hooks/use-web3auth-initialization';
 import { useWeb3Auth } from '@web3auth/modal/react';
-import { createAndSignDelegation, formatDelegation, createSalt } from '@/lib/web3/utils/delegation';
-import { createDelegation } from '@metamask/delegation-toolkit';
+import { formatDelegation } from '@/lib/web3/utils/delegation';
+import { createDelegation, MetaMaskSmartAccount } from '@metamask/delegation-toolkit';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { useEnvConfig } from '@/components/env/client';
@@ -55,20 +55,18 @@ export function Web3AuthDelegationButton({
   tokenAmount,
 }: Web3AuthDelegationButtonProps) {
   const { isAuthenticated } = useWeb3AuthInitialization();
-  const { 
-    smartAccountAddress, 
+  const {
+    smartAccountAddress,
     isSmartAccountReady,
     isDeployed,
-    isDeploying,
-    deploymentError,
     deploymentSupported,
     checkDeploymentStatus,
-    deploySmartAccount
+    deploySmartAccount,
   } = useWeb3AuthSmartAccount();
-  
+
   // Get Web3Auth instance to access the underlying smart account
   const { web3Auth } = useWeb3Auth();
-  
+
   const envConfig = useEnvConfig();
   const { toast } = useToast();
 
@@ -76,7 +74,9 @@ export function Web3AuthDelegationButton({
   const [signedDelegation, setSignedDelegation] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const [subscriptionSuccessful, setSubscriptionSuccessful] = useState(false);
-  const [status, setStatus] = useState<'idle' | 'checking' | 'deploying' | 'signing' | 'subscribing'>('idle');
+  const [status, setStatus] = useState<
+    'idle' | 'checking' | 'deploying' | 'signing' | 'subscribing'
+  >('idle');
 
   useEffect(() => setMounted(true), []);
 
@@ -121,9 +121,9 @@ export function Web3AuthDelegationButton({
       // Step 1: Check deployment status
       setStatus('checking');
       console.log('🔍 Checking smart account deployment status via bytecode...');
-      
+
       let accountIsDeployed = isDeployed;
-      
+
       // If deployment status is unknown, check it via bytecode
       if (accountIsDeployed === null) {
         accountIsDeployed = await checkDeploymentStatus();
@@ -136,12 +136,14 @@ export function Web3AuthDelegationButton({
         }
 
         setStatus('deploying');
-        console.log('🚀 Smart account not deployed (no bytecode found), deploying via AccountAbstractionProvider...');
-        
+        console.log(
+          '🚀 Smart account not deployed (no bytecode found), deploying via AccountAbstractionProvider...'
+        );
+
         await deploySmartAccount();
-        
+
         console.log('✅ Smart account deployed successfully!');
-        
+
         toast({
           title: 'Smart Account Deployed',
           description: 'Your smart account has been deployed with sponsored gas.',
@@ -157,57 +159,55 @@ export function Web3AuthDelegationButton({
       // Get delegate address
       const delegateAddress = await getCypheraDelegateAddress(envConfig.delegateAddress);
 
-      // Since Web3Auth smart accounts are MetaMask smart accounts under the hood,
-      // we need to access the delegation functionality through Web3Auth's provider
-      if (!web3Auth?.provider) {
-        throw new Error('Web3Auth provider not available.');
+      // Access the smart account through Web3Auth's AccountAbstractionProvider
+      if (!web3Auth?.accountAbstractionProvider?.smartAccount) {
+        throw new Error('Web3Auth smart account not available for delegation signing.');
       }
 
-      console.log('🔐 Creating delegation with Web3Auth smart account:', smartAccountAddress);
+      console.log('🔐 Creating delegation with smart account:', smartAccountAddress);
+      console.log('🔐 Delegating to:', delegateAddress);
 
-      // Create a proper MetaMask delegation using the delegation toolkit
-      const delegationData = createDelegation({
-        from: smartAccountAddress,
-        to: delegateAddress,
-        caveats: [],
+      // Cast the Web3Auth smart account to MetaMaskSmartAccount to access signDelegation method
+      const smartAccount = web3Auth.accountAbstractionProvider.smartAccount as MetaMaskSmartAccount;
+
+      //TODO: update code for specific caveat enforcers
+      // Create delegation using the MetaMask delegation toolkit
+      const delegation = createDelegation({
+        from: smartAccountAddress, // The subscriber's smart account address
+        to: delegateAddress, // The Cyphera delegate address
+        caveats: [], // No caveats for this implementation
       });
 
-      // Create the delegation hash that needs to be signed
-      const message = JSON.stringify(delegationData);
-      
-      let formattedDelegation: string;
-      
-      try {
-        // Sign the delegation message using Web3Auth's provider
-        const signature = await web3Auth.provider.request({
-          method: 'personal_sign',
-          params: [message, smartAccountAddress],
-        }) as `0x${string}`;
+      console.log('🔐 Delegation created:', delegation);
 
-        const signedDelegation = {
-          ...delegationData,
-          signature,
-        };
+      // Sign the delegation using the smart account's signDelegation method
+      const signature = (await smartAccount.signDelegation({
+        delegation,
+      })) as Hex;
 
-        formattedDelegation = formatDelegation(signedDelegation);
-        setSignedDelegation(formattedDelegation);
-      } catch (signError) {
-        console.error('❌ Delegation signing failed:', signError);
-        throw new Error('Failed to sign delegation with Web3Auth smart account');
-      }
+      console.log('🔐 Delegation signed:', signature);
+
+      // Create the final signed delegation
+      const signedDelegation = {
+        ...delegation,
+        signature,
+      };
+
+      console.log('🔐 Final signed delegation:', signedDelegation);
 
       // Step 4: Create subscription
       setStatus('subscribing');
       console.log('📝 Creating subscription...');
 
       // Parse the delegation back to object format for the API
-      const parsedDelegation = JSON.parse(formattedDelegation);
+      const formattedDelegation = formatDelegation(signedDelegation);
+      setSignedDelegation(formattedDelegation);
 
       const subscriptionPayload = {
         product_token_id: productTokenId,
-        subscriber_address: smartAccountAddress,  // Required by backend
-        token_amount: tokenAmount?.toString() || "0",  // Required by backend
-        delegation: parsedDelegation,  // Should be object, not string
+        subscriber_address: smartAccountAddress, // Required by backend
+        token_amount: tokenAmount?.toString() || '0', // Required by backend
+        delegation: signedDelegation, // Should be object, not string
       };
 
       const response = await fetch('/api/public/prices/' + priceId + '/subscribe', {
@@ -255,11 +255,16 @@ export function Web3AuthDelegationButton({
 
   const getStatusText = () => {
     switch (status) {
-      case 'checking': return 'Checking smart account...';
-      case 'deploying': return 'Deploying smart account...';
-      case 'signing': return 'Waiting for signature...';
-      case 'subscribing': return 'Creating subscription...';
-      default: return getButtonText();
+      case 'checking':
+        return 'Checking smart account...';
+      case 'deploying':
+        return 'Deploying smart account...';
+      case 'signing':
+        return 'Waiting for signature...';
+      case 'subscribing':
+        return 'Creating subscription...';
+      default:
+        return getButtonText();
     }
   };
 
@@ -272,11 +277,13 @@ export function Web3AuthDelegationButton({
   };
 
   const isButtonDisabled = () => {
-    return disabled || 
-           !isAuthenticated || 
-           !isSmartAccountReady || 
-           status !== 'idle' ||
-           !deploymentSupported;
+    return (
+      disabled ||
+      !isAuthenticated ||
+      !isSmartAccountReady ||
+      status !== 'idle' ||
+      !deploymentSupported
+    );
   };
 
   return (
@@ -293,16 +300,17 @@ export function Web3AuthDelegationButton({
                 </AlertDescription>
               </Alert>
             )}
-            
+
             {isDeployed === false && deploymentSupported && (
               <Alert className="border-blue-200 bg-blue-50">
                 <AlertCircle className="h-4 w-4 text-blue-600" />
                 <AlertDescription className="text-blue-700">
-                  Smart account needs deployment (no bytecode found) - gasless via AccountAbstractionProvider
+                  Smart account needs deployment (no bytecode found) - gasless via
+                  AccountAbstractionProvider
                 </AlertDescription>
               </Alert>
             )}
-            
+
             {isDeployed === null && deploymentSupported && (
               <Alert className="border-yellow-200 bg-yellow-50">
                 <AlertCircle className="h-4 w-4 text-yellow-600" />
@@ -311,12 +319,12 @@ export function Web3AuthDelegationButton({
                 </AlertDescription>
               </Alert>
             )}
-            
+
             {!deploymentSupported && (
               <Alert className="border-orange-200 bg-orange-50">
                 <AlertCircle className="h-4 w-4 text-orange-600" />
                 <AlertDescription className="text-orange-700">
-                  Network doesn't support smart account deployment
+                  Network doesn&apos;t support smart account deployment
                 </AlertDescription>
               </Alert>
             )}
@@ -375,4 +383,4 @@ export function Web3AuthDelegationButton({
       )}
     </>
   );
-} 
+}

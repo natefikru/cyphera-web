@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { SubscribeAPI } from '@/services/cyphera-api/subscribe';
 
 interface RouteParams {
-  params: {
+  params: Promise<{
     priceId: string;
-  };
+  }>;
 }
 
 /**
@@ -15,7 +15,7 @@ interface RouteParams {
 export async function POST(request: NextRequest, { params }: RouteParams) {
   try {
     const subscribeAPI = new SubscribeAPI();
-    const { priceId } = params;
+    const { priceId } = await params; // Await params in Next.js 15
     if (!priceId) {
       return NextResponse.json({ success: false, message: 'Missing price ID' }, { status: 400 });
     }
