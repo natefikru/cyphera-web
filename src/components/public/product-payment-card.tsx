@@ -14,6 +14,9 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { PublicProductResponse } from '@/types/product';
 import { Web3AuthDelegationButton } from '@/components/public/web3auth-delegation-button';
+import { type Address, parseUnits, formatUnits } from 'viem';
+import { Loader2, AlertTriangle } from 'lucide-react';
+import type { TokenQuoteResponse, TokenQuotePayload } from '@/types/token';
 
 interface ProductPaymentCardProps {
   product: PublicProductResponse;
@@ -22,11 +25,109 @@ interface ProductPaymentCardProps {
 
 export function ProductPaymentCard({ product, isAuthenticated = false }: ProductPaymentCardProps) {
   const [isMounted, setIsMounted] = useState(false);
+  const [amountInSelectedToken, setAmountInSelectedToken] = useState<string | null>(null);
+  const [amountBigInt, setAmountBigInt] = useState<bigint | null>(null);
+  const [isFetchingPrice, setIsFetchingPrice] = useState(false);
+  const [priceError, setPriceError] = useState<string | null>(null);
 
   // Client-side mounting check to prevent hydration mismatches
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  // Get primary payment option for display
+  const primaryOption = product.product_tokens?.[0];
+
+  // Add useEffect for fetching token price and calculating amount
+  useEffect(() => {
+    if (!primaryOption || !primaryOption.token_decimals) {
+      setAmountInSelectedToken(null);
+      setAmountBigInt(null);
+      if (primaryOption && !primaryOption.token_decimals) {
+        setPriceError('Token configuration error (missing decimals).');
+      }
+      return;
+    }
+
+    const tokenDecimals = primaryOption.token_decimals;
+
+    const fetchPrice = async () => {
+      setIsFetchingPrice(true);
+      setPriceError(null);
+      setAmountInSelectedToken(null);
+      setAmountBigInt(null);
+
+      try {
+        const payload: TokenQuotePayload = {
+          fiat_symbol: product.price.currency,
+          token_symbol: primaryOption.token_symbol,
+        };
+
+        const response = await fetch('/api/tokens/quote', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload),
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(
+            errorData.error || `Failed to fetch token price (Status: ${response.status})`
+          );
+        }
+
+        const priceData: TokenQuoteResponse = await response.json();
+        const tokenAmountInFiat = priceData.token_amount_in_fiat;
+
+        if (typeof tokenAmountInFiat !== 'number' || tokenAmountInFiat <= 0) {
+          throw new Error('Invalid or missing price data received from API.');
+        }
+
+        try {
+          // Convert product price from pennies to dollars
+          const productPriceInFiat = product.price.unit_amount_in_pennies / 100;
+          const productPriceStr = productPriceInFiat.toFixed(tokenDecimals);
+          const scaledProductPrice = parseUnits(productPriceStr, tokenDecimals);
+
+          const tokenAmountStr = tokenAmountInFiat.toFixed(tokenDecimals);
+          const scaledTokenAmount = parseUnits(tokenAmountStr, tokenDecimals);
+
+          if (scaledTokenAmount === BigInt(0)) {
+            throw new Error('Token price is zero, cannot calculate amount.');
+          }
+
+          // Calculate how many tokens needed: productPrice / tokenPrice
+          const multiplier = BigInt(10) ** BigInt(tokenDecimals);
+          const numerator = scaledProductPrice * multiplier;
+          const halfDivisor = scaledTokenAmount / BigInt(2);
+          const adjustedNumerator = numerator + halfDivisor;
+          const calculatedBigInt = adjustedNumerator / scaledTokenAmount;
+
+          setAmountBigInt(calculatedBigInt);
+
+          const displayDecimals = Math.min(tokenDecimals, 6);
+          const fullFormattedAmount = formatUnits(calculatedBigInt, tokenDecimals);
+          const roundedDisplayAmount = parseFloat(fullFormattedAmount).toFixed(displayDecimals);
+
+          setAmountInSelectedToken(roundedDisplayAmount);
+        } catch (e) {
+          console.error('Error during BigInt amount calculation:', e);
+          throw new Error('Failed to calculate token amount accurately.');
+        }
+      } catch (error) {
+        console.error('Price fetch error:', error);
+        setPriceError(error instanceof Error ? error.message : 'Could not load token price');
+        setAmountInSelectedToken(null);
+        setAmountBigInt(null);
+      } finally {
+        setIsFetchingPrice(false);
+      }
+    };
+
+    fetchPrice();
+  }, [primaryOption, product.price.unit_amount_in_pennies, product.price.currency]);
 
   // Format pricing information
   const formatPrice = () => {
@@ -37,9 +138,6 @@ export function ProductPaymentCard({ product, isAuthenticated = false }: Product
     const amount = Number(product.price.unit_amount_in_pennies) / 100; // Convert cents to dollars
     return `$${amount.toFixed(2)}`;
   };
-
-  // Get primary payment option for display
-  const primaryOption = product.product_tokens?.[0];
 
   // Don't render until component is mounted (prevents hydration issues)
   if (!isMounted) {
@@ -85,16 +183,42 @@ export function ProductPaymentCard({ product, isAuthenticated = false }: Product
         {primaryOption && (
           <div className="space-y-2">
             <h4 className="font-medium text-center">Payment Method</h4>
-                         <div className="flex items-center justify-center gap-2">
-               <Badge variant="outline" className="flex items-center gap-1">
-                 {primaryOption.token_symbol}
-            </Badge>
-               <span className="text-sm text-muted-foreground">
-                 on {primaryOption.network_name}
-               </span>
-             </div>
+            <div className="flex items-center justify-center gap-2">
+              <Badge variant="outline" className="flex items-center gap-1">
+                {primaryOption.token_symbol}
+              </Badge>
+              <span className="text-sm text-muted-foreground">
+                on {primaryOption.network_name}
+              </span>
+            </div>
           </div>
         )}
+
+        <Separator />
+
+        {/* Token Amount Display */}
+        <div className="p-4 rounded-md border bg-muted/50 min-h-[60px] flex items-center justify-center">
+          {isFetchingPrice ? (
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span>Calculating price...</span>
+            </div>
+          ) : priceError ? (
+            <div className="flex items-center gap-2 text-red-600">
+              <AlertTriangle className="h-4 w-4" />
+              <span className="text-sm">Error: {priceError}</span>
+            </div>
+          ) : amountInSelectedToken && primaryOption ? (
+            <div className="text-center">
+              <span className="text-sm text-muted-foreground">You will pay:</span>
+              <p className="text-lg font-semibold">
+                {amountInSelectedToken} {primaryOption.token_symbol}
+              </p>
+            </div>
+          ) : (
+            <span className="text-sm text-muted-foreground">Loading price...</span>
+          )}
+        </div>
 
         <Separator />
 
@@ -111,14 +235,14 @@ export function ProductPaymentCard({ product, isAuthenticated = false }: Product
                   Your embedded wallet is ready for seamless crypto payments.
                 </p>
               </div>
-                             {primaryOption && product.price && (
-                 <Web3AuthDelegationButton
-                   priceId={product.price.id}
-                   productTokenId={primaryOption.product_token_id}
-                   tokenAmount={BigInt(product.price.unit_amount_in_pennies || 0)}
-                   disabled={false}
-                 />
-               )}
+              {primaryOption && product.price && amountBigInt && (
+                <Web3AuthDelegationButton
+                  priceId={product.price.id}
+                  productTokenId={primaryOption.product_token_id}
+                  tokenAmount={amountBigInt}
+                  disabled={isFetchingPrice || !!priceError || !amountBigInt}
+                />
+              )}
             </div>
           ) : (
             // Not authenticated - show sign in message

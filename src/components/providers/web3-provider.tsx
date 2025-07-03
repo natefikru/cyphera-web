@@ -8,6 +8,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Web3AuthProvider, type Web3AuthContextConfig } from "@web3auth/modal/react";
 import { WagmiProvider } from "@web3auth/modal/react/wagmi"; // Use Web3Auth's Wagmi provider
 import { IWeb3AuthState, WEB3AUTH_NETWORK } from "@web3auth/modal";
+import { 
+  AccountAbstractionProvider, 
+  SafeSmartAccount 
+} from "@web3auth/account-abstraction-provider";
+import { CHAIN_NAMESPACES } from "@web3auth/base";
 
 import type { NetworkWithTokensResponse } from '@/types/network';
 import { NetworkProvider } from '@/contexts/network-context';
@@ -18,12 +23,81 @@ const queryClient = new QueryClient();
 
 // Web3Auth configuration
 const clientId = process.env.NEXT_PUBLIC_WEB3AUTH_CLIENT_ID || "";
+const pimlicoApiKey = process.env.NEXT_PUBLIC_PIMLICO_API_KEY || "";
+
+// Account Abstraction configuration for supported chains
+const getAccountAbstractionConfig = () => {
+  if (!pimlicoApiKey) {
+    console.warn('⚠️ NEXT_PUBLIC_PIMLICO_API_KEY not found - Account Abstraction will not work');
+    return undefined; // Return undefined to disable AA if no API key
+  }
+
+  try {
+    const networkConfigs = getNetworkConfigs();
+    
+    const chains = Object.values(networkConfigs)
+      .filter(config => config.pimlico.supported && config.pimlico.bundlerUrl && config.pimlico.paymasterUrl)
+      .map(config => {
+        console.log(`🔧 Configuring AA for chain ${config.chainId} (${config.name}):`, {
+          bundlerUrl: config.pimlico.bundlerUrl,
+          paymasterUrl: config.pimlico.paymasterUrl,
+        });
+        
+        // Create proper chain config as expected by Web3Auth
+        const chainConfig = {
+          chainNamespace: CHAIN_NAMESPACES.EIP155,
+          chainId: `0x${config.chainId.toString(16)}`, // Web3Auth expects hex format
+          rpcTarget: config.rpcUrl,
+          displayName: config.name,
+          blockExplorerUrl: config.explorerUrl,
+          ticker: config.chain.nativeCurrency.symbol,
+          tickerName: config.chain.nativeCurrency.name,
+          logo: "https://cryptologos.cc/logos/ethereum-eth-logo.png", // Generic logo
+        };
+
+        // Create AccountAbstractionProvider for this chain
+        return new AccountAbstractionProvider({
+          config: {
+            chainConfig,
+            bundlerConfig: {
+              url: config.pimlico.bundlerUrl,
+            },
+            smartAccountInit: new SafeSmartAccount(),
+            paymasterConfig: {
+              url: config.pimlico.paymasterUrl,
+            },
+          },
+        });
+      });
+
+    if (chains.length === 0) {
+      console.warn('⚠️ No valid chains configured for Account Abstraction');
+      return undefined;
+    }
+
+    console.log('✅ Account Abstraction configured for chains:', chains.length, 'providers created');
+    
+    // For multi-chain, we'll use the first provider as the primary
+    // Web3Auth will handle chain switching automatically
+    return chains[0];
+  } catch (error) {
+    console.error('❌ Failed to configure Account Abstraction:', error);
+    return undefined;
+  }
+};
+
+const accountAbstractionConfig = getAccountAbstractionConfig();
 
 const web3AuthContextConfig: Web3AuthContextConfig = {
   web3AuthOptions: {
     clientId,
     web3AuthNetwork: WEB3AUTH_NETWORK.SAPPHIRE_DEVNET,
-    ssr: false, // Disable SSR to fix initialization issues
+    ssr: false,
+    // Add account abstraction provider if it's valid
+    ...(accountAbstractionConfig && { 
+      accountAbstractionProvider: accountAbstractionConfig,
+      useAAWithExternalWallet: false, // Use AA for Web3Auth wallets, EthereumProvider for external wallets
+    }),
   }
 };
 
@@ -185,6 +259,15 @@ function NetworkProviderWrapper({ children }: { children: ReactNode }) {
 }
 
 export function Web3Provider({ children, initialState, web3authInitialState }: Web3ProviderProps) {
+  // Log configuration status
+  if (!pimlicoApiKey) {
+    console.warn('⚠️ NEXT_PUBLIC_PIMLICO_API_KEY not found - Smart account features will be limited');
+  } else if (!accountAbstractionConfig) {
+    console.warn('⚠️ Account Abstraction configuration failed - Smart account deployment may not work');
+  } else {
+    console.log('✅ Web3Auth configured with Account Abstraction support');
+  }
+
   return (
     <Web3AuthProvider config={web3AuthContextConfig}>
       <QueryClientProvider client={queryClient}>

@@ -10,7 +10,7 @@ import { createDelegation } from '@metamask/delegation-toolkit';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { useEnvConfig } from '@/components/env/client';
-import { Loader2 } from 'lucide-react';
+import { Loader2, AlertCircle, CheckCircle } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -18,6 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 
 // Get delegate address from env or API
 async function getCypheraDelegateAddress(envDelegateAddress?: string): Promise<`0x${string}`> {
@@ -57,7 +58,12 @@ export function Web3AuthDelegationButton({
   const { 
     smartAccountAddress, 
     isSmartAccountReady,
-    refreshSmartAccount 
+    isDeployed,
+    isDeploying,
+    deploymentError,
+    deploymentSupported,
+    checkDeploymentStatus,
+    deploySmartAccount
   } = useWeb3AuthSmartAccount();
   
   // Get Web3Auth instance to access the underlying smart account
@@ -70,7 +76,7 @@ export function Web3AuthDelegationButton({
   const [signedDelegation, setSignedDelegation] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const [subscriptionSuccessful, setSubscriptionSuccessful] = useState(false);
-  const [status, setStatus] = useState<'idle' | 'refreshing' | 'signing' | 'subscribing'>('idle');
+  const [status, setStatus] = useState<'idle' | 'checking' | 'deploying' | 'signing' | 'subscribing'>('idle');
 
   useEffect(() => setMounted(true), []);
 
@@ -102,19 +108,53 @@ export function Web3AuthDelegationButton({
       return;
     }
 
-    try {
-      // Refresh smart account if not ready
-      if (!smartAccountAddress) {
-        setStatus('refreshing');
-        await refreshSmartAccount();
+    if (!smartAccountAddress) {
+      toast({
+        title: 'Smart Account Not Ready',
+        description: 'Web3Auth smart account is not available.',
+        variant: 'destructive',
+      });
+      return;
+    }
 
-        if (!smartAccountAddress) {
-          throw new Error('Web3Auth smart account is not available');
-        }
+    try {
+      // Step 1: Check deployment status
+      setStatus('checking');
+      console.log('🔍 Checking smart account deployment status via bytecode...');
+      
+      let accountIsDeployed = isDeployed;
+      
+      // If deployment status is unknown, check it via bytecode
+      if (accountIsDeployed === null) {
+        accountIsDeployed = await checkDeploymentStatus();
       }
 
-      // Get delegate address
+      // Step 2: Deploy only if not deployed (based on bytecode check)
+      if (!accountIsDeployed) {
+        if (!deploymentSupported) {
+          throw new Error('Smart account deployment is not supported on this network');
+        }
+
+        setStatus('deploying');
+        console.log('🚀 Smart account not deployed (no bytecode found), deploying via AccountAbstractionProvider...');
+        
+        await deploySmartAccount();
+        
+        console.log('✅ Smart account deployed successfully!');
+        
+        toast({
+          title: 'Smart Account Deployed',
+          description: 'Your smart account has been deployed with sponsored gas.',
+        });
+      } else {
+        console.log('✅ Smart account is already deployed (bytecode verified)');
+      }
+
+      // Step 3: Create delegation
       setStatus('signing');
+      console.log('🔐 Creating delegation...');
+
+      // Get delegate address
       const delegateAddress = await getCypheraDelegateAddress(envConfig.delegateAddress);
 
       // Since Web3Auth smart accounts are MetaMask smart accounts under the hood,
@@ -156,8 +196,9 @@ export function Web3AuthDelegationButton({
         throw new Error('Failed to sign delegation with Web3Auth smart account');
       }
 
-      // Now proceed with subscription using the delegation
+      // Step 4: Create subscription
       setStatus('subscribing');
+      console.log('📝 Creating subscription...');
 
       // Parse the delegation back to object format for the API
       const parsedDelegation = JSON.parse(formattedDelegation);
@@ -207,36 +248,98 @@ export function Web3AuthDelegationButton({
   const getButtonText = () => {
     if (!isAuthenticated) return 'Sign In to Subscribe';
     if (!isSmartAccountReady) return 'Smart Account Loading...';
+    if (!deploymentSupported) return 'Network Not Supported';
+    if (isDeployed === false && deploymentSupported) return 'Deploy & Subscribe';
     return 'Subscribe with Web3Auth';
   };
 
   const getStatusText = () => {
     switch (status) {
-      case 'refreshing': return 'Preparing Smart Account...';
-      case 'signing': return 'Waiting for Signature...';
-      case 'subscribing': return 'Creating Subscription...';
+      case 'checking': return 'Checking smart account...';
+      case 'deploying': return 'Deploying smart account...';
+      case 'signing': return 'Waiting for signature...';
+      case 'subscribing': return 'Creating subscription...';
       default: return getButtonText();
     }
   };
 
+  const getStatusIcon = () => {
+    if (status === 'checking') return <Loader2 className="mr-2 h-4 w-4 animate-spin" />;
+    if (status === 'deploying') return <Loader2 className="mr-2 h-4 w-4 animate-spin" />;
+    if (status === 'signing') return <Loader2 className="mr-2 h-4 w-4 animate-spin" />;
+    if (status === 'subscribing') return <Loader2 className="mr-2 h-4 w-4 animate-spin" />;
+    return null;
+  };
+
+  const isButtonDisabled = () => {
+    return disabled || 
+           !isAuthenticated || 
+           !isSmartAccountReady || 
+           status !== 'idle' ||
+           !deploymentSupported;
+  };
+
   return (
     <>
-      <Button
-        onClick={handleCreateDelegation}
-        disabled={disabled || !isAuthenticated || !isSmartAccountReady || status !== 'idle'}
-        variant="default"
-        className="w-full py-6 text-base"
-        suppressHydrationWarning
-      >
-        {status !== 'idle' ? (
-          <>
-            {mounted && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            <span suppressHydrationWarning>{getStatusText()}</span>
-          </>
-        ) : (
-          <span suppressHydrationWarning>{getButtonText()}</span>
+      <div className="space-y-3">
+        {/* Deployment status indicator */}
+        {isAuthenticated && isSmartAccountReady && (
+          <div className="text-sm">
+            {isDeployed === true && (
+              <Alert className="border-green-200 bg-green-50">
+                <CheckCircle className="h-4 w-4 text-green-600" />
+                <AlertDescription className="text-green-700">
+                  Smart account is deployed and ready (bytecode verified)
+                </AlertDescription>
+              </Alert>
+            )}
+            
+            {isDeployed === false && deploymentSupported && (
+              <Alert className="border-blue-200 bg-blue-50">
+                <AlertCircle className="h-4 w-4 text-blue-600" />
+                <AlertDescription className="text-blue-700">
+                  Smart account needs deployment (no bytecode found) - gasless via AccountAbstractionProvider
+                </AlertDescription>
+              </Alert>
+            )}
+            
+            {isDeployed === null && deploymentSupported && (
+              <Alert className="border-yellow-200 bg-yellow-50">
+                <AlertCircle className="h-4 w-4 text-yellow-600" />
+                <AlertDescription className="text-yellow-700">
+                  Checking smart account deployment status via bytecode...
+                </AlertDescription>
+              </Alert>
+            )}
+            
+            {!deploymentSupported && (
+              <Alert className="border-orange-200 bg-orange-50">
+                <AlertCircle className="h-4 w-4 text-orange-600" />
+                <AlertDescription className="text-orange-700">
+                  Network doesn't support smart account deployment
+                </AlertDescription>
+              </Alert>
+            )}
+          </div>
         )}
-      </Button>
+
+        <Button
+          onClick={handleCreateDelegation}
+          disabled={isButtonDisabled()}
+          variant="default"
+          className="w-full py-6 text-base"
+          suppressHydrationWarning
+        >
+          {status !== 'idle' && mounted ? (
+            <>
+              {getStatusIcon()}
+              <span suppressHydrationWarning>{getStatusText()}</span>
+            </>
+          ) : (
+            <span suppressHydrationWarning>{getButtonText()}</span>
+          )}
+        </Button>
+      </div>
 
       {signedDelegation && (
         <Dialog open={showDelegationDialog} onOpenChange={setShowDelegationDialog}>
