@@ -13,6 +13,7 @@ import { useState, useEffect } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { PublicProductResponse } from '@/types/product';
+import { Web3AuthDelegationButton } from '@/components/public/web3auth-delegation-button';
 
 interface ProductPaymentCardProps {
   product: PublicProductResponse;
@@ -97,20 +98,29 @@ export function ProductPaymentCard({ product, isAuthenticated = false }: Product
 
         <Separator />
 
-        {/* Authentication Status Message */}
+        {/* Subscription Action */}
         <div className="space-y-4">
           {isAuthenticated ? (
-            // Authenticated user - show coming soon message
-            <div className="text-center p-4 border rounded-md bg-blue-50 dark:bg-blue-900/20">
-              <p className="text-sm text-blue-700 dark:text-blue-300 font-medium">
-                🚧 Smart Account Subscription Coming Soon
-              </p>
-              <p className="text-xs text-blue-600 dark:text-blue-400 mt-2">
-                We're integrating Web3Auth embedded smart accounts for seamless crypto payments. 
-                Your wallet will be automatically configured as a smart account.
+            // Authenticated user - show subscription button
+            <div className="space-y-3">
+              <div className="text-center p-3 border rounded-md bg-green-50 dark:bg-green-900/20">
+                <p className="text-sm text-green-700 dark:text-green-300 font-medium">
+                  ✅ Web3Auth Smart Account Ready
+                </p>
+                <p className="text-xs text-green-600 dark:text-green-400 mt-1">
+                  Your embedded wallet is ready for seamless crypto payments.
                 </p>
               </div>
-            ) : (
+                             {primaryOption && product.price && (
+                 <Web3AuthDelegationButton
+                   priceId={product.price.id}
+                   productTokenId={primaryOption.product_token_id}
+                   tokenAmount={BigInt(product.price.unit_amount_in_pennies || 0)}
+                   disabled={false}
+                 />
+               )}
+            </div>
+          ) : (
             // Not authenticated - show sign in message
             <div className="text-center p-4 border rounded-md bg-orange-50 dark:bg-orange-900/20">
               <p className="text-sm text-orange-700 dark:text-orange-300 font-medium">
@@ -119,15 +129,17 @@ export function ProductPaymentCard({ product, isAuthenticated = false }: Product
               <p className="text-xs text-orange-600 dark:text-orange-400 mt-2">
                 Please sign in using the Login or Sign Up buttons in the header to subscribe to this product.
               </p>
-              </div>
+            </div>
           )}
         </div>
       </CardContent>
 
       <CardFooter className="flex justify-center">
-        <Button disabled className="w-full py-6 text-base">
-          {isAuthenticated ? "Subscribe (Coming Soon)" : "Sign In to Subscribe"}
-            </Button>
+        {!isAuthenticated && (
+          <Button disabled className="w-full py-6 text-base">
+            Sign In to Subscribe
+          </Button>
+        )}
       </CardFooter>
     </Card>
   );

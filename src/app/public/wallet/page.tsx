@@ -7,7 +7,7 @@ import { CustomerWeb3AuthLogin } from '@/components/auth/customer-web3auth-login
 import { USDCBalanceCard } from '@/components/public/usdc-balance-card';
 import { WalletDelegationButton } from '@/components/public/wallet-delegation-button';
 import { CustomerSmartAccountActions } from '@/components/public/customer-smart-account-actions';
-import { SmartAccountDetector } from '@/components/public/smart-account-detector';
+import { Web3AuthDelegationTest } from '@/components/public/web3auth-delegation-test';
 import { Wallet, Copy, ExternalLink, TestTube } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -163,9 +163,9 @@ export default function CustomerWalletPage() {
           <CustomerSmartAccountActions />
         </div>
 
-        {/* Smart Account Detector */}
+        {/* Web3Auth Delegation Test */}
         <div className="md:col-span-2">
-          <SmartAccountDetector />
+          <Web3AuthDelegationTest />
         </div>
 
         {/* Wallet Info Card */}

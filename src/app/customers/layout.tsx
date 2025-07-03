@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { CustomerSidebar } from '@/components/public/customer-sidebar';
 import { CustomerHeader } from '@/components/public/customer-header';
-import { Web3Provider } from '@/components/providers/web3-provider';
 
 // Customer authentication wrapper component
 function CustomerAuthWrapper({ children }: { children: React.ReactNode }) {
@@ -33,85 +32,84 @@ function CustomerAuthWrapper({ children }: { children: React.ReactNode }) {
   const isPublicRoute = pathname === '/customers/signin';
 
   useEffect(() => {
-    // If this is a public route, skip authentication check
     if (isPublicRoute) {
-      setIsAuthenticated(true); // Allow rendering without auth check
+      setIsAuthenticated(true);
       setIsLoading(false);
       return;
     }
 
-    async function checkCustomerAuth() {
+    async function checkAuth() {
       try {
         const response = await fetch('/api/auth/customer/me', {
-          method: 'GET',
           credentials: 'include',
         });
         
         if (response.ok) {
-          const customerData = await response.json();
-          setIsAuthenticated(!!customerData?.customer);
-          console.log('✅ Customer authenticated:', !!customerData?.customer);
+          const data = await response.json();
+          setIsAuthenticated(!!data.customer);
         } else {
-          console.log('❌ Customer not authenticated, redirecting to signin');
+          console.log('❌ No valid customer session, redirecting to signin');
           setIsAuthenticated(false);
           router.push('/customers/signin');
-          return;
         }
       } catch (error) {
-        console.error('❌ Customer auth check failed:', error);
+        console.error('❌ Auth check failed:', error);
         setIsAuthenticated(false);
         router.push('/customers/signin');
-        return;
       } finally {
         setIsLoading(false);
       }
     }
 
-    checkCustomerAuth();
-  }, [router, isPublicRoute, pathname]);
+    checkAuth();
+  }, [pathname, router, isPublicRoute]);
 
-  // Show loading state while checking authentication
-  if (isLoading || isAuthenticated === null) {
+  // Show loading state
+  if (isLoading) {
     return (
-      <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900 flex items-center justify-center">
-        <div className="flex flex-col items-center space-y-4">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
-          <p className="text-gray-600 dark:text-gray-400">Checking authentication...</p>
+      <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-900">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading customer portal...</p>
         </div>
       </div>
     );
   }
 
-  // Don't render anything if not authenticated (redirect is happening)
-  if (!isAuthenticated && !isPublicRoute) {
-    return null;
-  }
-
-  // For public routes (like signin), render without sidebar
+  // Show signin page for public routes
   if (isPublicRoute) {
     return (
       <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900">
-        <main className="flex-1">
-          {children}
-        </main>
+        {children}
       </div>
     );
   }
 
-  // Render the authenticated customer layout with sidebar
-  const { title, subtitle } = getPageTitle();
-  
-  return (
-    <div className="flex h-screen bg-neutral-50 dark:bg-neutral-900 overflow-hidden">
-      <CustomerSidebar />
-      <div className="flex-1 flex flex-col min-w-0">
-        <CustomerHeader title={title} subtitle={subtitle} />
-        <main className="flex-1 overflow-y-auto">
-          {children}
-        </main>
+  // Show authenticated layout
+  if (isAuthenticated) {
+    const { title, subtitle } = getPageTitle();
+    
+    return (
+      <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900">
+        <CustomerHeader />
+        <div className="flex">
+          <CustomerSidebar />
+          <main className="flex-1 lg:ml-64">
+            <div className="p-6">
+              <div className="mb-8">
+                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">{title}</h1>
+                <p className="text-gray-600 dark:text-gray-400 mt-2">{subtitle}</p>
+              </div>
+              {children}
+            </div>
+          </main>
+        </div>
       </div>
-    </div>
-  );
+    );
+  }
+
+  // This should not be reached due to redirects above
+  return null;
 }
 
 export default function CustomersLayout({
@@ -120,10 +118,8 @@ export default function CustomersLayout({
   children: React.ReactNode;
 }) {
   return (
-    <Web3Provider>
-      <CustomerAuthWrapper>
-        {children}
-      </CustomerAuthWrapper>
-    </Web3Provider>
+    <CustomerAuthWrapper>
+      {children}
+    </CustomerAuthWrapper>
   );
 } 

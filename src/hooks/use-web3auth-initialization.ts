@@ -19,36 +19,45 @@ export function useWeb3AuthInitialization() {
     }
   })();
 
-  const { isConnected, status } = (() => {
+  const { isConnected, status, web3Auth } = (() => {
     try {
       return useWeb3Auth();
     } catch (error) {
       console.warn('⚠️ Web3Auth context not available');
-      return { isConnected: false, status: 'not_ready' };
+      return { isConnected: false, status: 'not_ready', web3Auth: null };
     }
   })();
 
   useEffect(() => {
     let timeoutId: NodeJS.Timeout;
 
+    console.log('🔍 Web3Auth Status:', { status, isConnected, hasUserInfo: !!userInfo, hasWeb3Auth: !!web3Auth });
+
     // Web3Auth is considered initialized when:
     // 1. The status is ready (not 'not_ready' or 'initializing')
     // 2. We have a definitive authentication state
     const checkInitialization = () => {
       if (status === 'ready') {
+        console.log('✅ Web3Auth ready, initialization complete');
         setIsInitializing(false);
         setHasInitialized(true);
         return;
       }
 
-      // Fallback: After 3 seconds, consider initialization complete
-      // This prevents infinite loading in edge cases
+      if (status === 'connected' || status === 'disconnected') {
+        console.log('✅ Web3Auth status definitive, initialization complete:', status);
+        setIsInitializing(false);
+        setHasInitialized(true);
+        return;
+      }
+
+      // Give Web3Auth more time to initialize (increased from 3s to 8s)
       if (!hasInitialized) {
         timeoutId = setTimeout(() => {
-          console.log('🕐 Web3Auth initialization timeout reached, proceeding...');
+          console.log('🕐 Web3Auth initialization timeout reached after 8s, proceeding with status:', status);
           setIsInitializing(false);
           setHasInitialized(true);
-        }, 3000);
+        }, 8000);
       }
     };
 
@@ -59,11 +68,21 @@ export function useWeb3AuthInitialization() {
         clearTimeout(timeoutId);
       }
     };
-  }, [status, hasInitialized]);
+  }, [status, hasInitialized, isConnected, userInfo, web3Auth]);
+
+  const isAuthenticated = isConnected && !!userInfo;
+  
+  console.log('🔍 useWeb3AuthInitialization result:', {
+    isInitializing,
+    isAuthenticated,
+    hasUserInfo: !!userInfo,
+    isConnected,
+    status
+  });
 
   return {
     isInitializing,
-    isAuthenticated: isConnected && !!userInfo,
+    isAuthenticated,
     userInfo,
     isConnected,
     status,

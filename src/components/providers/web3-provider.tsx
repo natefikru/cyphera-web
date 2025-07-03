@@ -1,17 +1,17 @@
 'use client';
 
 import { ReactNode, useState, useEffect } from 'react';
-import { WagmiProvider, type State } from 'wagmi';
+import { type State } from 'wagmi';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
 
 // Web3Auth imports
 import { Web3AuthProvider, type Web3AuthContextConfig } from "@web3auth/modal/react";
+import { WagmiProvider } from "@web3auth/modal/react/wagmi"; // Use Web3Auth's Wagmi provider
 import { IWeb3AuthState, WEB3AUTH_NETWORK } from "@web3auth/modal";
 
-import { createWagmiConfigFromNetworks, createBaseConfig } from '@/lib/web3/config';
 import type { NetworkWithTokensResponse } from '@/types/network';
 import { NetworkProvider } from '@/contexts/network-context';
+import { getFallbackNetwork, getNetworkConfigs } from '@/lib/web3/config/networks';
 
 // Create a TanStack Query client
 const queryClient = new QueryClient();
@@ -20,44 +20,12 @@ const queryClient = new QueryClient();
 const clientId = process.env.NEXT_PUBLIC_WEB3AUTH_CLIENT_ID || "";
 
 const web3AuthContextConfig: Web3AuthContextConfig = {
-    web3AuthOptions: {
-      clientId,
-      web3AuthNetwork: WEB3AUTH_NETWORK.SAPPHIRE_DEVNET,
-      ssr: false,
-      // Enable smart accounts with Pimlico bundler/paymaster
-      accountAbstractionConfig: {
-        chains: [
-          {
-            chainId: "0x14a34", // Base Sepolia (84532)
-            bundlerConfig: {
-              url: "https://api.pimlico.io/v2/84532/rpc?apikey=***REMOVED***",
-            },
-            paymasterConfig: {
-              url: "https://api.pimlico.io/v2/84532/rpc?apikey=***REMOVED***",
-            },
-          },
-          {
-            chainId: "0xaa36a7", // Ethereum Sepolia (11155111)
-            bundlerConfig: {
-              url: "https://api.pimlico.io/v2/11155111/rpc?apikey=***REMOVED***",
-            },
-            paymasterConfig: {
-              url: "https://api.pimlico.io/v2/11155111/rpc?apikey=***REMOVED***",
-            },
-          },
-          {
-            chainId: "0x2105", // Base Mainnet (8453)
-            bundlerConfig: {
-              url: "https://api.pimlico.io/v2/8453/rpc?apikey=***REMOVED***",
-            },
-            paymasterConfig: {
-              url: "https://api.pimlico.io/v2/8453/rpc?apikey=***REMOVED***",
-            },
-          },
-        ]
-      }
-    }
-  };
+  web3AuthOptions: {
+    clientId,
+    web3AuthNetwork: WEB3AUTH_NETWORK.SAPPHIRE_DEVNET,
+    ssr: false, // Disable SSR to fix initialization issues
+  }
+};
 
 interface Web3ProviderProps {
   children: ReactNode;
@@ -65,158 +33,166 @@ interface Web3ProviderProps {
   web3authInitialState?: IWeb3AuthState | undefined;
 }
 
-// Inner component that handles Wagmi configuration
-function WagmiConfigProvider({ children, initialState }: { children: ReactNode; initialState?: State }) {
-  const [config, setConfig] = useState<ReturnType<typeof createBaseConfig> | null>(null);
-  const [fetchedNetworks, setFetchedNetworks] = useState<NetworkWithTokensResponse[]>([]);
-  const [isInitializing, setIsInitializing] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
+// Get fallback networks configuration using centralized config
+function getFallbackNetworks(): NetworkWithTokensResponse[] {
+  try {
+    // Get the centralized fallback network (Base Sepolia)
+    const fallbackNetworkConfig = getFallbackNetwork();
+    
+    // Convert to the expected format
+    return [{
+      network: {
+        id: fallbackNetworkConfig.chainId.toString(),
+        object: 'network',
+        name: fallbackNetworkConfig.name,
+        type: fallbackNetworkConfig.isTestnet ? 'Testnet' : 'Mainnet',
+        chain_id: fallbackNetworkConfig.chainId,
+        network_type: 'evm',
+        circle_network_type: fallbackNetworkConfig.circleNetworkType,
+        is_testnet: fallbackNetworkConfig.isTestnet,
+        block_explorer_url: fallbackNetworkConfig.explorerUrl,
+        active: true,
+        created_at: Date.now(),
+        updated_at: Date.now(),
+      },
+      tokens: [{
+        id: `${fallbackNetworkConfig.chainId}-eth`,
+        object: 'token',
+        network_id: fallbackNetworkConfig.chainId.toString(),
+        name: fallbackNetworkConfig.chain.nativeCurrency.name,
+        symbol: fallbackNetworkConfig.chain.nativeCurrency.symbol,
+        decimals: fallbackNetworkConfig.chain.nativeCurrency.decimals,
+        contract_address: '',
+        gas_token: true,
+        active: true,
+        created_at: Date.now(),
+        updated_at: Date.now(),
+      }]
+    }];
+  } catch (error) {
+    console.warn('Failed to get centralized fallback network, using hardcoded fallback:', error);
+    
+    // Ultra-safe hardcoded fallback
+    return [{
+      network: {
+        id: 'base-sepolia',
+        object: 'network',
+        name: 'Base Sepolia',
+        type: 'Sepolia',
+        chain_id: 84532,
+        network_type: 'evm',
+        circle_network_type: 'BASE-SEPOLIA',
+        is_testnet: true,
+        block_explorer_url: 'https://sepolia.basescan.org',
+        active: true,
+        created_at: Date.now(),
+        updated_at: Date.now(),
+      },
+      tokens: [{
+        id: 'base-sepolia-eth',
+        object: 'token',
+        network_id: 'base-sepolia',
+        name: 'Ethereum',
+        symbol: 'ETH',
+        decimals: 18,
+        contract_address: '',
+        gas_token: true,
+        active: true,
+        created_at: Date.now(),
+        updated_at: Date.now(),
+      }]
+    }];
+  }
+}
 
-  // Effect for fetching network config
+// Convert centralized network configs to the expected format
+function convertCentralizedNetworksToFormat(): NetworkWithTokensResponse[] {
+  try {
+    const networkConfigs = getNetworkConfigs();
+    
+    return Object.values(networkConfigs).map(config => ({
+      network: {
+        id: config.chainId.toString(),
+        object: 'network',
+        name: config.name,
+        type: config.isTestnet ? 'Testnet' : 'Mainnet',
+        chain_id: config.chainId,
+        network_type: 'evm',
+        circle_network_type: config.circleNetworkType,
+        is_testnet: config.isTestnet,
+        block_explorer_url: config.explorerUrl,
+        active: true,
+        created_at: Date.now(),
+        updated_at: Date.now(),
+      },
+      tokens: [{
+        id: `${config.chainId}-eth`,
+        object: 'token',
+        network_id: config.chainId.toString(),
+        name: config.chain.nativeCurrency.name,
+        symbol: config.chain.nativeCurrency.symbol,
+        decimals: config.chain.nativeCurrency.decimals,
+        contract_address: '',
+        gas_token: true,
+        active: true,
+        created_at: Date.now(),
+        updated_at: Date.now(),
+      }]
+    }));
+  } catch (error) {
+    console.warn('Failed to convert centralized networks, using fallback:', error);
+    return getFallbackNetworks();
+  }
+}
+
+// Simple wrapper for network context with fallback networks
+function NetworkProviderWrapper({ children }: { children: ReactNode }) {
+  const [networks, setNetworks] = useState<NetworkWithTokensResponse[]>([]);
+
+  // Initialize with networks from centralized config
   useEffect(() => {
-    async function initializeConfig() {
-      setIsInitializing(true);
-      setError(null);
-      setFetchedNetworks([]);
+    // Start with centralized config networks as fallback
+    const centralizedNetworks = convertCentralizedNetworksToFormat();
+    setNetworks(centralizedNetworks);
+
+    // Try to fetch real networks from API (client-side only)
+    if (typeof window === 'undefined') return;
+
+    async function fetchNetworks() {
       try {
-        const response = await fetch('/api/networks?active=true', {
-          headers: {
-            'Accept': 'application/json',
-            'Content-Type': 'application/json',
-          },
-        });
-
-        if (!response.ok) {
-          let errorMsg = `Failed to fetch networks: ${response.status}`;
-          try {
-            const responseText = await response.text();
-            console.error('❌ Networks API error response:', responseText);
-            
-            if (responseText.startsWith('{')) {
-              const errorData = JSON.parse(responseText);
-              errorMsg = errorData.error || errorMsg;
-            } else {
-              errorMsg = `${errorMsg} - Received HTML instead of JSON. Check if API route is working.`;
-            }
-          } catch (parseError) {
-            console.error('❌ Failed to parse error response:', parseError);
+        const response = await fetch('/api/networks?active=true');
+        if (response.ok) {
+          const apiNetworks: NetworkWithTokensResponse[] = await response.json();
+          const validNetworks = apiNetworks.filter((n) => 
+            n.network.chain_id && n.network.active
+          );
+          if (validNetworks.length > 0) {
+            console.log('✅ Using API networks:', validNetworks.length, 'networks found');
+            setNetworks(validNetworks);
+          } else {
+            console.log('⚠️ No valid networks from API, using centralized config');
           }
-          throw new Error(errorMsg);
         }
-
-        const responseText = await response.text();
-        const networks: NetworkWithTokensResponse[] = JSON.parse(responseText);
-        
-        const validNetworks = networks.filter((n) => 
-          n.network.chain_id && n.network.active
-        );
-
-        if (validNetworks.length === 0) {
-          console.warn('⚠️ No valid networks from backend, using fallback configuration');
-          
-          const fallbackNetworks: NetworkWithTokensResponse[] = [{
-            network: {
-              id: 'base-sepolia',
-              object: 'network',
-              name: 'Base Sepolia',
-              type: 'Sepolia',
-              chain_id: 84532,
-              network_type: 'evm',
-              circle_network_type: 'BASE-SEPOLIA',
-              is_testnet: true,
-              block_explorer_url: 'https://sepolia.basescan.org',
-              active: true,
-              created_at: Date.now(),
-              updated_at: Date.now(),
-            },
-            tokens: [{
-              id: 'base-sepolia-eth',
-              object: 'token',
-              network_id: 'base-sepolia',
-              name: 'Ethereum',
-              symbol: 'ETH',
-              decimals: 18,
-              contract_address: '',
-              gas_token: true,
-              active: true,
-              created_at: Date.now(),
-              updated_at: Date.now(),
-            }]
-          }];
-          
-          setFetchedNetworks(fallbackNetworks);
-          const { chains, transports } = createWagmiConfigFromNetworks(fallbackNetworks);
-          const wagmiConfig = createBaseConfig({ chains, transports });
-          setConfig(wagmiConfig);
-          return;
-        }
-
-        setFetchedNetworks(validNetworks);
-        const { chains, transports } = createWagmiConfigFromNetworks(validNetworks);
-        const wagmiConfig = createBaseConfig({ chains, transports });
-        setConfig(wagmiConfig);
       } catch (err) {
-        console.error('Failed to initialize Web3 config:', err);
-        setError(err instanceof Error ? err : new Error('Unknown error initializing Web3'));
-      } finally {
-        setIsInitializing(false);
+        console.warn('⚠️ Failed to fetch networks from API, using centralized configuration:', err);
       }
     }
 
-    void initializeConfig();
+    void fetchNetworks();
   }, []);
 
-  // Render state: Initializing Config
-  if (isInitializing) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <Loader2 className="h-12 w-12 animate-spin text-purple-600" />
-      </div>
-    );
-  }
-
-  // Render state: Error during initialization
-  if (error) {
-    return <div>Error initializing Web3: {error.message}</div>;
-  }
-
-  // Render state: Config successfully created
-  if (config) {
-    return (
-        <WagmiProvider config={config} initialState={initialState}>
-          <NetworkProvider networks={fetchedNetworks}>{children}</NetworkProvider>
-        </WagmiProvider>
-    );
-  }
-
-  // Fallback render state
-  return <div>Unexpected error initializing Web3 provider.</div>;
+  return <NetworkProvider networks={networks}>{children}</NetworkProvider>;
 }
 
 export function Web3Provider({ children, initialState, web3authInitialState }: Web3ProviderProps) {
-  const [isClient, setIsClient] = useState(false);
-
-  // Client-side rendering check
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
-
-  // Don't render on server-side
-  if (!isClient) {
-    return (
-      <QueryClientProvider client={queryClient}>
-        {children}
-      </QueryClientProvider>
-    );
-  }
-
-  // On client-side, always provide Web3Auth context first
   return (
     <Web3AuthProvider config={web3AuthContextConfig}>
       <QueryClientProvider client={queryClient}>
-        <WagmiConfigProvider initialState={initialState}>
-          {children}
-        </WagmiConfigProvider>
+        <WagmiProvider>
+          <NetworkProviderWrapper>
+            {children}
+          </NetworkProviderWrapper>
+        </WagmiProvider>
       </QueryClientProvider>
     </Web3AuthProvider>
   );

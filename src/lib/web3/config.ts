@@ -5,6 +5,7 @@ import type { Chain } from 'viem';
 import { injected } from 'wagmi/connectors';
 import type { NetworkWithTokensResponse } from '@/types/network';
 import { TokenResponse } from '@/types/token';
+import { getNetworkConfigs, getNetworkConfig } from '@/lib/web3/config/networks';
 
 // Keep this function for non-Ethereum networks
 function formatNetworkNameForRpc(name: string): string {
@@ -21,8 +22,6 @@ function transformNetworkToWagmiChain(network: NetworkWithTokensResponse): Chain
 
   // Fallback: Create default ETH token if no gas token found
   if (!nativeCurrencyToken) {
-
-    
     // Create a default ETH token for the network
     nativeCurrencyToken = {
       id: `${network.network.id}-eth-fallback`,
@@ -39,42 +38,15 @@ function transformNetworkToWagmiChain(network: NetworkWithTokensResponse): Chain
     };
   }
 
-  // --- RPC URL Logic ---
+  // Get RPC URL from centralized config
   let rpcUrl: string;
-  
-  // Handle different networks with appropriate RPC providers
-  switch (network.network.name) {
-    case 'Base Mainnet':
-      rpcUrl = 'https://mainnet.base.org';
-      break;
-    case 'Base Sepolia':
-      rpcUrl = 'https://sepolia.base.org';
-      break;
-    case 'Ethereum Sepolia':
-      const infuraApiKey = process.env.NEXT_PUBLIC_INFURA_API_KEY;
-      if (!infuraApiKey) {
-        return null;
-      }
-      rpcUrl = `https://sepolia.infura.io/v3/${infuraApiKey}`;
-      break;
-    case 'Ethereum Goerli':
-      const infuraApiKeyGoerli = process.env.NEXT_PUBLIC_INFURA_API_KEY;
-      if (!infuraApiKeyGoerli) {
-        return null;
-      }
-      rpcUrl = `https://goerli.infura.io/v3/${infuraApiKeyGoerli}`;
-      break;
-    default:
-      // For unknown networks, try to construct a generic RPC URL
-      const networkSubdomain = formatNetworkNameForRpc(network.network.name);
-      const fallbackInfuraKey = process.env.NEXT_PUBLIC_INFURA_API_KEY;
-      if (!fallbackInfuraKey) {
-        return null;
-      }
-      rpcUrl = `https://${networkSubdomain}.infura.io/v3/${fallbackInfuraKey}`;
-      break;
+  try {
+    const networkConfig = getNetworkConfig(network.network.chain_id);
+    rpcUrl = networkConfig.rpcUrl;
+  } catch (error) {
+    console.warn(`Failed to get RPC URL for chain ${network.network.chain_id}:`, error);
+    return null;
   }
-  // --- End RPC URL Logic ---
 
   const chainResult = {
     id: network.network.chain_id,
@@ -84,7 +56,7 @@ function transformNetworkToWagmiChain(network: NetworkWithTokensResponse): Chain
       symbol: nativeCurrencyToken.symbol,
       decimals: nativeCurrencyToken.decimals || 18,
     },
-    // Use the constructed Infura URL
+    // Use the RPC URL from centralized config
     rpcUrls: {
       default: { http: [rpcUrl] },
       public: { http: [rpcUrl] },
@@ -115,19 +87,20 @@ export function createWagmiConfigFromNetworks(networks: NetworkWithTokensRespons
 
   if (chains.length === 0) {
     throw new Error(
-      'Failed to create any valid chains for Wagmi config. Check network data and Infura API key.'
+      'Failed to create any valid chains for Wagmi config. Check network data and API configuration.'
     );
   }
 
   const transports: Record<number, ReturnType<typeof http>> = {};
   chains.forEach((chain) => {
-    // Pull the Infura URL directly from the transformed chain object
-    const rpcUrl = chain.rpcUrls.default.http[0];
-    if (rpcUrl) {
-      transports[chain.id] = http(rpcUrl);
-    } else {
+    // Get the RPC URL from centralized config
+    try {
+      const networkConfig = getNetworkConfig(chain.id);
+      transports[chain.id] = http(networkConfig.rpcUrl);
+    } catch (error) {
       console.warn(
-        `[createWagmiConfigFromNetworks] Missing RPC URL for chain ${chain.name}, transport not created.`
+        `[createWagmiConfigFromNetworks] Failed to get RPC URL for chain ${chain.name}, transport not created:`,
+        error
       );
     }
   });
@@ -138,6 +111,54 @@ export function createWagmiConfigFromNetworks(networks: NetworkWithTokensRespons
     chains: finalChains,
     transports,
   };
+}
+
+// Fallback Wagmi config using centralized network configuration
+export function createFallbackWagmiConfig() {
+  const networkConfigs = getNetworkConfigs();
+  
+  // Convert centralized config to the format expected by createWagmiConfigFromNetworks
+  const fallbackNetworks: NetworkWithTokensResponse[] = Object.values(networkConfigs).map(config => ({
+    network: {
+      id: config.chainId.toString(),
+      object: 'network',
+      name: config.name,
+      type: config.isTestnet ? 'Testnet' : 'Mainnet',
+      chain_id: config.chainId,
+      network_type: 'evm',
+      circle_network_type: config.circleNetworkType,
+      is_testnet: config.isTestnet,
+      block_explorer_url: config.explorerUrl,
+      active: true,
+      created_at: Date.now(),
+      updated_at: Date.now(),
+    },
+    tokens: [{
+      id: `${config.chainId}-eth`,
+      object: 'token',
+      network_id: config.chainId.toString(),
+      name: config.chain.nativeCurrency.name,
+      symbol: config.chain.nativeCurrency.symbol,
+      decimals: config.chain.nativeCurrency.decimals,
+      contract_address: '',
+      gas_token: true,
+      active: true,
+      created_at: Date.now(),
+      updated_at: Date.now(),
+    }]
+  }));
+
+  return createWagmiConfigFromNetworks(fallbackNetworks);
+}
+
+// Default Wagmi config factory
+export function createDefaultWagmiConfig() {
+  try {
+    return createFallbackWagmiConfig();
+  } catch (error) {
+    console.error('Failed to create Wagmi config:', error);
+    throw new Error('Unable to initialize Web3 configuration. Please check your environment setup.');
+  }
 }
 
 // Create a custom injected connector with specific options
