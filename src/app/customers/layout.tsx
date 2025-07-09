@@ -17,6 +17,8 @@ function CustomerAuthWrapper({ children }: { children: React.ReactNode }) {
     switch (pathname) {
       case '/customers/dashboard':
         return { title: 'Dashboard', subtitle: 'Overview of your account and subscriptions' };
+      case '/customers/marketplace':
+        return { title: 'Marketplace', subtitle: 'Discover and subscribe to services' };
       case '/customers/wallet':
         return { title: 'My Wallet', subtitle: 'Manage your crypto wallet and transactions' };
       case '/customers/subscriptions':
@@ -43,10 +45,11 @@ function CustomerAuthWrapper({ children }: { children: React.ReactNode }) {
         const response = await fetch('/api/auth/customer/me', {
           credentials: 'include',
         });
-        
+
         if (response.ok) {
           const data = await response.json();
-          setIsAuthenticated(!!data.customer);
+          const hasValidSession = !!data.customer;
+          setIsAuthenticated(hasValidSession);
         } else {
           console.log('❌ No valid customer session, redirecting to signin');
           setIsAuthenticated(false);
@@ -78,17 +81,13 @@ function CustomerAuthWrapper({ children }: { children: React.ReactNode }) {
 
   // Show signin page for public routes
   if (isPublicRoute) {
-    return (
-      <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900">
-        {children}
-      </div>
-    );
+    return <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900">{children}</div>;
   }
 
   // Show authenticated layout
   if (isAuthenticated) {
     const { title, subtitle } = getPageTitle();
-    
+
     return (
       <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900 flex">
         <CustomerSidebar />
@@ -96,9 +95,13 @@ function CustomerAuthWrapper({ children }: { children: React.ReactNode }) {
           <CustomerHeader title={title} subtitle={subtitle} />
           <main className="pt-0">
             <div className="p-4 lg:p-6 max-w-7xl mx-auto">
-              <div className="w-full">
-                {children}
+              <div className="mb-6">
+                <div className="text-center">
+                  <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 dark:text-white">{title}</h1>
+                  <p className="text-gray-600 dark:text-gray-400 mt-1">{subtitle}</p>
+                </div>
               </div>
+              <div className="w-full">{children}</div>
             </div>
           </main>
         </div>
@@ -110,14 +113,6 @@ function CustomerAuthWrapper({ children }: { children: React.ReactNode }) {
   return null;
 }
 
-export default function CustomersLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  return (
-    <CustomerAuthWrapper>
-      {children}
-    </CustomerAuthWrapper>
-  );
-} 
+export default function CustomersLayout({ children }: { children: React.ReactNode }) {
+  return <CustomerAuthWrapper>{children}</CustomerAuthWrapper>;
+}

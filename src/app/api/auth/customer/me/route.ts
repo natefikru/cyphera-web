@@ -35,6 +35,7 @@ export async function GET(request: NextRequest) {
         customer_email: session.customer_email,
         wallet_address: session.wallet_address,
         wallet_id: session.wallet_id,
+        finished_onboarding: session.finished_onboarding ?? false, // Include onboarding status
         created_at: session.created_at,
       },
     });

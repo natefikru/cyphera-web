@@ -204,10 +204,13 @@ function CustomerWeb3AuthLoginClient({ redirectTo, autoConnect = false, onSucces
         onSuccess(customerData);
       }
 
-      // Redirect if specified
+      // Redirect to dashboard or specified redirect
       if (redirectTo) {
-        console.log('🔄 Redirecting customer to:', redirectTo);
+        console.log('🔄 Customer redirecting to:', redirectTo);
         router.push(redirectTo);
+      } else {
+        console.log('🔄 Customer redirecting to dashboard...');
+        router.push('/customers/dashboard');
       }
 
     } catch (error) {

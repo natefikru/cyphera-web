@@ -177,6 +177,7 @@ export async function POST(request: NextRequest) {
       customer_name: customer.name || customerName,
       wallet_address: wallet?.wallet_address,
       wallet_id: wallet?.id,
+      finished_onboarding: customer.finished_onboarding ?? false, // Include onboarding status
     });
 
     console.log('✅ [Customer Session Debug] Created customer session:', {
@@ -184,6 +185,7 @@ export async function POST(request: NextRequest) {
       email: customer.email,
       customerId: customer.id,
       walletAddress: wallet?.wallet_address,
+      finishedOnboarding: customer.finished_onboarding ?? false,
     });
     console.log('🔍 [Customer Session Debug] Session store stats after creation:', customerSessionStore.getStats());
 
@@ -194,6 +196,7 @@ export async function POST(request: NextRequest) {
         id: customer.id,
         email: customer.email,
         name: customer.name,
+        finished_onboarding: customer.finished_onboarding ?? false, // Include onboarding status in response
         created_at: customer.created_at,
       },
       wallet: wallet ? {

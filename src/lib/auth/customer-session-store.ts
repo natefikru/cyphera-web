@@ -8,6 +8,7 @@ interface CustomerSessionData {
   customer_name?: string;
   wallet_address?: string;
   wallet_id?: string;
+  finished_onboarding?: boolean; // Add onboarding status to session
   created_at: number;
   expires_at: number;
 }
@@ -38,6 +39,7 @@ class CustomerSessionStore {
     customer_name?: string;
     wallet_address?: string;
     wallet_id?: string;
+    finished_onboarding?: boolean; // Add onboarding status parameter
   }): string {
     const sessionId = this.generateSessionId();
     const now = Date.now();

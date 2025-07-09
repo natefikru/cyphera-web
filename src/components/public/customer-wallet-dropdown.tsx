@@ -23,7 +23,8 @@ import {
   Circle,
   Eye,
   Send,
-  History
+  History,
+  Building2
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { formatAddress } from '@/lib/utils/circle';
@@ -40,6 +41,7 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
   const [web3AuthAddress, setWeb3AuthAddress] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [hasAttemptedFetch, setHasAttemptedFetch] = useState(false);
+  const [isSwitchingRole, setIsSwitchingRole] = useState(false);
 
   // Web3Auth hooks
   const { web3Auth, isConnected } = useWeb3Auth();
@@ -86,6 +88,67 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
       });
     }
   }, [showWalletUI, toast]);
+
+  const handleSwitchToMerchant = useCallback(async () => {
+    if (!isConnected || !walletAddress) {
+      toast({
+        title: "Connection Required",
+        description: "Please connect your wallet first",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSwitchingRole(true);
+
+    try {
+      // Check if user already has a merchant session
+      const checkResponse = await fetch('/api/auth/me', {
+        method: 'GET',
+        credentials: 'include',
+      });
+
+      if (checkResponse.ok) {
+        // User already has merchant session, redirect to dashboard
+        router.push('/merchants/dashboard');
+        return;
+      }
+
+      // Try to sign in as merchant
+      const signinResponse = await fetch('/api/auth/signin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          wallet_address: walletAddress,
+          user_info: userInfo,
+        }),
+      });
+
+      if (signinResponse.ok) {
+        const data = await signinResponse.json();
+        
+        // Check if merchant needs onboarding
+        if (!data.user.finished_onboarding) {
+          router.push('/merchants/onboarding');
+        } else {
+          router.push('/merchants/dashboard');
+        }
+      } else {
+        // If signin fails, redirect to merchant signin page
+        router.push('/merchants/signin');
+      }
+    } catch (error) {
+      console.error('❌ Error switching to merchant:', error);
+      toast({
+        title: "Switch Failed",
+        description: "Failed to switch to merchant mode. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSwitchingRole(false);
+    }
+  }, [isConnected, walletAddress, userInfo, router, toast]);
 
   const handleLogout = useCallback(async () => {
     try {
@@ -273,6 +336,19 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
           <DropdownMenuItem onClick={() => router.push('/customers/wallet?tab=history')}>
             <History className="h-4 w-4 mr-2" />
             Transaction History
+          </DropdownMenuItem>
+
+          <DropdownMenuSeparator />
+
+          {/* Role Switch */}
+          <DropdownMenuLabel>Switch Role</DropdownMenuLabel>
+          
+          <DropdownMenuItem 
+            onClick={handleSwitchToMerchant}
+            disabled={isSwitchingRole}
+          >
+            <Building2 className="h-4 w-4 mr-2" />
+            {isSwitchingRole ? 'Switching...' : 'Switch to Merchant'}
           </DropdownMenuItem>
 
           <DropdownMenuSeparator />

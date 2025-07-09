@@ -16,6 +16,7 @@ export interface CreateCustomerRequest {
   tax_ids?: Record<string, unknown>;
   metadata?: Record<string, unknown>;
   livemode?: boolean;
+  finished_onboarding?: boolean; // Add onboarding status field
 }
 
 /**
@@ -25,6 +26,7 @@ export interface CustomerSignInRequest {
   email: string;
   name?: string;
   phone?: string;
+  finished_onboarding?: boolean; // Add onboarding status field
   metadata: {
     web3auth_id: string;
     verifier?: string;
@@ -74,6 +76,7 @@ export interface CustomerSignInResponse {
       name?: string;
       phone?: string;
       description?: string;
+      finished_onboarding: boolean; // Add onboarding status field
       metadata?: Record<string, unknown>;
       created_at: number;
       updated_at: number;
@@ -100,6 +103,7 @@ export interface UpdateCustomerRequest {
   tax_ids?: Record<string, unknown>;
   metadata?: Record<string, unknown>;
   livemode?: boolean;
+  finished_onboarding?: boolean; // Add onboarding status field
 }
 
 /**
@@ -114,6 +118,7 @@ export interface CustomerResponse {
   name?: string;
   phone?: string;
   description?: string;
+  finished_onboarding: boolean; // Add onboarding status field
   metadata?: Record<string, unknown>;
   balance_in_pennies: number;
   currency: string;
@@ -127,4 +132,11 @@ export interface CustomerResponse {
   updated_at: number;
   workspace_name?: string;
   business_name?: string;
+}
+
+/**
+ * Request payload for updating customer onboarding status
+ */
+export interface UpdateCustomerOnboardingRequest {
+  finished_onboarding: boolean;
 }

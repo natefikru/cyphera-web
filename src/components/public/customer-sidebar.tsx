@@ -8,6 +8,7 @@ import {
   LogOut,
   User,
   Settings,
+  ShoppingBag,
 } from 'lucide-react';
 import Link from 'next/link';
 import { Sidebar, SidebarBody, SidebarLink } from '@/components/ui/sidebar';
@@ -106,6 +107,13 @@ export function CustomerSidebar() {
       href: '/customers/dashboard',
       icon: (
         <User className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />
+      ),
+    },
+    {
+      label: 'Marketplace',
+      href: '/customers/marketplace',
+      icon: (
+        <ShoppingBag className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />
       ),
     },
     {
