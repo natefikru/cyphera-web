@@ -72,7 +72,12 @@ export async function POST(request: NextRequest) {
       email: userEmail,
       accountId: response.account?.id,
       userId: response.user?.id,
-      workspaceId: workspaceId
+      workspaceId: workspaceId,
+      backendResponse: {
+        hasAccount: !!response.account,
+        hasUser: !!response.user,
+        finishedOnboarding: response.account?.finished_onboarding
+      }
     });
     console.log('🔍 [Session Debug] Session store stats after creation:', sessionStore.getStats());
 
@@ -92,6 +97,8 @@ export async function POST(request: NextRequest) {
       maxAge: 60 * 60 * 24 * 7, // 7 days
       path: '/',
     });
+    
+    console.log('🍪 [Session Debug] Cookie set with session ID:', sessionId.substring(0, 20) + '...');
     
     return nextResponse;
     

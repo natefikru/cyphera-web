@@ -1,12 +1,12 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useWeb3AuthUser, useWeb3Auth } from '@web3auth/modal/react';
+import { useWeb3AuthUser, useWeb3Auth, useWalletUI } from '@web3auth/modal/react';
 import { useAccount } from 'wagmi';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Wallet, Copy, ExternalLink, RefreshCw, Send, ArrowDownToLine } from 'lucide-react';
+import { Wallet, Copy, ExternalLink, RefreshCw, Send, ArrowDownToLine, Settings } from 'lucide-react';
 import Link from 'next/link';
 
 // Safe Web3Auth user hook
@@ -20,6 +20,7 @@ export default function CustomerWalletPage() {
   const [isClient, setIsClient] = useState(false);
   const { userInfo, isConnected } = useSafeCustomerAuth();
   const { address: walletAddress } = useAccount();
+  const { showWalletUI, loading: walletUILoading, error: walletUIError } = useWalletUI();
 
   useEffect(() => {
     setIsClient(true);
@@ -32,6 +33,14 @@ export default function CustomerWalletPage() {
 
   const formatAddress = (address: string) => {
     return `${address.slice(0, 6)}...${address.slice(-4)}`;
+  };
+
+  const handleWalletSettings = async () => {
+    try {
+      await showWalletUI();
+    } catch (error) {
+      console.error('Error opening wallet UI:', error);
+    }
   };
 
   if (!isClient) {
@@ -162,7 +171,7 @@ export default function CustomerWalletPage() {
       </div>
 
       {/* Wallet Actions */}
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-6 md:grid-cols-3">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -194,6 +203,43 @@ export default function CustomerWalletPage() {
             <Button className="w-full" disabled>
               Coming Soon
             </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Settings className="h-5 w-5" />
+              Wallet Settings
+            </CardTitle>
+            <CardDescription>
+              Access your Web3Auth wallet settings and configuration
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button 
+              className="w-full" 
+              variant="outline"
+              onClick={handleWalletSettings}
+              disabled={walletUILoading}
+            >
+              {walletUILoading ? (
+                <>
+                  <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                  Opening Wallet UI...
+                </>
+              ) : (
+                <>
+                  <Settings className="mr-2 h-4 w-4" />
+                  Wallet Settings
+                </>
+              )}
+            </Button>
+            {walletUIError && (
+              <div className="mt-2 text-sm text-red-600">
+                Error: {walletUIError.message}
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

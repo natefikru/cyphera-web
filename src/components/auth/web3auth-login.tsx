@@ -22,6 +22,7 @@ function Web3AuthLoginClient({ redirectTo, autoConnect = false }: Web3AuthLoginP
   const [web3AuthAddress, setWeb3AuthAddress] = useState<string | null>(null);
   const [hasValidSession, setHasValidSession] = useState<boolean | null>(null);
   const [signinAttempted, setSigninAttempted] = useState(false);
+  const [sessionCheckAttempted, setSessionCheckAttempted] = useState(false);
   
   // Ref to prevent multiple simultaneous signin attempts
   const signinInProgress = useRef(false);
@@ -32,47 +33,70 @@ function Web3AuthLoginClient({ redirectTo, autoConnect = false }: Web3AuthLoginP
   const { web3Auth } = useWeb3Auth(); // Get the Web3Auth instance
   const { address: wagmiAddress } = useAccount(); // Get wallet address from wagmi (might be null)
 
-  // Check for existing valid session
+  // Check for existing session on mount
   useEffect(() => {
+    // Prevent multiple session checks
+    if (sessionCheckAttempted) return;
+    setSessionCheckAttempted(true);
+
     async function checkSession() {
       try {
+        // Add a small delay to ensure auth context is ready
+        await new Promise(resolve => setTimeout(resolve, 200));
+        
         const response = await fetch('/api/auth/me', {
-          method: 'GET',
           credentials: 'include',
+          headers: {
+            'Cache-Control': 'no-cache', // Don't cache auth checks
+          },
         });
         
         if (response.ok) {
-          const sessionData = await response.json();
-          setHasValidSession(!!sessionData?.user);
-          console.log('✅ Valid session found:', !!sessionData?.user);
+          const data = await response.json();
+          console.log('✅ Found valid session:', data.user?.email);
+          setHasValidSession(true);
         } else {
+          console.log('❌ No valid session found, status:', response.status);
           setHasValidSession(false);
-          console.log('❌ No valid session found');
         }
       } catch (error) {
-        console.warn('⚠️ Session check failed:', error);
+        console.error('❌ Session check failed:', error);
         setHasValidSession(false);
       }
     }
 
-    checkSession();
-  }, []);
+    // Small delay to prevent race condition with Web3Auth initialization
+    const timeoutId = setTimeout(checkSession, 300);
+    return () => clearTimeout(timeoutId);
+  }, [sessionCheckAttempted]);
+
+  // Auto-fallback mechanism - if authentication takes too long, show manual options
+  useEffect(() => {
+    if (hasValidSession === null && !isProcessing && !signinAttempted) {
+      // After 10 seconds of being stuck, show manual login option
+      const fallbackTimeoutId = setTimeout(() => {
+        console.log('⏰ Authentication timeout - showing manual login option');
+        setShouldShowModal(true);
+        setHasValidSession(false);
+      }, 10000); // 10 seconds
+
+      return () => clearTimeout(fallbackTimeoutId);
+    }
+  }, [hasValidSession, isProcessing, signinAttempted]);
 
   // Get wallet address directly from Web3Auth provider when connected
   useEffect(() => {
     async function getWeb3AuthAddress() {
       if (isConnected && web3Auth?.provider) {
         try {
-          // Get accounts directly from Web3Auth provider
           const accounts = await web3Auth.provider.request({
             method: "eth_accounts",
           }) as string[];
           
           if (accounts && Array.isArray(accounts) && accounts.length > 0) {
-            console.log('🔗 Got wallet address from Web3Auth:', accounts[0]);
-            setWeb3AuthAddress(accounts[0]);
-          } else {
-            console.warn('⚠️ No accounts found in Web3Auth provider');
+            const address = accounts[0];
+            setWeb3AuthAddress(address);
+            console.log('🔑 Web3Auth address retrieved:', address);
           }
         } catch (error) {
           console.error('❌ Failed to get address from Web3Auth provider:', error);
@@ -85,21 +109,78 @@ function Web3AuthLoginClient({ redirectTo, autoConnect = false }: Web3AuthLoginP
     getWeb3AuthAddress();
   }, [isConnected, web3Auth?.provider]);
 
+  // Manual session validation function
+  const validateSession = useCallback(async () => {
+    try {
+      console.log('🔍 Manual session validation triggered');
+      const response = await fetch('/api/auth/me', {
+        credentials: 'include',
+        headers: {
+          'Cache-Control': 'no-cache',
+        },
+      });
+      
+      console.log('📡 Session validation response:', response.status);
+      
+      if (response.ok) {
+        const data = await response.json();
+        console.log('✅ Valid session found:', data);
+        setHasValidSession(true);
+        return true;
+      } else {
+        console.log('❌ No valid session, status:', response.status);
+        setHasValidSession(false);
+        return false;
+      }
+    } catch (error) {
+      console.error('❌ Session validation error:', error);
+      setHasValidSession(false);
+      return false;
+    }
+  }, []);
+
   // Use Web3Auth address as primary, fallback to Wagmi address
   const walletAddress = web3AuthAddress || wagmiAddress;
 
-  // Auto-connect logic
+  // Auto-connect logic with more robust connection handling
   useEffect(() => {
-    if (autoConnect && !isConnected && !justLoggedOut) {
-      // Only auto-connect if we haven't just logged out
-      connect().catch(error => {
-        console.error("❌ Auto-connect failed:", error);
+    if (autoConnect && !isConnected && !justLoggedOut && !isProcessing) {
+      console.log('🔄 Attempting Web3Auth auto-connect...', {
+        autoConnect,
+        isConnected,
+        justLoggedOut,
+        isProcessing,
+        hasWeb3Auth: !!web3Auth
       });
+      
+      // Try to connect and handle both success and failure
+      connect()
+        .then(() => {
+          console.log('✅ Web3Auth auto-connect successful');
+        })
+        .catch(error => {
+          console.error("❌ Auto-connect failed:", error);
+          // If auto-connect fails, show manual login option after a brief delay
+          setTimeout(() => {
+            console.log('🔧 Showing manual login option after auto-connect failure');
+            setShouldShowModal(true);
+          }, 2000); // Give 2 seconds before showing manual option
+        });
     } else if (autoConnect && !isConnected && justLoggedOut) {
       // If we just logged out, show a manual login option instead
+      console.log('🔄 Just logged out, showing manual login option');
       setShouldShowModal(true);
+    } else if (autoConnect && isConnected) {
+      console.log('✅ Web3Auth already connected');
+    } else {
+      console.log('🔍 Auto-connect not triggered:', {
+        autoConnect,
+        isConnected,
+        justLoggedOut,
+        isProcessing
+      });
     }
-  }, [autoConnect, isConnected, connect]);
+  }, [autoConnect, isConnected, connect, isProcessing, web3Auth]);
 
   const handleSignin = useCallback(async () => {
     // Prevent multiple simultaneous signin attempts
@@ -223,22 +304,36 @@ function Web3AuthLoginClient({ redirectTo, autoConnect = false }: Web3AuthLoginP
         body: JSON.stringify(accountData),
       });
       
+      console.log('📡 Signin API response status:', response.status);
+      
       if (!response.ok) {
         const errorData = await response.json();
+        console.error('❌ Signin API error:', errorData);
         throw new Error(errorData.error || `HTTP ${response.status}`);
       }
       
       const signinResponse = await response.json();
+      console.log('✅ Signin API success:', {
+        hasAccount: !!signinResponse?.account,
+        accountId: signinResponse?.account?.id,
+        finishedOnboarding: signinResponse?.account?.finished_onboarding
+      });
+      
       const hasFinishedOnboarding = signinResponse?.account?.finished_onboarding;
       
       // Mark that signin was attempted and successful
       setSigninAttempted(true);
       setHasValidSession(true);
       
+      // Add a small delay to ensure session is set before redirect
+      await new Promise(resolve => setTimeout(resolve, 200));
+      
       if (hasFinishedOnboarding === true) {
-        router.push(redirectTo || '/dashboard');
+        console.log('🔄 Redirecting to dashboard...');
+        router.push(redirectTo || '/merchants/dashboard');
       } else {
-        router.push('/onboarding');
+        console.log('🔄 Redirecting to onboarding...');
+        router.push('/merchants/onboarding');
       }
       
     } catch (error) {
@@ -265,11 +360,20 @@ function Web3AuthLoginClient({ redirectTo, autoConnect = false }: Web3AuthLoginP
     );
 
     if (shouldAttemptSignin) {
-      console.log('🔄 Auto-signin triggered - conditions met');
+      console.log('🔄 Auto-signin triggered - conditions met', {
+        isConnected,
+        hasUserInfo: !!userInfo,
+        hasWalletAddress: !!walletAddress,
+        justLoggedOut,
+        isProcessing,
+        signinAttempted,
+        hasValidSession,
+        signinInProgress: signinInProgress.current
+      });
       // Add a small delay to prevent rapid firing
       const timeoutId = setTimeout(() => {
         handleSignin();
-      }, 500);
+      }, 100); // Reduced delay for faster response
       
       return () => clearTimeout(timeoutId);
     } else if (isConnected && userInfo && !walletAddress && !justLoggedOut && !isProcessing) {
@@ -279,10 +383,21 @@ function Web3AuthLoginClient({ redirectTo, autoConnect = false }: Web3AuthLoginP
       console.log('✅ Valid session exists, skipping auto-signin');
       // Redirect to appropriate page if we have a valid session
       const timeoutId = setTimeout(() => {
-        router.push(redirectTo || '/dashboard');
+        router.push(redirectTo || '/merchants/dashboard');
       }, 100);
       
       return () => clearTimeout(timeoutId);
+    } else {
+      console.log('🔍 Auto-signin conditions not met:', {
+        isConnected,
+        hasUserInfo: !!userInfo,
+        hasWalletAddress: !!walletAddress,
+        justLoggedOut,
+        isProcessing,
+        signinAttempted,
+        hasValidSession,
+        signinInProgress: signinInProgress.current
+      });
     }
   }, [isConnected, userInfo, walletAddress, handleSignin, isProcessing, signinAttempted, hasValidSession, redirectTo, router]);
 
@@ -344,6 +459,62 @@ function Web3AuthLoginClient({ redirectTo, autoConnect = false }: Web3AuthLoginP
         <div className="flex flex-col items-center space-y-4">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
           <p className="text-gray-600">Checking authentication...</p>
+          {/* Add manual trigger and fallback options */}
+          <div className="mt-4 space-y-2">
+            <button
+              onClick={async () => {
+                console.log('🔧 Manual session recheck triggered');
+                setSessionCheckAttempted(false);
+                setHasValidSession(null);
+                await validateSession();
+              }}
+              className="text-sm text-blue-600 hover:text-blue-700 underline block"
+            >
+              Taking too long? Click to retry
+            </button>
+            <button
+              onClick={async () => {
+                console.log('🔧 Manual Web3Auth connection triggered');
+                justLoggedOut = false;
+                setShouldShowModal(false);
+                setSigninAttempted(false);
+                setHasValidSession(null);
+                setSessionCheckAttempted(false);
+                try {
+                  await connect();
+                } catch (error) {
+                  console.error("❌ Manual connect failed:", error);
+                  setShouldShowModal(true);
+                }
+              }}
+              className="text-sm text-purple-600 hover:text-purple-700 underline block"
+            >
+              Or try reconnecting Web3Auth
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Show signin button if we have Web3Auth connection but no valid session and auto-signin hasn't worked
+  if (isConnected && userInfo && walletAddress && hasValidSession === false && signinAttempted && !isProcessing) {
+    return (
+      <div className="text-center py-12">
+        <div className="flex flex-col items-center space-y-4">
+          <p className="text-gray-600">Connected to Web3Auth but authentication incomplete</p>
+          <button
+            onClick={() => {
+              console.log('🔧 Manual signin triggered');
+              setSigninAttempted(false);
+              setIsProcessing(false);
+              signinInProgress.current = false;
+              handleSignin();
+            }}
+            className="px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg font-medium hover:from-blue-700 hover:to-purple-700 transition-all duration-200 shadow-lg hover:shadow-xl"
+          >
+            Complete Sign In
+          </button>
         </div>
       </div>
     );

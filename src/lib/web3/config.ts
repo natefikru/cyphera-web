@@ -45,7 +45,7 @@ function transformNetworkToWagmiChain(network: NetworkWithTokensResponse): Chain
     rpcUrl = networkConfig.rpcUrl;
   } catch (error) {
     console.warn(`Failed to get RPC URL for chain ${network.network.chain_id}:`, error);
-    return null;
+        return null;
   }
 
   const chainResult = {

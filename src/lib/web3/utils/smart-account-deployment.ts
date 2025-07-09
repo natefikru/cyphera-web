@@ -31,7 +31,7 @@ export async function isSmartAccountDeployed(
     const bytecode = await publicClient.getBytecode({
       address: smartAccountAddress,
     });
-    
+
     const isDeployed = bytecode !== undefined && bytecode !== '0x';
     console.log(`📋 Smart account ${smartAccountAddress} deployment status: ${isDeployed ? 'DEPLOYED' : 'NOT DEPLOYED'}`);
     return isDeployed;
@@ -404,10 +404,10 @@ export async function estimateDeploymentGas(
   estimatedCost: string;
 }> {
   const networkConfig = getNetworkConfig(chainId);
-  
-  if (!isPimlicoSupported(chainId)) {
+
+    if (!isPimlicoSupported(chainId)) {
     throw new Error(`Gas estimation not supported for chain ID: ${chainId}`);
-  }
+    }
 
   try {
     // Use network config gas prices for estimation
@@ -415,7 +415,7 @@ export async function estimateDeploymentGas(
       maxFeePerGas: networkConfig.gasConfig.maxFeePerGas,
       maxPriorityFeePerGas: networkConfig.gasConfig.maxPriorityFeePerGas,
     };
-    
+
     // Estimate gas for deployment UserOperation
     const gasLimit = BigInt(100000); // Conservative estimate for deployment
     const totalGas = gasLimit + BigInt(50000); // Add verification gas
@@ -443,7 +443,7 @@ export async function deploySmartAccountWithWeb3Auth(
   web3AuthProvider: any
 ): Promise<string> {
   const networkConfig = getNetworkConfig(chainId);
-  
+
   console.log('🚀 Deploying smart account using Web3Auth transaction...');
   console.log(`📍 Smart account address: ${smartAccountAddress}`);
   console.log(`⛓️ Chain ID: ${chainId}`);
@@ -476,7 +476,7 @@ export async function deploySmartAccountWithWeb3Auth(
       gas: '0x5208', // 21000 gas (standard transfer)
       gasPrice: `0x${networkConfig.gasConfig.maxFeePerGas.toString(16)}`,
     };
-    
+
     console.log('📤 Sending deployment transaction:', transactionParams);
     
     const transactionHash = await web3AuthProvider.request({
@@ -485,7 +485,7 @@ export async function deploySmartAccountWithWeb3Auth(
     });
     
     console.log('✅ Transaction sent:', transactionHash);
-    
+
     // Wait for transaction confirmation
     let receipt = null;
     let attempts = 0;
@@ -502,7 +502,7 @@ export async function deploySmartAccountWithWeb3Auth(
           console.log('📥 Transaction confirmed:', receipt);
           break;
         }
-      } catch (error) {
+  } catch (error) {
         // Transaction might still be pending
       }
       

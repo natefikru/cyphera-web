@@ -199,7 +199,7 @@ export function OnboardingForm() {
 
       // Check for redirect parameter or go to dashboard
       const urlParams = new URLSearchParams(window.location.search);
-      const redirectTo = urlParams.get('redirect') || '/dashboard';
+      const redirectTo = urlParams.get('redirect') || '/merchants/dashboard';
       router.push(redirectTo);
     } catch (error) {
       console.error('Form submission error:', {

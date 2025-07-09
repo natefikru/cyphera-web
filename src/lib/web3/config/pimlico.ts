@@ -33,7 +33,7 @@ export function getPimlicoConfig(chainId: number) {
  */
 export function createBundlerClientForChain(chainId: number) {
   const config = getPimlicoConfig(chainId);
-  
+
   return createBundlerClient({
     transport: http(config.bundlerUrl),
     chain: config.chain,
@@ -84,7 +84,7 @@ export function isPimlicoConfigured(): boolean {
  */
 export async function createPaymasterClientForChain(chainId: number) {
   const config = getPimlicoConfig(chainId);
-  
+
   return createPaymasterClient({
     transport: http(config.paymasterUrl),
   });

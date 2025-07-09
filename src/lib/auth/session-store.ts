@@ -184,14 +184,21 @@ class SessionStore {
 
 // Create global instance with proper fallback
 function createGlobalSessionStore(): SessionStore {
+  console.log('🔍 [SessionStore] Creating/retrieving global session store');
+  
   if (typeof globalThis !== 'undefined' && globalThis.__sessionStore) {
+    console.log('✅ [SessionStore] Using existing global session store, stats:', globalThis.__sessionStore.getStats());
     return globalThis.__sessionStore;
   }
   
+  console.log('🆕 [SessionStore] Creating new session store instance');
   const store = new SessionStore();
   
   if (typeof globalThis !== 'undefined') {
     globalThis.__sessionStore = store;
+    console.log('✅ [SessionStore] Stored new instance in globalThis');
+  } else {
+    console.warn('⚠️ [SessionStore] globalThis not available, session store won\'t persist');
   }
   
   return store;

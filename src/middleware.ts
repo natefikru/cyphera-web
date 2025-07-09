@@ -14,18 +14,20 @@ const publicRoutes = [
   '/api/auth/customer/me',
   '/api/auth/customer/logout',
   '/verify-email',
+  '/merchants/signin',
   '/customers/signin',
 ];
 
 // Routes that require merchant authentication
-const protectedRoutes = [
-  '/dashboard',
-  '/onboarding',
-  '/products',
-  '/subscriptions',
-  '/transactions',
-  '/wallets',
-  '/settings',
+const merchantProtectedRoutes = [
+  '/merchants/dashboard',
+  '/merchants/onboarding',
+  '/merchants/products',
+  '/merchants/subscriptions',
+  '/merchants/transactions',
+  '/merchants/wallets',
+  '/merchants/settings',
+  '/merchants/customers',
 ];
 
 // Routes that require customer authentication
@@ -65,9 +67,21 @@ export function middleware(request: NextRequest) {
 
   // Check route types
   const isPublicRoute = publicRoutes.includes(pathname) || pathname.startsWith('/public/prices');
-  const isProtectedRoute = protectedRoutes.some(route => pathname.startsWith(route));
+  const isMerchantProtectedRoute = merchantProtectedRoutes.some(route => pathname.startsWith(route));
   const isCustomerProtectedRoute = customerProtectedRoutes.some(route => pathname.startsWith(route));
   const isProtectedAPI = protectedAPIRoutes.some(route => pathname.startsWith(route));
+
+  // Debug logging for merchant signin issues
+  if (pathname.includes('signin') || pathname.includes('auth')) {
+    console.log('🔍 Middleware debug:', {
+      pathname,
+      hasMerchantSession: !!merchantSessionCookie,
+      hasCustomerSession: !!customerSessionCookie,
+      isPublicRoute,
+      isMerchantProtectedRoute,
+      isCustomerProtectedRoute
+    });
+  }
 
   // Allow public routes without authentication
   if (isPublicRoute) {
@@ -75,14 +89,16 @@ export function middleware(request: NextRequest) {
   }
 
   // For merchant protected routes, check merchant session
-  if (isProtectedRoute && !merchantSessionCookie) {
-    const redirectUrl = new URL('/', request.url);
+  if (isMerchantProtectedRoute && !merchantSessionCookie) {
+    console.log('🚫 Redirecting to merchant signin:', pathname);
+    const redirectUrl = new URL('/merchants/signin', request.url);
     redirectUrl.searchParams.set('redirect', pathname);
     return NextResponse.redirect(redirectUrl);
   }
 
   // For customer protected routes, check customer session
   if (isCustomerProtectedRoute && !customerSessionCookie) {
+    console.log('🚫 Redirecting to customer signin:', pathname);
     // Redirect to the customer signin page
     const redirectUrl = new URL('/customers/signin', request.url);
     return NextResponse.redirect(redirectUrl);
@@ -90,7 +106,7 @@ export function middleware(request: NextRequest) {
 
   // TEMPORARILY DISABLE SESSION INJECTION DUE TO EDGE RUNTIME LIMITATIONS
   // For protected API routes or server components, inject JWT from session store
-  if ((isProtectedAPI || isProtectedRoute) && merchantSessionCookie) {
+  if ((isProtectedAPI || isMerchantProtectedRoute) && merchantSessionCookie) {
     // For now, just pass through without session injection
     // Authentication will be handled by individual API routes
     return NextResponse.next();

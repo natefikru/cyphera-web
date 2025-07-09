@@ -78,102 +78,102 @@ export function MainSidebar() {
       });
       
       if (response.ok) {
-        // Set logout flag and redirect
+        // Set logout flag and redirect to merchant signin
         setLogoutFlag();
-        window.location.href = '/';
+        window.location.href = '/merchants/signin';
       } else {
         console.error('❌ Logout API failed:', response.status);
         // Still try to redirect even if API fails
         setLogoutFlag();
-        window.location.href = '/';
+        window.location.href = '/merchants/signin';
       }
     } catch (error) {
       console.error('❌ Logout failed:', error);
       // Force redirect anyway
       setLogoutFlag();
-      window.location.href = '/';
+      window.location.href = '/merchants/signin';
     }
   };
 
   const navigationLinks = [
     {
       label: 'Dashboard',
-      href: '/dashboard',
+      href: '/merchants/dashboard',
       icon: (
         <motion.div whileHover="hover" initial="initial" variants={iconAnimation}>
           <LayoutDashboard
-            className={`h-5 w-5 flex-shrink-0 ${pathname === '/dashboard' ? 'text-gray-400' : 'text-neutral-700 dark:text-neutral-200'}`}
+            className={`h-5 w-5 flex-shrink-0 ${pathname === '/merchants/dashboard' ? 'text-gray-400' : 'text-neutral-700 dark:text-neutral-200'}`}
           />
         </motion.div>
       ),
     },
     {
       label: 'Customers',
-      href: '/customers',
+      href: '/merchants/customers',
       icon: (
         <motion.div whileHover="hover" initial="initial" variants={iconAnimation}>
           <Users2
-            className={`h-5 w-5 flex-shrink-0 ${pathname === '/customers' ? 'text-gray-400' : 'text-neutral-700 dark:text-neutral-200'}`}
+            className={`h-5 w-5 flex-shrink-0 ${pathname === '/merchants/customers' ? 'text-gray-400' : 'text-neutral-700 dark:text-neutral-200'}`}
           />
         </motion.div>
       ),
     },
     {
       label: 'Products',
-      href: '/products',
+      href: '/merchants/products',
       icon: (
         <motion.div whileHover="hover" initial="initial" variants={iconAnimation}>
           <Package
-            className={`h-5 w-5 flex-shrink-0 ${pathname === '/products' ? 'text-gray-400' : 'text-neutral-700 dark:text-neutral-200'}`}
+            className={`h-5 w-5 flex-shrink-0 ${pathname === '/merchants/products' ? 'text-gray-400' : 'text-neutral-700 dark:text-neutral-200'}`}
           />
         </motion.div>
       ),
       onClick: () => {
-        router.push('/products');
+        router.push('/merchants/products');
         router.refresh();
       },
     },
     {
       label: 'Subscriptions',
-      href: '/subscriptions',
+      href: '/merchants/subscriptions',
       icon: (
         <motion.div whileHover="hover" initial="initial" variants={iconAnimation}>
           <CreditCard
-            className={`h-5 w-5 flex-shrink-0 ${pathname === '/subscriptions' ? 'text-gray-400' : 'text-neutral-700 dark:text-neutral-200'}`}
+            className={`h-5 w-5 flex-shrink-0 ${pathname === '/merchants/subscriptions' ? 'text-gray-400' : 'text-neutral-700 dark:text-neutral-200'}`}
           />
         </motion.div>
       ),
-      onClick: () => router.push('/subscriptions'),
+      onClick: () => router.push('/merchants/subscriptions'),
     },
     {
       label: 'Transactions',
-      href: '/transactions',
+      href: '/merchants/transactions',
       icon: (
         <motion.div whileHover="hover" initial="initial" variants={iconAnimation}>
           <Receipt
-            className={`h-5 w-5 flex-shrink-0 ${pathname === '/transactions' ? 'text-gray-400' : 'text-neutral-700 dark:text-neutral-200'}`}
+            className={`h-5 w-5 flex-shrink-0 ${pathname === '/merchants/transactions' ? 'text-gray-400' : 'text-neutral-700 dark:text-neutral-200'}`}
           />
         </motion.div>
       ),
     },
     {
       label: 'Wallets',
-      href: '/wallets',
+      href: '/merchants/wallets',
       icon: (
         <motion.div whileHover="hover" initial="initial" variants={iconAnimation}>
           <Wallet
-            className={`h-5 w-5 flex-shrink-0 ${pathname === '/wallets' ? 'text-gray-400' : 'text-neutral-700 dark:text-neutral-200'}`}
+            className={`h-5 w-5 flex-shrink-0 ${pathname === '/merchants/wallets' ? 'text-gray-400' : 'text-neutral-700 dark:text-neutral-200'}`}
           />
         </motion.div>
       ),
     },
     {
       label: 'Settings',
-      href: '/settings',
+      href: '/merchants/settings',
       icon: (
         <motion.div whileHover="hover" initial="initial" variants={iconAnimation}>
           <Settings
-            className={`h-5 w-5 flex-shrink-0 ${pathname === '/settings' ? 'text-gray-400' : 'text-neutral-700 dark:text-neutral-200'}`}
+            className={`h-5 w-5 flex-shrink-0 ${pathname === '/merchants/settings' ? 'text-gray-400' : 'text-neutral-700 dark:text-neutral-200'}`}
           />
         </motion.div>
       ),
@@ -222,7 +222,7 @@ export function MainSidebar() {
 export const Logo = () => {
   return (
     <Link
-      href="/dashboard"
+      href="/merchants/dashboard"
       className="font-normal flex space-x-2 items-center text-sm text-black py-1 relative z-20"
     >
       <div className="h-8 w-8 relative flex-shrink-0">
@@ -248,7 +248,7 @@ export const Logo = () => {
 export const LogoIcon = () => {
   return (
     <Link
-      href="/dashboard"
+      href="/merchants/dashboard"
       className="font-normal flex space-x-2 items-center text-sm text-black py-1 relative z-20"
     >
       <div className="h-8 w-8 relative flex-shrink-0">

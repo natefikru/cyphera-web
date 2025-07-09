@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useWeb3Auth, useWeb3AuthUser } from '@web3auth/modal/react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useWeb3Auth, useWeb3AuthUser, useWalletUI } from '@web3auth/modal/react';
 import { useAccount } from 'wagmi';
 import {
   DropdownMenu,
@@ -39,42 +39,23 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
   const { toast } = useToast();
   const [web3AuthAddress, setWeb3AuthAddress] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasAttemptedFetch, setHasAttemptedFetch] = useState(false);
 
   // Web3Auth hooks
   const { web3Auth, isConnected } = useWeb3Auth();
   const { userInfo } = useWeb3AuthUser();
+  const { showWalletUI, loading: walletUILoading } = useWalletUI();
 
   // Wagmi hook for account info
   const { address: wagmiAddress } = useAccount();
 
-  // Get wallet address from Web3Auth provider
-  useEffect(() => {
-    async function getWeb3AuthAddress() {
-      if (isConnected && web3Auth?.provider) {
-        try {
-          const accounts = await web3Auth.provider.request({
-            method: "eth_accounts",
-          }) as string[];
-          
-          if (accounts && Array.isArray(accounts) && accounts.length > 0) {
-            setWeb3AuthAddress(accounts[0]);
-          }
-        } catch (error) {
-          console.error('❌ Failed to get address from Web3Auth provider:', error);
-        }
-      } else if (!isConnected) {
-        setWeb3AuthAddress(null);
-      }
-      setIsLoading(false);
-    }
+  // Memoize the wallet address - prefer Web3Auth address over wagmi
+  const walletAddress = useMemo(() => {
+    return web3AuthAddress || wagmiAddress;
+  }, [web3AuthAddress, wagmiAddress]);
 
-    getWeb3AuthAddress();
-  }, [isConnected, web3Auth?.provider]);
-
-  // Use Web3Auth address as primary, fallback to Wagmi address
-  const walletAddress = web3AuthAddress || wagmiAddress;
-
-  const handleCopyAddress = () => {
+  // Memoized handlers to prevent recreation on every render
+  const handleCopyAddress = useCallback(() => {
     if (walletAddress) {
       navigator.clipboard.writeText(walletAddress);
       toast({
@@ -82,18 +63,31 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
         description: "Wallet address copied to clipboard",
       });
     }
-  };
+  }, [walletAddress, toast]);
 
-  const handleViewOnExplorer = () => {
+  const handleViewOnExplorer = useCallback(() => {
     if (walletAddress) {
       // For now, defaulting to Ethereum mainnet explorer
       // This should be updated based on the current network
       const explorerUrl = `https://etherscan.io/address/${walletAddress}`;
       window.open(explorerUrl, '_blank');
     }
-  };
+  }, [walletAddress]);
 
-  const handleLogout = async () => {
+  const handleViewWalletDetails = useCallback(async () => {
+    try {
+      await showWalletUI({ show: true });
+    } catch (error) {
+      console.error('❌ Error opening wallet UI:', error);
+      toast({
+        title: "Error",
+        description: "Failed to open wallet details. Please try again.",
+        variant: "destructive",
+      });
+    }
+  }, [showWalletUI, toast]);
+
+  const handleLogout = useCallback(async () => {
     try {
       // Call customer logout endpoint
       await fetch('/api/auth/customer/logout', {
@@ -111,9 +105,56 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
         variant: "destructive",
       });
     }
-  };
+  }, [toast]);
 
-  // Loading state
+  // Optimized wallet address fetching with debouncing and race condition prevention
+  useEffect(() => {
+    // Prevent multiple simultaneous fetch attempts
+    if (hasAttemptedFetch) return;
+    
+    async function getWeb3AuthAddress() {
+      if (!isConnected || !web3Auth?.provider) {
+        setWeb3AuthAddress(null);
+        setIsLoading(false);
+        return;
+      }
+
+      try {
+        setHasAttemptedFetch(true);
+        
+        // Add small delay to prevent race conditions
+        await new Promise(resolve => setTimeout(resolve, 50));
+        
+        const accounts = await web3Auth.provider.request({
+          method: "eth_accounts",
+        }) as string[];
+        
+        if (accounts && Array.isArray(accounts) && accounts.length > 0) {
+          setWeb3AuthAddress(accounts[0]);
+        }
+      } catch (error) {
+        console.error('❌ Failed to get address from Web3Auth provider:', error);
+        setWeb3AuthAddress(null);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    // Debounce the address fetch
+    const timeoutId = setTimeout(getWeb3AuthAddress, 100);
+    return () => clearTimeout(timeoutId);
+  }, [isConnected, web3Auth?.provider, hasAttemptedFetch]);
+
+  // Reset fetch attempt when connection state changes
+  useEffect(() => {
+    if (!isConnected) {
+      setHasAttemptedFetch(false);
+      setWeb3AuthAddress(null);
+      setIsLoading(false);
+    }
+  }, [isConnected]);
+
+  // Memoized loading state to prevent unnecessary re-renders
   if (isLoading) {
     return (
       <div className={`flex items-center gap-2 ${className}`}>
@@ -123,7 +164,7 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
     );
   }
 
-  // Not connected state
+  // Memoized not connected state
   if (!isConnected || !walletAddress) {
     return (
       <div className={`flex items-center gap-2 ${className}`}>
@@ -211,9 +252,12 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
           {/* Wallet Actions */}
           <DropdownMenuLabel>Wallet Actions</DropdownMenuLabel>
           
-          <DropdownMenuItem onClick={() => router.push('/customers/wallet')}>
+          <DropdownMenuItem 
+            onClick={handleViewWalletDetails}
+            disabled={walletUILoading}
+          >
             <Eye className="h-4 w-4 mr-2" />
-            View Wallet Details
+            {walletUILoading ? 'Opening...' : 'View Wallet Details'}
           </DropdownMenuItem>
           
           <DropdownMenuItem onClick={handleViewOnExplorer}>

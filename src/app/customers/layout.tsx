@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { CustomerSidebar } from '@/components/public/customer-sidebar';
-import { CustomerHeader } from '@/components/public/customer-header';
 
 // Customer authentication wrapper component
 function CustomerAuthWrapper({ children }: { children: React.ReactNode }) {
@@ -90,20 +89,19 @@ function CustomerAuthWrapper({ children }: { children: React.ReactNode }) {
     const { title, subtitle } = getPageTitle();
     
     return (
-      <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900">
-        <CustomerHeader />
-        <div className="flex">
-          <CustomerSidebar />
-          <main className="flex-1 lg:ml-64">
-            <div className="p-6">
-              <div className="mb-8">
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">{title}</h1>
-                <p className="text-gray-600 dark:text-gray-400 mt-2">{subtitle}</p>
-              </div>
+      <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900 flex">
+        <CustomerSidebar />
+        <main className="flex-1 ml-0 lg:ml-16 pt-14 md:pt-0">
+          <div className="p-4 lg:p-6 max-w-7xl mx-auto">
+            <div className="mb-6 text-center">
+              <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 dark:text-white">{title}</h1>
+              <p className="text-gray-600 dark:text-gray-400 mt-1">{subtitle}</p>
+            </div>
+            <div className="w-full">
               {children}
             </div>
-          </main>
-        </div>
+          </div>
+        </main>
       </div>
     );
   }

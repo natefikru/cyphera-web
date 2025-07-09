@@ -87,11 +87,11 @@ export const DesktopSidebar = ({
   return (
     <motion.div
       className={cn(
-        'h-screen px-4 py-4 hidden md:flex md:flex-col bg-neutral-100 dark:bg-neutral-800 w-[300px] flex-shrink-0',
+        'h-screen px-4 py-4 hidden md:flex md:flex-col bg-neutral-100 dark:bg-neutral-800 w-64 flex-shrink-0 fixed left-0 top-0 z-40',
         className
       )}
       animate={{
-        width: animate ? (open ? '300px' : '60px') : '300px',
+        width: animate ? (open ? '256px' : '60px') : '256px',
       }}
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
@@ -108,7 +108,7 @@ export const MobileSidebar = ({ className, children, ...props }: React.Component
     <>
       <div
         className={cn(
-          'h-10 px-4 py-4 flex flex-row md:hidden items-center justify-between bg-neutral-100 dark:bg-neutral-800 w-full'
+          'h-14 px-4 py-3 flex flex-row md:hidden items-center justify-between bg-neutral-100 dark:bg-neutral-800 w-full fixed top-0 left-0 z-50'
         )}
         {...props}
       >

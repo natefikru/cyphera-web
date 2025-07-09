@@ -183,14 +183,14 @@ export function ProductPaymentCard({ product, isAuthenticated = false }: Product
         {primaryOption && (
           <div className="space-y-2">
             <h4 className="font-medium text-center">Payment Method</h4>
-            <div className="flex items-center justify-center gap-2">
-              <Badge variant="outline" className="flex items-center gap-1">
-                {primaryOption.token_symbol}
-              </Badge>
-              <span className="text-sm text-muted-foreground">
-                on {primaryOption.network_name}
-              </span>
-            </div>
+                         <div className="flex items-center justify-center gap-2">
+               <Badge variant="outline" className="flex items-center gap-1">
+                 {primaryOption.token_symbol}
+            </Badge>
+               <span className="text-sm text-muted-foreground">
+                 on {primaryOption.network_name}
+               </span>
+             </div>
           </div>
         )}
 
@@ -236,13 +236,13 @@ export function ProductPaymentCard({ product, isAuthenticated = false }: Product
                 </p>
               </div>
               {primaryOption && product.price && amountBigInt && (
-                <Web3AuthDelegationButton
-                  priceId={product.price.id}
-                  productTokenId={primaryOption.product_token_id}
+                 <Web3AuthDelegationButton
+                   priceId={product.price.id}
+                   productTokenId={primaryOption.product_token_id}
                   tokenAmount={amountBigInt}
                   disabled={isFetchingPrice || !!priceError || !amountBigInt}
-                />
-              )}
+                 />
+               )}
             </div>
           ) : (
             // Not authenticated - show sign in message

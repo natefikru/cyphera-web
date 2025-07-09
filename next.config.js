@@ -24,42 +24,24 @@ const nextConfig = {
       },
     ];
   },
-  // Remove problematic configurations
-  experimental: {
-    // Enable stable features
-    esmExternals: true,
-  },
-  // Webpack config to handle React Native module warnings
+  // Webpack config optimized for performance
   webpack: (config, { isServer }) => {
+    // Fix exports issue by ensuring proper module format
+    config.module.rules.push({
+      test: /\.m?js$/,
+      type: 'javascript/auto',
+      resolve: {
+        fullySpecified: false,
+      },
+    });
+
     if (!isServer) {
-      // Set fallbacks for React Native modules to false
+      // Simplified fallback configuration
       config.resolve.fallback = {
         ...config.resolve.fallback,
-        '@react-native-async-storage/async-storage': false,
-        'react-native': false,
-        'react-native-fs': false,
-        'react-native-get-random-values': false,
-        '@react-native-community/netinfo': false,
+        'process': 'process/browser',
       };
     }
-
-    // Filter out React Native module warnings
-    config.infrastructureLogging = {
-      level: 'error',
-    };
-
-    // Use webpack's built-in warning filtering
-    config.ignoreWarnings = [
-      {
-        module: /node_modules\/@metamask\/sdk/,
-        message: /Can't resolve '@react-native-async-storage\/async-storage'/,
-      },
-      {
-        module: /node_modules\/@metamask\/sdk/,
-        message: /Can't resolve 'react-native'/,
-      },
-      /Critical dependency: the request of a dependency is an expression/,
-    ];
 
     return config;
   },

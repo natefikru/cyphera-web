@@ -1,13 +1,12 @@
 'use client';
 
 import { ReactNode, useState, useEffect } from 'react';
-import { type State } from 'wagmi';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 // Web3Auth imports
 import { Web3AuthProvider, type Web3AuthContextConfig } from "@web3auth/modal/react";
 import { WagmiProvider } from "@web3auth/modal/react/wagmi"; // Use Web3Auth's Wagmi provider
-import { IWeb3AuthState, WEB3AUTH_NETWORK } from "@web3auth/modal";
+import { WEB3AUTH_NETWORK } from "@web3auth/modal";
 import { 
   AccountAbstractionProvider, 
   SafeSmartAccount 
@@ -25,67 +24,60 @@ const queryClient = new QueryClient();
 const clientId = process.env.NEXT_PUBLIC_WEB3AUTH_CLIENT_ID || "";
 const pimlicoApiKey = process.env.NEXT_PUBLIC_PIMLICO_API_KEY || "";
 
-// Account Abstraction configuration for supported chains
+// Optimized Account Abstraction configuration - only create for primary chain
 const getAccountAbstractionConfig = () => {
   if (!pimlicoApiKey) {
     console.warn('⚠️ NEXT_PUBLIC_PIMLICO_API_KEY not found - Account Abstraction will not work');
-    return undefined; // Return undefined to disable AA if no API key
+    return undefined;
   }
 
   try {
     const networkConfigs = getNetworkConfigs();
     
-    const chains = Object.values(networkConfigs)
-      .filter(config => config.pimlico.supported && config.pimlico.bundlerUrl && config.pimlico.paymasterUrl)
-      .map(config => {
-        console.log(`🔧 Configuring AA for chain ${config.chainId} (${config.name}):`, {
-          bundlerUrl: config.pimlico.bundlerUrl,
-          paymasterUrl: config.pimlico.paymasterUrl,
-        });
-        
-        // Create proper chain config as expected by Web3Auth
-        const chainConfig = {
-          chainNamespace: CHAIN_NAMESPACES.EIP155,
-          chainId: `0x${config.chainId.toString(16)}`, // Web3Auth expects hex format
-          rpcTarget: config.rpcUrl,
-          displayName: config.name,
-          blockExplorerUrl: config.explorerUrl,
-          ticker: config.chain.nativeCurrency.symbol,
-          tickerName: config.chain.nativeCurrency.name,
-          logo: "https://cryptologos.cc/logos/ethereum-eth-logo.png", // Generic logo
-        };
-
-        // Create AccountAbstractionProvider for this chain
-        return new AccountAbstractionProvider({
-          config: {
-            chainConfig,
-            bundlerConfig: {
-              url: config.pimlico.bundlerUrl,
-            },
-            smartAccountInit: new SafeSmartAccount(),
-            paymasterConfig: {
-              url: config.pimlico.paymasterUrl,
-            },
-          },
-        });
-      });
-
-    if (chains.length === 0) {
-      console.warn('⚠️ No valid chains configured for Account Abstraction');
+    // Only use the first supported chain to reduce initialization time
+    const primaryConfig = Object.values(networkConfigs)
+      .find(config => config.pimlico.supported && config.pimlico.bundlerUrl && config.pimlico.paymasterUrl);
+    
+    if (!primaryConfig) {
+      console.warn('⚠️ No valid primary chain configured for Account Abstraction');
       return undefined;
     }
 
-    console.log('✅ Account Abstraction configured for chains:', chains.length, 'providers created');
-    
-    // For multi-chain, we'll use the first provider as the primary
-    // Web3Auth will handle chain switching automatically
-    return chains[0];
+    // Create proper chain config as expected by Web3Auth
+    const chainConfig = {
+      chainNamespace: CHAIN_NAMESPACES.EIP155,
+      chainId: `0x${primaryConfig.chainId.toString(16)}`,
+      rpcTarget: primaryConfig.rpcUrl,
+      displayName: primaryConfig.name,
+      blockExplorerUrl: primaryConfig.explorerUrl,
+      ticker: primaryConfig.chain.nativeCurrency.symbol,
+      tickerName: primaryConfig.chain.nativeCurrency.name,
+      logo: "https://cryptologos.cc/logos/ethereum-eth-logo.png",
+    };
+
+    // Create single AccountAbstractionProvider for primary chain
+    const provider = new AccountAbstractionProvider({
+      config: {
+        chainConfig,
+        bundlerConfig: {
+          url: primaryConfig.pimlico.bundlerUrl,
+        },
+        smartAccountInit: new SafeSmartAccount(),
+        paymasterConfig: {
+          url: primaryConfig.pimlico.paymasterUrl,
+        },
+      },
+    });
+
+    console.log('✅ Account Abstraction configured for primary chain:', primaryConfig.name);
+    return provider;
   } catch (error) {
     console.error('❌ Failed to configure Account Abstraction:', error);
     return undefined;
   }
 };
 
+// Get Account Abstraction configuration
 const accountAbstractionConfig = getAccountAbstractionConfig();
 
 const web3AuthContextConfig: Web3AuthContextConfig = {
@@ -95,25 +87,21 @@ const web3AuthContextConfig: Web3AuthContextConfig = {
     ssr: false,
     // Add account abstraction provider if it's valid
     ...(accountAbstractionConfig && { 
-      accountAbstractionProvider: accountAbstractionConfig,
-      useAAWithExternalWallet: false, // Use AA for Web3Auth wallets, EthereumProvider for external wallets
+      accountAbstractionConfig: accountAbstractionConfig,
+      useAAWithExternalWallet: false,
     }),
   }
 };
 
 interface Web3ProviderProps {
   children: ReactNode;
-  initialState?: State;
-  web3authInitialState?: IWeb3AuthState | undefined;
 }
 
-// Get fallback networks configuration using centralized config
+// Optimized fallback networks - use centralized config directly
 function getFallbackNetworks(): NetworkWithTokensResponse[] {
   try {
-    // Get the centralized fallback network (Base Sepolia)
     const fallbackNetworkConfig = getFallbackNetwork();
     
-    // Convert to the expected format
     return [{
       network: {
         id: fallbackNetworkConfig.chainId.toString(),
@@ -179,7 +167,7 @@ function getFallbackNetworks(): NetworkWithTokensResponse[] {
   }
 }
 
-// Convert centralized network configs to the expected format
+// Optimized network conversion
 function convertCentralizedNetworksToFormat(): NetworkWithTokensResponse[] {
   try {
     const networkConfigs = getNetworkConfigs();
@@ -219,32 +207,35 @@ function convertCentralizedNetworksToFormat(): NetworkWithTokensResponse[] {
   }
 }
 
-// Simple wrapper for network context with fallback networks
+// Optimized network provider wrapper
 function NetworkProviderWrapper({ children }: { children: ReactNode }) {
-  const [networks, setNetworks] = useState<NetworkWithTokensResponse[]>([]);
+  const [networks, setNetworks] = useState<NetworkWithTokensResponse[]>(() => {
+    // Initialize immediately with centralized config networks
+    return convertCentralizedNetworksToFormat();
+  });
+  const [isLoading, setIsLoading] = useState(false); // Start as false since we have initial data
 
-  // Initialize with networks from centralized config
+  // Background API fetch (non-blocking)
   useEffect(() => {
-    // Start with centralized config networks as fallback
-    const centralizedNetworks = convertCentralizedNetworksToFormat();
-    setNetworks(centralizedNetworks);
-
-    // Try to fetch real networks from API (client-side only)
+    // Only fetch in browser environment
     if (typeof window === 'undefined') return;
 
     async function fetchNetworks() {
       try {
-        const response = await fetch('/api/networks?active=true');
+        const response = await fetch('/api/networks?active=true', {
+          headers: {
+            'Cache-Control': 'max-age=300',
+          },
+        });
+        
         if (response.ok) {
           const apiNetworks: NetworkWithTokensResponse[] = await response.json();
           const validNetworks = apiNetworks.filter((n) => 
             n.network.chain_id && n.network.active
           );
           if (validNetworks.length > 0) {
-            console.log('✅ Using API networks:', validNetworks.length, 'networks found');
+            console.log('✅ Updated to API networks:', validNetworks.length, 'networks found');
             setNetworks(validNetworks);
-          } else {
-            console.log('⚠️ No valid networks from API, using centralized config');
           }
         }
       } catch (err) {
@@ -252,20 +243,21 @@ function NetworkProviderWrapper({ children }: { children: ReactNode }) {
       }
     }
 
-    void fetchNetworks();
+    // Fetch networks in background without blocking UI
+    fetchNetworks();
   }, []);
+
+  
 
   return <NetworkProvider networks={networks}>{children}</NetworkProvider>;
 }
 
-export function Web3Provider({ children, initialState, web3authInitialState }: Web3ProviderProps) {
+export function Web3Provider({ children }: Web3ProviderProps) {
   // Log configuration status
   if (!pimlicoApiKey) {
     console.warn('⚠️ NEXT_PUBLIC_PIMLICO_API_KEY not found - Smart account features will be limited');
-  } else if (!accountAbstractionConfig) {
-    console.warn('⚠️ Account Abstraction configuration failed - Smart account deployment may not work');
   } else {
-    console.log('✅ Web3Auth configured with Account Abstraction support');
+    console.log('✅ Web3Auth configured with lazy Account Abstraction support');
   }
 
   return (

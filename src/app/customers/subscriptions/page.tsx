@@ -147,7 +147,7 @@ export default function CustomerSubscriptionsPage() {
                 You don&apos;t have any active subscriptions yet. Browse our products to get started.
               </p>
               <Button asChild>
-                <Link href="/products">Browse Products</Link>
+                <Link href="/public/prices">Browse Products</Link>
               </Button>
             </CardContent>
           </Card>
