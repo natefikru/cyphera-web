@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,6 +13,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/components/ui/use-toast';
+import { useDeleteProduct } from '@/lib/hooks/use-merchant-data';
 
 interface DeleteProductButtonProps {
   productId: string;
@@ -21,25 +21,17 @@ interface DeleteProductButtonProps {
 
 export function DeleteProductButton({ productId }: DeleteProductButtonProps) {
   const [open, setOpen] = useState(false);
-  const router = useRouter();
   const { toast } = useToast();
+  const deleteProductMutation = useDeleteProduct();
 
   async function onDelete() {
     try {
-      const response = await fetch(`/api/products/${productId}`, {
-        method: 'DELETE',
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to delete product');
-      }
+      await deleteProductMutation.mutateAsync(productId);
 
       toast({
         title: 'Success',
         description: 'Product deleted successfully',
       });
-
-      router.refresh();
     } catch (error) {
       console.error('Failed to delete product:', error);
       toast({

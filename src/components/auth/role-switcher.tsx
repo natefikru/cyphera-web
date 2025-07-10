@@ -90,12 +90,7 @@ export function RoleSwitcher({ currentRole, onRoleSwitch }: RoleSwitcherProps) {
         return;
       }
 
-      // Only check onboarding for merchants, skip for customers
-      if (targetRole === 'merchant' && !role.isOnboarded) {
-        // Redirect to onboarding for merchant
-        router.push('/merchants/onboarding');
-        return;
-      }
+      // Skip onboarding checks for merchants - go directly to dashboard
 
       // User is authenticated (and onboarded if merchant), redirect to dashboard
       const dashboardUrl = targetRole === 'merchant' ? '/merchants/dashboard' : '/customers/dashboard';
@@ -123,10 +118,7 @@ export function RoleSwitcher({ currentRole, onRoleSwitch }: RoleSwitcherProps) {
     if (!role.isAuthenticated) {
       return { status: 'Not signed in', color: 'secondary' as const };
     }
-    // Only show onboarding status for merchants
-    if (role.type === 'merchant' && !role.isOnboarded) {
-      return { status: 'Needs onboarding', color: 'destructive' as const };
-    }
+    // Skip onboarding status checks - all authenticated users are ready
     return { status: 'Ready', color: 'default' as const };
   };
 
@@ -134,10 +126,7 @@ export function RoleSwitcher({ currentRole, onRoleSwitch }: RoleSwitcherProps) {
     if (!role.isAuthenticated) {
       return 'Sign In';
     }
-    // Only show onboarding action for merchants
-    if (role.type === 'merchant' && !role.isOnboarded) {
-      return 'Complete Onboarding';
-    }
+    // Skip onboarding actions - all authenticated users go to dashboard
     return 'Switch to Dashboard';
   };
 

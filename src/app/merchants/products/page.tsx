@@ -17,73 +17,29 @@ import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { ProductsPagination } from '@/components/products/products-pagination';
 import { ProductsRefreshHandler } from '@/components/products/products-refresh-handler';
 import { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY, CURRENCY_SYMBOLS } from '@/lib/constants/currency';
-import { ProductResponse, ProductTokenResponse } from '@/types/product';
+import { ProductTokenResponse } from '@/types/product';
 import { TokenResponse } from '@/types/token';
-import { PaginatedResponse } from '@/types/common';
-import { NetworkWithTokensResponse } from '@/types/network';
-import { WalletResponse } from '@/types/wallet';
-import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useProductsPageData } from '@/lib/hooks/use-merchant-data';
+import { ProductsGridSkeleton } from '@/components/ui/loading-skeleton';
 
 const ITEMS_PER_PAGE = 10;
 
 export default function ProductsPage() {
-  const [productsData, setProductsData] = useState<PaginatedResponse<ProductResponse> | null>(null);
-  const [activeNetworks, setActiveNetworks] = useState<NetworkWithTokensResponse[]>([]);
-  const [wallets, setWallets] = useState<WalletResponse[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  
   const searchParams = useSearchParams();
   const currentPage = Number(searchParams.get('page')) || 1;
-
-  useEffect(() => {
-    async function fetchData() {
-      try {
-        setLoading(true);
-        setError(null);
-        
-        // Fetch products, networks, and wallets in parallel
-        const [productsResponse, networksResponse, walletsResponse] = await Promise.all([
-          fetch(`/api/products?page=${currentPage}&limit=${ITEMS_PER_PAGE}`),
-          fetch('/api/networks?active=true'),
-          fetch('/api/wallets')
-        ]);
-
-        if (!productsResponse.ok) {
-          throw new Error(`Failed to fetch products: ${productsResponse.statusText}`);
-        }
-
-        if (!networksResponse.ok) {
-          throw new Error(`Failed to fetch networks: ${networksResponse.statusText}`);
-        }
-
-        if (!walletsResponse.ok) {
-          throw new Error(`Failed to fetch wallets: ${walletsResponse.statusText}`);
-        }
-
-        const productsResult = await productsResponse.json();
-        const networksResult = await networksResponse.json();
-        const walletsResult = await walletsResponse.json();
-
-        setProductsData(productsResult);
-        setActiveNetworks(networksResult || []);
-        setWallets(walletsResult || []);
-      } catch (err) {
-        console.error('Failed to fetch data:', err);
-        setError(err instanceof Error ? err.message : 'Failed to fetch data');
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchData();
-  }, [currentPage]);
+  
+  // Use React Query hook for cached data fetching
+  const { products: productsData, networks: activeNetworks, wallets, isLoading: loading, error } = useProductsPageData(currentPage, ITEMS_PER_PAGE);
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-8">
-        <div className="text-muted-foreground">Loading products...</div>
+      <div className="space-y-6">
+        <ProductsRefreshHandler />
+        <div className="flex justify-between items-center">
+          <div className="h-10 w-32 bg-muted animate-pulse rounded-md" />
+        </div>
+        <ProductsGridSkeleton />
       </div>
     );
   }
@@ -91,15 +47,14 @@ export default function ProductsPage() {
   if (error) {
     return (
       <div className="flex items-center justify-center py-8">
-        <div className="text-red-500">Error: {error}</div>
+        <div className="text-red-500">Error: {error.message}</div>
       </div>
     );
   }
 
   const products = productsData?.data || [];
-  const totalItems = productsData?.pagination?.total_items ?? 0;
-  const startItem = totalItems === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
-  const endItem = Math.min(currentPage * ITEMS_PER_PAGE, totalItems);
+  const safeActiveNetworks = activeNetworks || [];
+  const safeWallets = wallets || [];
 
   return (
     <div className="space-y-6">
@@ -108,8 +63,8 @@ export default function ProductsPage() {
       <div className="flex justify-between items-center">
         <CreateProductDialog
           trigger={<Button className="flex items-center gap-2">Create Product</Button>}
-          networks={activeNetworks}
-          wallets={wallets}
+          networks={safeActiveNetworks}
+          wallets={safeWallets}
           supportedCurrencies={SUPPORTED_CURRENCIES}
           defaultCurrency={DEFAULT_CURRENCY}
         />
@@ -123,8 +78,8 @@ export default function ProductsPage() {
           </p>
           <CreateProductDialog
             trigger={<Button className="flex items-center gap-2">Create Product</Button>}
-            networks={activeNetworks}
-            wallets={wallets}
+            networks={safeActiveNetworks}
+            wallets={safeWallets}
             supportedCurrencies={SUPPORTED_CURRENCIES}
             defaultCurrency={DEFAULT_CURRENCY}
           />
@@ -153,8 +108,8 @@ export default function ProductsPage() {
                         {product.active && <DropdownMenuItem>View Details</DropdownMenuItem>}
                         <EditProductDialog
                           product={product}
-                          networks={activeNetworks}
-                          wallets={wallets}
+                          networks={safeActiveNetworks}
+                          wallets={safeWallets}
                           supportedCurrencies={SUPPORTED_CURRENCIES}
                           defaultCurrency={DEFAULT_CURRENCY}
                         />
@@ -205,7 +160,7 @@ export default function ProductsPage() {
                         (token: ProductTokenResponse) =>
                           token.id && token.network_id && token.token_id && token.active
                       ).map((token: ProductTokenResponse) => {
-                        const network = activeNetworks.find(
+                        const network = safeActiveNetworks.find(
                           (n) => n.network.id === token.network_id
                         );
                         const tokenInfo = network?.tokens.find(
@@ -247,18 +202,11 @@ export default function ProductsPage() {
             })}
           </div>
 
-          <div className="flex items-center justify-between px-2">
-            <div className="text-sm text-muted-foreground">
-              Showing {startItem} to {endItem} of {totalItems} products
+          {productsData && (
+            <div className="space-y-4">
+              <ProductsPagination pageData={productsData} />
             </div>
-            <ProductsPagination
-              currentPage={currentPage}
-              hasMore={productsData?.has_more || false}
-              startItem={startItem}
-              endItem={endItem}
-              total={totalItems}
-            />
-          </div>
+          )}
         </>
       )}
     </div>

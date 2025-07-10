@@ -1,11 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
+import { useUpdateProduct } from '@/lib/hooks/use-merchant-data';
 import {
   Dialog,
   DialogContent,
@@ -104,8 +104,8 @@ export function EditProductDialog({
   defaultCurrency,
 }: EditProductDialogProps) {
   const [open, setOpen] = useState(false);
-  const router = useRouter();
   const { toast } = useToast();
+  const updateProductMutation = useUpdateProduct();
 
   // Convert existing product tokens to the format expected by the selector
   const existingTokens =
@@ -150,17 +150,7 @@ export function EditProductDialog({
         product_tokens: productTokens,
       };
 
-      const response = await fetch(`/api/products/${product.id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(productData),
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to update product');
-      }
+      await updateProductMutation.mutateAsync({ id: product.id, data: productData });
 
       toast({
         title: 'Success',
@@ -168,7 +158,6 @@ export function EditProductDialog({
       });
 
       setOpen(false);
-      router.refresh();
     } catch (error) {
       console.error('Failed to update product:', error);
       toast({

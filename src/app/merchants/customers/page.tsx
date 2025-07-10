@@ -21,50 +21,29 @@ import { CustomersPagination } from '@/components/customers/customers-pagination
 import { DeleteCustomerButton } from '@/components/customers/delete-customer-button';
 import { EditCustomerButton } from '@/components/customers/edit-customer-button';
 import { CreateCustomerButton } from '@/components/customers/create-customer-button';
-import { PaginatedResponse } from '@/types/common';
-import { CustomerResponse } from '@/types/customer';
-import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useCustomers } from '@/lib/hooks/use-merchant-data';
+import { TableSkeleton } from '@/components/ui/loading-skeleton';
 
 const ITEMS_PER_PAGE = 10;
 
 export default function MerchantCustomersPage() {
-  const [customersData, setCustomersData] = useState<PaginatedResponse<CustomerResponse> | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  
   const searchParams = useSearchParams();
   const currentPage = Number(searchParams.get('page')) || 1;
-
-  useEffect(() => {
-    async function fetchCustomers() {
-      try {
-        setLoading(true);
-        setError(null);
-        
-        const response = await fetch(`/api/customers?page=${currentPage}&limit=${ITEMS_PER_PAGE}`);
-
-        if (!response.ok) {
-          throw new Error(`Failed to fetch customers: ${response.statusText}`);
-        }
-
-        const result = await response.json();
-        setCustomersData(result);
-      } catch (err) {
-        console.error('Failed to fetch customers:', err);
-        setError(err instanceof Error ? err.message : 'Failed to fetch customers');
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchCustomers();
-  }, [currentPage]);
+  
+  const { data: customersData, isLoading: loading, error } = useCustomers(currentPage, ITEMS_PER_PAGE);
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-8">
-        <div className="text-muted-foreground">Loading customers...</div>
+      <div className="space-y-6">
+        <div className="flex justify-between items-center">
+          <div className="h-10 w-32 bg-muted animate-pulse rounded-md" />
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="h-10 w-64 bg-muted animate-pulse rounded-md" />
+          <div className="h-10 w-20 bg-muted animate-pulse rounded-md" />
+        </div>
+        <TableSkeleton rows={ITEMS_PER_PAGE} />
       </div>
     );
   }
@@ -72,13 +51,12 @@ export default function MerchantCustomersPage() {
   if (error) {
     return (
       <div className="flex items-center justify-center py-8">
-        <div className="text-red-500">Error: {error}</div>
+        <div className="text-red-500">Error: {error.message}</div>
       </div>
     );
   }
 
   const customers = customersData?.data || [];
-  const total = customersData?.pagination?.total_items || 0;
 
   return (
     <div className="space-y-6">

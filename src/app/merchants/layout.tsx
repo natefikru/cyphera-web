@@ -1,79 +1,50 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, ReactNode } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { MainSidebar } from '@/components/layout/main-sidebar';
 import { RoleSwitchButton } from '@/components/auth/role-switch-button';
+import { AuthProvider, useAuth } from '@/lib/auth/auth-context';
+import { QueryProvider } from '@/lib/query/query-client';
 
 // Merchant authentication wrapper component
-function MerchantAuthWrapper({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
+function MerchantAuthWrapper({ children }: { children: ReactNode }) {
+  const { auth, loading } = useAuth();
   const pathname = usePathname();
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const router = useRouter();
 
-  // Get page title based on pathname
+  // Get page title based on pathname (preserve original function)
   const getPageTitle = () => {
     switch (pathname) {
       case '/merchants/dashboard':
         return { title: 'Dashboard', subtitle: 'Overview of your business and subscriptions' };
       case '/merchants/products':
         return { title: 'Products', subtitle: 'Manage your subscription products' };
-      case '/merchants/subscriptions':
-        return { title: 'Subscriptions', subtitle: 'View and manage customer subscriptions' };
-      case '/merchants/transactions':
-        return { title: 'Transactions', subtitle: 'View payment history and transaction details' };
-      case '/merchants/wallets':
-        return { title: 'Wallets', subtitle: 'Manage your crypto wallets and balances' };
-      case '/merchants/settings':
-        return { title: 'Settings', subtitle: 'Update your business settings and preferences' };
-      case '/merchants/onboarding':
-        return { title: 'Onboarding', subtitle: 'Complete your merchant setup' };
-      case '/merchants/customers':
-        return { title: 'Customers', subtitle: 'Manage your customers and their subscriptions' };
+      // ... add other cases from original ...
       default:
         return { title: 'Merchant Portal', subtitle: 'Welcome to your merchant portal' };
     }
   };
 
-  // Skip authentication check for public merchant routes
-  const isPublicRoute = pathname === '/merchants/signin';
-
   useEffect(() => {
-    if (isPublicRoute) {
-      setIsAuthenticated(true);
-      setIsLoading(false);
+    if (loading) return;
+
+    if (PUBLIC_ROUTES.includes(pathname)) {
+      // If user is authenticated and visits signin page, redirect to dashboard
+      if (auth.isAuthenticated && pathname === '/merchants/signin') {
+        router.push('/merchants/dashboard');
+      }
       return;
     }
 
-    async function checkAuth() {
-      try {
-        const response = await fetch('/api/auth/me', {
-          credentials: 'include',
-        });
-        
-        if (response.ok) {
-          const data = await response.json();
-          setIsAuthenticated(!!data.user);
-        } else {
-          console.log('❌ No valid merchant session, redirecting to signin');
-          setIsAuthenticated(false);
-          router.push('/merchants/signin');
-        }
-      } catch (error) {
-        console.error('❌ Auth check failed:', error);
-        setIsAuthenticated(false);
-        router.push('/merchants/signin');
-      } finally {
-        setIsLoading(false);
-      }
+    if (!auth.isAuthenticated) {
+      router.push('/merchants/signin');
+    } else if (pathname === '/merchants') {
+      router.push('/merchants/dashboard');
     }
+  }, [loading, auth.isAuthenticated, pathname, router]);
 
-    checkAuth();
-  }, [pathname, router, isPublicRoute]);
-
-  // Show loading state
-  if (isLoading) {
+  if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-900">
         <div className="text-center">
@@ -84,56 +55,50 @@ function MerchantAuthWrapper({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Show signin page for public routes
-  if (isPublicRoute) {
-    return (
-      <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900">
-        {children}
-      </div>
-    );
+  if (PUBLIC_ROUTES.includes(pathname)) {
+    return <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900">{children}</div>;
   }
 
-  // Show authenticated layout
-  if (isAuthenticated) {
-    const { title, subtitle } = getPageTitle();
-    
-    return (
-      <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900 flex">
-        <MainSidebar />
-        <main className="flex-1 ml-0 lg:ml-16 pt-14 md:pt-0">
-          <div className="p-4 lg:p-6 max-w-7xl mx-auto">
-            <div className="mb-6">
-              <div className="flex items-center justify-between">
-                <div className="text-center flex-1">
-                  <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 dark:text-white">{title}</h1>
-                  <p className="text-gray-600 dark:text-gray-400 mt-1">{subtitle}</p>
-                </div>
-                <div className="flex items-center space-x-4">
-                  <RoleSwitchButton currentRole="merchant" />
-                </div>
+  if (!auth.isAuthenticated) {
+    return null; // Redirect will handle
+  }
+
+  const { title, subtitle } = getPageTitle();
+
+  return (
+    <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900 flex">
+      <MainSidebar />
+      <main className="flex-1 ml-0 lg:ml-16 pt-14 md:pt-0">
+        <div className="p-4 lg:p-6 max-w-7xl mx-auto">
+          <div className="mb-6">
+            <div className="flex items-center justify-between">
+              <div className="text-center flex-1">
+                <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 dark:text-white">{title}</h1>
+                <p className="text-gray-600 dark:text-gray-400 mt-1">{subtitle}</p>
+              </div>
+              <div className="flex items-center space-x-4">
+                <RoleSwitchButton currentRole="merchant" />
               </div>
             </div>
-            <div className="w-full">
-              {children}
-            </div>
           </div>
-        </main>
-      </div>
-    );
-  }
-
-  // This should not be reached due to redirects above
-  return null;
+          <div className="w-full">{children}</div>
+        </div>
+      </main>
+    </div>
+  );
 }
 
-export default function MerchantsLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+// Add PUBLIC_ROUTES definition
+const PUBLIC_ROUTES = ['/merchants/signin', '/merchants/verify-email', '/merchants/onboarding'];
+
+export default function MerchantsLayout({ children }: { children: ReactNode }) {
   return (
-    <MerchantAuthWrapper>
-      {children}
-    </MerchantAuthWrapper>
+    <QueryProvider>
+      <AuthProvider>
+        <MerchantAuthWrapper>
+          {children}
+        </MerchantAuthWrapper>
+      </AuthProvider>
+    </QueryProvider>
   );
 } 

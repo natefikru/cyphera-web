@@ -5,12 +5,13 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { AlertCircle, Building2, Shield, Loader2 } from 'lucide-react';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+// import { Alert, AlertDescription } from '@/components/ui/alert'; // Removed unused imports
 import Link from 'next/link';
 import { useWeb3AuthConnect, useWeb3AuthUser, useWeb3Auth } from "@web3auth/modal/react";
 import { useAccount } from "wagmi";
 import { AccountRequest, AccountType } from "@/types/account";
 import { CreateWalletRequest } from "@/types/wallet";
+import { useAuth } from '@/lib/auth/auth-context';
 
 export default function MerchantSignInPage() {
   const router = useRouter();
@@ -23,6 +24,9 @@ export default function MerchantSignInPage() {
   const { userInfo } = useWeb3AuthUser();
   const { web3Auth, isConnected } = useWeb3Auth();
   const { address } = useAccount();
+  
+  // Auth context for refreshing state after signin
+  const { refreshAuth } = useAuth();
 
   // Debug logging
   const addDebugInfo = useCallback((info: string) => {
@@ -30,10 +34,10 @@ export default function MerchantSignInPage() {
     setDebugInfo(prev => prev + '\n' + info);
   }, []);
 
-  // Check for existing session on page load
-  useEffect(() => {
-    checkExistingSession();
-  }, []);
+  // Check for existing session on page load - disabled since AuthContext handles this
+  // useEffect(() => {
+  //   checkExistingSession();
+  // }, []);
 
   // Auto-signin when Web3Auth is connected and we have user data
   const handleAutoSignIn = useCallback(async (providedUserInfo?: any) => {
@@ -130,17 +134,16 @@ export default function MerchantSignInPage() {
         throw new Error(`Failed to sign in: ${response.status}`);
       }
 
-      const result = await response.json();
+      await response.json(); // Parse response but don't use result for now
       addDebugInfo('Backend signin successful!');
 
-      // Check if user needs onboarding
-      if (!result.account?.finished_onboarding) {
-        addDebugInfo('Redirecting to onboarding...');
-        router.push('/merchants/onboarding');
-      } else {
-        addDebugInfo('Redirecting to dashboard...');
-        router.push('/merchants/dashboard');
-      }
+      // Refresh auth context to reflect new authentication state
+      addDebugInfo('Refreshing auth context...');
+      await refreshAuth();
+      
+      // For now, skip onboarding and go directly to dashboard
+      addDebugInfo('Redirecting to dashboard...');
+      router.push('/merchants/dashboard');
 
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred during signin';
@@ -149,7 +152,7 @@ export default function MerchantSignInPage() {
       addDebugInfo(`Signin Error: ${errorMessage}`);
       setIsProcessing(false);
     }
-  }, [userInfo, web3Auth, address, router, addDebugInfo]);
+  }, [userInfo, web3Auth, address, router, addDebugInfo, refreshAuth]);
 
   useEffect(() => {
     // Disabled auto-signin to prevent conflicts with direct polling in handleSignIn
@@ -159,36 +162,7 @@ export default function MerchantSignInPage() {
     // }
   }, [isConnected, userInfo, isProcessing, handleAutoSignIn, addDebugInfo]);
 
-  const checkExistingSession = async () => {
-    try {
-      addDebugInfo('Checking existing session...');
-      const response = await fetch('/api/auth/me', {
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (response.ok) {
-        const session = await response.json();
-        addDebugInfo(`Found existing session for: ${session.user?.email || session.email}`);
-        
-        // Check onboarding status
-        if (session.account?.finished_onboarding) {
-          addDebugInfo('Onboarding complete, redirecting to dashboard');
-          router.push('/merchants/dashboard');
-        } else {
-          addDebugInfo('Onboarding incomplete, redirecting to onboarding');
-          router.push('/merchants/onboarding');
-        }
-        return;
-      }
-      
-      addDebugInfo('No existing session found');
-    } catch (error) {
-      addDebugInfo(`Session check failed: ${error}`);
-    }
-  };
+  // checkExistingSession removed - AuthContext handles session management now
 
   const handleSignIn = async () => {
     try {

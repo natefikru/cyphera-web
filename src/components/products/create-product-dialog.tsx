@@ -1,11 +1,11 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
+import { useCreateProduct, useCreateWallet } from '@/lib/hooks/use-merchant-data';
 import {
   Dialog,
   DialogContent,
@@ -140,12 +140,15 @@ export function CreateProductDialog({
   defaultCurrency,
 }: CreateProductDialogProps) {
   const [open, setOpen] = useState(false);
-  const router = useRouter();
   const { toast } = useToast();
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const hasWallets = wallets.length > 0;
   const [activeTab, setActiveTab] = useState(hasWallets ? 'existing' : 'new');
   const [isInitialLoad, setIsInitialLoad] = useState(true);
+  
+  // React Query mutations
+  const createProductMutation = useCreateProduct();
+  const createWalletMutation = useCreateWallet();
+  const isSubmitting = createProductMutation.isPending || createWalletMutation.isPending;
 
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productFormSchema),
@@ -189,29 +192,19 @@ export function CreateProductDialog({
   const networkOptionsForSelector: NetworkWithTokensResponse[] = networks;
 
   async function createWallet(address: string, networkId: string): Promise<string> {
-    setIsSubmitting(true);
     try {
-      const response = await fetch('/api/wallets', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          wallet_address: address,
-          network_id: networkId,
-          is_primary: false,
-          verified: false,
-        }),
+      const wallet = await createWalletMutation.mutateAsync({
+        wallet_address: address,
+        network_id: networkId,
+        is_primary: false,
+        verified: false,
       });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Failed to create wallet');
-      }
-      const wallet = await response.json();
+      
       toast({
         title: 'New Wallet Created',
         description: `Wallet ${address.substring(0, 6)}... added.`,
       });
-      router.refresh();
+      
       return wallet.id;
     } catch (error) {
       console.error('Failed to create wallet:', error);
@@ -221,12 +214,10 @@ export function CreateProductDialog({
         variant: 'destructive',
       });
       throw error;
-    } finally {
     }
   }
 
   async function onSubmit(data: ProductFormValues) {
-    setIsSubmitting(true);
     let finalWalletId = data.wallet_id;
 
     try {
@@ -238,7 +229,6 @@ export function CreateProductDialog({
           description: 'Please select or add a wallet.',
           variant: 'destructive',
         });
-        setIsSubmitting(false);
         return;
       }
 
@@ -251,7 +241,6 @@ export function CreateProductDialog({
           description: 'Could not determine the network for the selected payout wallet.',
           variant: 'destructive',
         });
-        setIsSubmitting(false);
         return;
       }
 
@@ -268,7 +257,6 @@ export function CreateProductDialog({
         });
         form.setError('wallet_id', { message: 'Network mismatch' });
         form.setError('new_wallet_network_id', { message: 'Network mismatch' });
-        setIsSubmitting(false);
         return;
       }
 
@@ -310,21 +298,11 @@ export function CreateProductDialog({
         metadata: data.metadata || undefined,
       };
 
-      const response = await fetch('/api/products', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(finalProductData),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Failed to create product');
-      }
+      await createProductMutation.mutateAsync(finalProductData);
 
       toast({ title: 'Success', description: 'Product created successfully' });
       setOpen(false);
       form.reset();
-      router.refresh();
     } catch (error) {
       console.error('Failed to create product:', error);
       if (!(error instanceof Error && error.message.includes('Failed to create wallet'))) {
@@ -334,8 +312,6 @@ export function CreateProductDialog({
           variant: 'destructive',
         });
       }
-    } finally {
-      setIsSubmitting(false);
     }
   }
 
