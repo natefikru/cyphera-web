@@ -1,32 +1,66 @@
-"use client";
+'use client';
 
-import { useWeb3AuthConnect, useWeb3AuthDisconnect, useWeb3AuthUser, useWeb3Auth } from "@web3auth/modal/react";
-import { useAccount } from "wagmi";
-import { useEffect, useState, useCallback, useRef } from "react";
-import { AccountRequest, AccountType } from "@/types/account";
-import { CreateWalletRequest } from "@/types/wallet";
+import {
+  useWeb3AuthConnect,
+  useWeb3AuthDisconnect,
+  useWeb3AuthUser,
+  useWeb3Auth,
+} from '@web3auth/modal/react';
+import { useAccount } from 'wagmi';
+import { useEffect, useState, useCallback, useRef } from 'react';
+import Image from 'next/image';
+import { AccountRequest, AccountType } from '@/types/account';
+import { CreateWalletRequest } from '@/types/wallet';
 import { useRouter } from 'next/navigation';
 
 interface CustomerWeb3AuthLoginProps {
   redirectTo?: string | null;
   autoConnect?: boolean;
-  onSuccess?: (customerData: any) => void;
+  onSuccess?: (customerData: unknown) => void;
 }
 
 // Global flag to prevent auto-connect immediately after logout (resets on page reload)
 let justLoggedOut = false;
 
+// Function to check if user just logged out from localStorage
+function checkLogoutFlag(): boolean {
+  if (typeof window !== 'undefined') {
+    const logoutFlag = window.localStorage.getItem('web3auth-customer-logout');
+    return logoutFlag === 'true';
+  }
+  return false;
+}
+
+// Function to clear logout flag from localStorage
+function clearLogoutFlag(): void {
+  if (typeof window !== 'undefined') {
+    window.localStorage.removeItem('web3auth-customer-logout');
+  }
+}
+
 // Client-side only component that uses Web3Auth hooks
-function CustomerWeb3AuthLoginClient({ redirectTo, autoConnect = false, onSuccess }: CustomerWeb3AuthLoginProps) {
+function CustomerWeb3AuthLoginClient({
+  redirectTo,
+  autoConnect = false,
+  onSuccess,
+}: CustomerWeb3AuthLoginProps) {
   const router = useRouter();
   const [shouldShowModal, setShouldShowModal] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [web3AuthAddress, setWeb3AuthAddress] = useState<string | null>(null);
   const [hasValidSession, setHasValidSession] = useState<boolean | null>(null);
   const [signinAttempted, setSigninAttempted] = useState(false);
-  
+
   // Ref to prevent multiple simultaneous signin attempts
   const signinInProgress = useRef(false);
+
+  // Initialize logout flag from localStorage on component mount
+  useEffect(() => {
+    if (checkLogoutFlag()) {
+      justLoggedOut = true;
+      console.log('🔍 Customer logout flag detected from localStorage');
+    }
+  }, []);
 
   // Web3Auth hooks
   const { connect } = useWeb3AuthConnect();
@@ -44,18 +78,20 @@ function CustomerWeb3AuthLoginClient({ redirectTo, autoConnect = false, onSucces
   useEffect(() => {
     async function checkCustomerSession() {
       try {
+        console.log('🔍 Checking customer session...');
         const response = await fetch('/api/auth/customer/me', {
           method: 'GET',
           credentials: 'include',
         });
-        
+
         if (response.ok) {
           const sessionData = await response.json();
-          setHasValidSession(!!sessionData?.customer);
-          console.log('✅ Valid customer session found:', !!sessionData?.customer);
+          const hasSession = !!sessionData?.customer;
+          setHasValidSession(hasSession);
+          console.log('✅ Customer session check result:', hasSession, sessionData);
         } else {
+          console.log('❌ No valid customer session found, status:', response.status);
           setHasValidSession(false);
-          console.log('❌ No valid customer session found');
         }
       } catch (error) {
         console.warn('⚠️ Customer session check failed:', error);
@@ -63,7 +99,9 @@ function CustomerWeb3AuthLoginClient({ redirectTo, autoConnect = false, onSucces
       }
     }
 
-    checkCustomerSession();
+    // Add a small delay to ensure Web3Auth is initialized
+    const timeoutId = setTimeout(checkCustomerSession, 100);
+    return () => clearTimeout(timeoutId);
   }, []);
 
   // Get wallet address directly from Web3Auth provider when connected
@@ -71,16 +109,43 @@ function CustomerWeb3AuthLoginClient({ redirectTo, autoConnect = false, onSucces
     async function getWeb3AuthAddress() {
       if (isConnected && web3Auth?.provider) {
         try {
+          console.log('🔍 Fetching wallet address from Web3Auth provider...');
+
           // Get accounts directly from Web3Auth provider
-          const accounts = await web3Auth.provider.request({
-            method: "eth_accounts",
-          }) as string[];
-          
+          const accounts = (await web3Auth.provider.request({
+            method: 'eth_accounts',
+          })) as string[];
+
           if (accounts && Array.isArray(accounts) && accounts.length > 0) {
             console.log('🔗 Customer got wallet address from Web3Auth:', accounts[0]);
             setWeb3AuthAddress(accounts[0]);
           } else {
-            console.warn('⚠️ No accounts found in Web3Auth provider');
+            console.warn('⚠️ No accounts found in Web3Auth provider, retrying in 1 second...');
+
+            // Retry after a short delay
+            setTimeout(async () => {
+              try {
+                if (web3Auth?.provider) {
+                  const retryAccounts = (await web3Auth.provider.request({
+                    method: 'eth_accounts',
+                  })) as string[];
+
+                  if (retryAccounts && Array.isArray(retryAccounts) && retryAccounts.length > 0) {
+                    console.log(
+                      '🔗 Customer got wallet address from Web3Auth (retry):',
+                      retryAccounts[0]
+                    );
+                    setWeb3AuthAddress(retryAccounts[0]);
+                  } else {
+                    console.warn('⚠️ Still no accounts found after retry');
+                  }
+                } else {
+                  console.warn('⚠️ Web3Auth provider not available on retry');
+                }
+              } catch (retryError) {
+                console.error('❌ Failed to get address on retry:', retryError);
+              }
+            }, 1000);
           }
         } catch (error) {
           console.error('❌ Failed to get address from Web3Auth provider:', error);
@@ -90,7 +155,9 @@ function CustomerWeb3AuthLoginClient({ redirectTo, autoConnect = false, onSucces
       }
     }
 
-    getWeb3AuthAddress();
+    // Add a small delay to ensure Web3Auth provider is ready
+    const timeoutId = setTimeout(getWeb3AuthAddress, 100);
+    return () => clearTimeout(timeoutId);
   }, [isConnected, web3Auth]);
 
   // Use Web3Auth address as primary, fallback to Wagmi address
@@ -98,41 +165,41 @@ function CustomerWeb3AuthLoginClient({ redirectTo, autoConnect = false, onSucces
 
   const handleAutoSignIn = useCallback(async () => {
     console.log('🚀 Customer handleAutoSignIn called - FUNCTION EXECUTED!');
-    
+
     // Prevent multiple simultaneous signin attempts
     if (signinInProgress.current || isProcessing || signinAttempted) {
       console.log('🔄 Customer signin already in progress or attempted, skipping...', {
         signinInProgress: signinInProgress.current,
         isProcessing,
-        signinAttempted
+        signinAttempted,
       });
       return;
     }
-    
+
     try {
       console.log('✅ Starting customer signin process');
       signinInProgress.current = true;
       setIsProcessing(true);
-      
+
       // Ensure we have a valid wallet address
       if (!walletAddress) {
         console.warn('⚠️ Customer wallet address is not available:', walletAddress);
         return;
       }
-      
+
       console.log('🔍 Customer signin data:', {
         walletAddress,
         userEmail: userInfo?.email,
         userName: userInfo?.name,
       });
-      
+
       // Create wallet data for customer - Web3Auth automatically provides smart accounts
       // when accountAbstractionConfig is configured in the Web3AuthProvider
       const walletData: CreateWalletRequest = {
         wallet_address: walletAddress,
-        wallet_type: "web3auth_smart_account", // Indicate this is a smart account
-        network_type: "evm",
-        nickname: "Customer Smart Account Wallet",
+        wallet_type: 'web3auth_smart_account', // Indicate this is a smart account
+        network_type: 'evm',
+        nickname: 'Customer Smart Account Wallet',
         is_primary: true,
         verified: true,
       };
@@ -144,23 +211,23 @@ function CustomerWeb3AuthLoginClient({ redirectTo, autoConnect = false, onSucces
       });
 
       // Create account request for customer (using same approach as merchant login)
-      const ownerWeb3AuthId = userInfo?.email || "unknown";
-      
+      const ownerWeb3AuthId = userInfo?.email || 'unknown';
+
       const accountRequest: AccountRequest = {
         name: userInfo?.name || userInfo?.email || 'Customer Account',
         account_type: AccountType.MERCHANT, // Use merchant type for customer accounts
         metadata: {
           ownerWeb3AuthId: ownerWeb3AuthId,
-          verifier: (userInfo as any)?.verifier || "google",
+          verifier: (userInfo as any)?.verifier || 'google',
           verifierId: ownerWeb3AuthId,
           name: userInfo?.name,
           email: userInfo?.email,
           profileImage: userInfo?.profileImage,
-          raw_userInfo: userInfo,
+          raw_userInfo: userInfo as Record<string, unknown>,
         },
         wallet_data: walletData,
       };
-      
+
       console.log('🔍 Customer account request metadata:', {
         ownerWeb3AuthId,
         email: userInfo?.email,
@@ -212,7 +279,6 @@ function CustomerWeb3AuthLoginClient({ redirectTo, autoConnect = false, onSucces
         console.log('🔄 Customer redirecting to dashboard...');
         router.push('/customers/dashboard');
       }
-
     } catch (error) {
       console.error('❌ Customer auto-signin failed:', error);
       setSigninAttempted(true); // Mark as attempted even on failure to prevent loops
@@ -225,16 +291,16 @@ function CustomerWeb3AuthLoginClient({ redirectTo, autoConnect = false, onSucces
 
   // Auto-signin when connected
   useEffect(() => {
-    const shouldAttemptSignin = (
-      isConnected && 
-      userInfo && 
-      walletAddress && 
-      !justLoggedOut && 
-      !isProcessing && 
+    // More flexible condition - allow auto-signin if no valid session is confirmed OR if session is explicitly false
+    const shouldAttemptSignin =
+      isConnected &&
+      userInfo &&
+      walletAddress &&
+      !justLoggedOut &&
+      !isProcessing &&
       !signinAttempted &&
-      hasValidSession === false && // Only signin if we confirmed no valid session
-      !signinInProgress.current
-    );
+      (hasValidSession === false || hasValidSession === null) && // Allow signin if session is false or still checking
+      !signinInProgress.current;
 
     console.log('🔍 Customer auto-signin check:', {
       isConnected,
@@ -245,31 +311,42 @@ function CustomerWeb3AuthLoginClient({ redirectTo, autoConnect = false, onSucces
       signinAttempted,
       hasValidSession,
       signinInProgress: signinInProgress.current,
-      shouldAttemptSignin
+      shouldAttemptSignin,
     });
 
     // Extra debugging for the exact values
     console.log('🔍 Customer auto-signin DETAILED VALUES:', {
-      'isConnected': isConnected,
-      'userInfo': userInfo,
-      'walletAddress': walletAddress,
-      'justLoggedOut': justLoggedOut,
-      'isProcessing': isProcessing,
-      'signinAttempted': signinAttempted,
-      'hasValidSession': hasValidSession,
+      isConnected: isConnected,
+      userInfo: userInfo,
+      walletAddress: walletAddress,
+      justLoggedOut: justLoggedOut,
+      isProcessing: isProcessing,
+      signinAttempted: signinAttempted,
+      hasValidSession: hasValidSession,
       'signinInProgress.current': signinInProgress.current,
-      'ALL CONDITIONS RESULT': (isConnected && userInfo && walletAddress && !justLoggedOut && !isProcessing && !signinAttempted && hasValidSession === false && !signinInProgress.current),
-      'shouldAttemptSignin': shouldAttemptSignin
+      sessionCheckCondition: hasValidSession === false || hasValidSession === null,
+      'ALL CONDITIONS RESULT':
+        isConnected &&
+        userInfo &&
+        walletAddress &&
+        !justLoggedOut &&
+        !isProcessing &&
+        !signinAttempted &&
+        (hasValidSession === false || hasValidSession === null) &&
+        !signinInProgress.current,
+      shouldAttemptSignin: shouldAttemptSignin,
     });
 
     if (shouldAttemptSignin) {
-      console.log('🔄 Customer auto-signin triggered - conditions met, calling handleAutoSignIn in 500ms');
+      console.log(
+        '🔄 Customer auto-signin triggered - conditions met, calling handleAutoSignIn in 200ms'
+      );
       console.log('🔍 handleAutoSignIn function check:', {
         'function exists': typeof handleAutoSignIn === 'function',
-        'function string': handleAutoSignIn.toString().substring(0, 100) + '...'
+        'function string': handleAutoSignIn.toString().substring(0, 100) + '...',
       });
-      
-      // Add a small delay to prevent rapid firing
+
+      // Shorter delay for more responsive signin
       const timeoutId = setTimeout(() => {
         console.log('⏰ Customer auto-signin timeout executing - calling handleAutoSignIn now!');
         console.log('🔍 About to call handleAutoSignIn function...');
@@ -279,8 +356,8 @@ function CustomerWeb3AuthLoginClient({ redirectTo, autoConnect = false, onSucces
         } catch (error) {
           console.error('❌ Error calling handleAutoSignIn:', error);
         }
-      }, 500);
-      
+      }, 200); // Reduced from 500ms to 200ms
+
       return () => {
         console.log('🔄 Customer auto-signin timeout cleared');
         clearTimeout(timeoutId);
@@ -296,7 +373,7 @@ function CustomerWeb3AuthLoginClient({ redirectTo, autoConnect = false, onSucces
         const timeoutId = setTimeout(() => {
           router.push(redirectTo);
         }, 100);
-        
+
         return () => clearTimeout(timeoutId);
       }
     } else {
@@ -310,15 +387,38 @@ function CustomerWeb3AuthLoginClient({ redirectTo, autoConnect = false, onSucces
         sessionStatus: hasValidSession,
         signinInProgress: signinInProgress.current,
         '--- SPECIFIC FAILING CONDITIONS ---': '👆 Check these values:',
-        'hasValidSession === false': hasValidSession === false,
+        'hasValidSession === false || null': hasValidSession === false || hasValidSession === null,
         'hasValidSession actual value': hasValidSession,
         '!signinAttempted': !signinAttempted,
         'signinAttempted actual value': signinAttempted,
         '!signinInProgress.current': !signinInProgress.current,
-        'signinInProgress.current actual value': signinInProgress.current
+        'signinInProgress.current actual value': signinInProgress.current,
       });
     }
-  }, [isConnected, userInfo, walletAddress, handleAutoSignIn, isProcessing, signinAttempted, hasValidSession, redirectTo, router, onSuccess]);
+  }, [
+    isConnected,
+    userInfo,
+    walletAddress,
+    handleAutoSignIn,
+    isProcessing,
+    signinAttempted,
+    hasValidSession,
+    redirectTo,
+    router,
+    onSuccess,
+  ]);
+
+  const handleConnect = useCallback(async () => {
+    try {
+      justLoggedOut = false; // Reset logout flag when user manually connects
+      clearLogoutFlag(); // Clear logout flag from localStorage
+      setSigninAttempted(false); // Reset signin attempt flag
+      setHasValidSession(null); // Reset session state
+      await connect();
+    } catch (error) {
+      console.error('❌ Customer Web3Auth connection failed:', error);
+    }
+  }, [connect, setSigninAttempted, setHasValidSession]);
 
   // Auto-connect logic
   useEffect(() => {
@@ -326,7 +426,7 @@ function CustomerWeb3AuthLoginClient({ redirectTo, autoConnect = false, onSucces
       console.log('🔄 Customer auto-connecting to Web3Auth...');
       setShouldShowModal(true);
     }
-  }, [autoConnect, isConnected, isConnecting]);
+  }, [autoConnect, isConnected, isConnecting, shouldShowModal]);
 
   // Handle showing modal
   useEffect(() => {
@@ -334,35 +434,27 @@ function CustomerWeb3AuthLoginClient({ redirectTo, autoConnect = false, onSucces
       handleConnect();
       setShouldShowModal(false);
     }
-  }, [shouldShowModal, isConnected, isConnecting]);
-
-  const handleConnect = async () => {
-    try {
-      justLoggedOut = false; // Reset logout flag when user manually connects
-      setSigninAttempted(false); // Reset signin attempt flag
-      setHasValidSession(null); // Reset session state
-      await connect();
-    } catch (error) {
-      console.error('❌ Customer Web3Auth connection failed:', error);
-    }
-  };
+  }, [shouldShowModal, isConnected, isConnecting, handleConnect]);
 
   const handleDisconnect = async () => {
     try {
       // Set logout flag to prevent immediate auto-connect
       justLoggedOut = true;
-      
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem('web3auth-customer-logout', 'true');
+      }
+
       // Call customer logout endpoint
       await fetch('/api/auth/customer/logout', {
         method: 'POST',
       });
-      
+
       await disconnect();
       setWeb3AuthAddress(null);
       setIsProcessing(false);
       setSigninAttempted(false);
       setHasValidSession(false);
-      
+
       console.log('✅ Customer disconnected successfully');
     } catch (error) {
       console.error('❌ Customer Web3Auth disconnection failed:', error);
@@ -401,9 +493,11 @@ function CustomerWeb3AuthLoginClient({ redirectTo, autoConnect = false, onSucces
       <div className="text-center py-8">
         <div className="flex flex-col items-center space-y-4">
           {userInfo.profileImage && (
-            <img 
-              src={userInfo.profileImage} 
-              alt="Profile" 
+            <Image
+              src={userInfo.profileImage}
+              alt="Profile"
+              width={64}
+              height={64}
               className="w-16 h-16 rounded-full"
             />
           )}
@@ -412,11 +506,12 @@ function CustomerWeb3AuthLoginClient({ redirectTo, autoConnect = false, onSucces
             <p className="text-sm text-gray-600">{userInfo.email}</p>
             {(web3AuthAddress || wagmiAddress) && (
               <p className="text-xs text-gray-500 font-mono mt-1">
-                {(web3AuthAddress || wagmiAddress)?.slice(0, 6)}...{(web3AuthAddress || wagmiAddress)?.slice(-4)}
+                {(web3AuthAddress || wagmiAddress)?.slice(0, 6)}...
+                {(web3AuthAddress || wagmiAddress)?.slice(-4)}
               </p>
             )}
           </div>
-          
+
           {/* Manual signin button for testing */}
           {hasValidSession === false && !isProcessing && (
             <button
@@ -429,7 +524,7 @@ function CustomerWeb3AuthLoginClient({ redirectTo, autoConnect = false, onSucces
               Complete Signin
             </button>
           )}
-          
+
           <button
             onClick={handleDisconnect}
             className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors"
@@ -455,7 +550,11 @@ function CustomerWeb3AuthLoginClient({ redirectTo, autoConnect = false, onSucces
   );
 }
 
-export function CustomerWeb3AuthLogin({ redirectTo, autoConnect = false, onSuccess }: CustomerWeb3AuthLoginProps) {
+export function CustomerWeb3AuthLogin({
+  redirectTo,
+  autoConnect = false,
+  onSuccess,
+}: CustomerWeb3AuthLoginProps) {
   const [isClient, setIsClient] = useState(false);
 
   // Client-side rendering check
@@ -475,5 +574,11 @@ export function CustomerWeb3AuthLogin({ redirectTo, autoConnect = false, onSucce
     );
   }
 
-  return <CustomerWeb3AuthLoginClient redirectTo={redirectTo} autoConnect={autoConnect} onSuccess={onSuccess} />;
-} 
+  return (
+    <CustomerWeb3AuthLoginClient
+      redirectTo={redirectTo}
+      autoConnect={autoConnect}
+      onSuccess={onSuccess}
+    />
+  );
+}

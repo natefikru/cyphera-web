@@ -1,30 +1,138 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Calendar, MoreHorizontal, ExternalLink } from 'lucide-react';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { format } from 'date-fns';
-import { Badge } from '@/components/ui/badge';
 import { SubscriptionEventType } from '@/types/subscription_event';
 import { generateExplorerLink } from '@/lib/utils/explorers';
-import { TransactionsPagination } from '@/components/transactions/transactions-pagination';
 import { useSearchParams } from 'next/navigation';
 import { useTransactions, useNetworks } from '@/lib/hooks/use-merchant-data';
-import { TableSkeleton } from '@/components/ui/loading-skeleton';
+import { Suspense } from 'react';
+import dynamic from 'next/dynamic';
+
+// Dynamically import lucide-react icons
+const Calendar = dynamic(() => import('lucide-react').then((mod) => ({ default: mod.Calendar })), {
+  loading: () => <div className="h-4 w-4 bg-muted animate-pulse rounded-sm" />,
+  ssr: false,
+});
+
+const MoreHorizontal = dynamic(
+  () => import('lucide-react').then((mod) => ({ default: mod.MoreHorizontal })),
+  {
+    loading: () => <div className="h-4 w-4 bg-muted animate-pulse rounded-sm" />,
+    ssr: false,
+  }
+);
+
+const ExternalLink = dynamic(
+  () => import('lucide-react').then((mod) => ({ default: mod.ExternalLink })),
+  {
+    loading: () => <div className="h-4 w-4 bg-muted animate-pulse rounded-sm" />,
+    ssr: false,
+  }
+);
+
+// Dynamically import heavy table components to reduce initial bundle size
+const Table = dynamic(
+  () => import('@/components/ui/table').then((mod) => ({ default: mod.Table })),
+  {
+    loading: () => <div className="h-64 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const TableBody = dynamic(
+  () => import('@/components/ui/table').then((mod) => ({ default: mod.TableBody })),
+  {
+    loading: () => <tbody className="h-8 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const TableCell = dynamic(
+  () => import('@/components/ui/table').then((mod) => ({ default: mod.TableCell })),
+  {
+    loading: () => <td className="h-8 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const TableHead = dynamic(
+  () => import('@/components/ui/table').then((mod) => ({ default: mod.TableHead })),
+  {
+    loading: () => <th className="h-8 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const TableHeader = dynamic(
+  () => import('@/components/ui/table').then((mod) => ({ default: mod.TableHeader })),
+  {
+    loading: () => <thead className="h-8 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const TableRow = dynamic(
+  () => import('@/components/ui/table').then((mod) => ({ default: mod.TableRow })),
+  {
+    loading: () => <tr className="h-8 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const DropdownMenu = dynamic(
+  () => import('@/components/ui/dropdown-menu').then((mod) => ({ default: mod.DropdownMenu })),
+  {
+    loading: () => <div className="h-8 w-8 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const DropdownMenuContent = dynamic(
+  () =>
+    import('@/components/ui/dropdown-menu').then((mod) => ({ default: mod.DropdownMenuContent })),
+  {
+    loading: () => <div className="h-20 w-32 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const DropdownMenuItem = dynamic(
+  () => import('@/components/ui/dropdown-menu').then((mod) => ({ default: mod.DropdownMenuItem })),
+  {
+    loading: () => <div className="h-8 w-full bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const DropdownMenuTrigger = dynamic(
+  () =>
+    import('@/components/ui/dropdown-menu').then((mod) => ({ default: mod.DropdownMenuTrigger })),
+  {
+    loading: () => <div className="h-8 w-8 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const Badge = dynamic(
+  () => import('@/components/ui/badge').then((mod) => ({ default: mod.Badge })),
+  {
+    loading: () => <div className="h-5 w-12 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const TransactionsPagination = dynamic(
+  () =>
+    import('@/components/transactions/transactions-pagination').then((mod) => ({
+      default: mod.TransactionsPagination,
+    })),
+  {
+    loading: () => <div className="h-10 w-full bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
 
 const ITEMS_PER_PAGE = 10;
 
@@ -73,25 +181,24 @@ export default function TransactionsPage() {
     return (
       <div className="space-y-6">
         <div className="flex justify-between items-center">
-          <div className="h-10 w-32 bg-muted animate-pulse rounded-md" />
+          <div className="flex items-center gap-2">
+            <div className="h-4 w-4 bg-muted animate-pulse rounded-sm" />
+            <div className="h-8 w-32 bg-muted animate-pulse rounded-md" />
+          </div>
+          <div className="flex items-center gap-4">
+            <div className="h-10 w-64 bg-muted animate-pulse rounded-md" />
+            <div className="h-10 w-16 bg-muted animate-pulse rounded-md" />
+          </div>
         </div>
-        <div className="flex items-center gap-4">
-          <div className="h-10 w-64 bg-muted animate-pulse rounded-md" />
-          <div className="h-10 w-20 bg-muted animate-pulse rounded-md" />
-        </div>
-        <TableSkeleton rows={ITEMS_PER_PAGE} />
+        <div className="h-64 bg-muted animate-pulse rounded-md" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="flex h-[200px] items-center justify-center">
-        <div className="text-center">
-          <p className="text-muted-foreground">
-            Error loading transactions: {error instanceof Error ? error.message : 'Unknown error'}
-          </p>
-        </div>
+      <div className="flex items-center justify-center py-8">
+        <div className="text-red-500">Error: {error.message}</div>
       </div>
     );
   }
@@ -108,135 +215,173 @@ export default function TransactionsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <div className="flex-1">
-          <Input placeholder="Search transactions..." className="max-w-sm" />
+      <div className="flex justify-between items-center">
+        <div className="flex items-center gap-2">
+          <Suspense fallback={<div className="h-4 w-4 bg-muted animate-pulse rounded-sm" />}>
+            <Calendar className="h-4 w-4" />
+          </Suspense>
+          <h1 className="text-2xl font-bold">Transactions</h1>
         </div>
-        <Button variant="outline">Filter</Button>
+        <div className="flex items-center gap-4">
+          <Input placeholder="Search transactions..." className="max-w-sm" />
+          <Button variant="outline">Filter</Button>
+        </div>
       </div>
 
       <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Transaction</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Date</TableHead>
-              <TableHead>Customer</TableHead>
-              <TableHead>Product</TableHead>
-              <TableHead className="text-right">Amount</TableHead>
-              <TableHead className="w-[50px]"></TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {transactionsData?.data?.map((transaction) => {
-              const explorerLink = generateExplorerLink(
-                networks,
-                transaction.network.chain_id,
-                'tx',
-                transaction.transaction_hash
-              );
+        <Suspense fallback={<div className="h-64 bg-muted animate-pulse rounded-md" />}>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Transaction</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Date</TableHead>
+                <TableHead>Customer</TableHead>
+                <TableHead>Product</TableHead>
+                <TableHead className="text-right">Amount</TableHead>
+                <TableHead className="w-[50px]"></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {transactionsData?.data?.map((transaction) => {
+                const explorerLink = generateExplorerLink(
+                  networks,
+                  transaction.network.chain_id,
+                  'tx',
+                  transaction.transaction_hash
+                );
 
-              return (
-                <TableRow key={transaction.id}>
-                  <TableCell>
-                    {transaction.transaction_hash ? (
-                      <a
-                        href={explorerLink || '#'}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`flex items-center ${explorerLink ? 'text-blue-600 hover:underline' : 'text-muted-foreground cursor-not-allowed'}`}
-                        title={explorerLink ? 'View on explorer' : 'Explorer link unavailable'}
-                      >
-                        <span className="text-sm truncate max-w-[120px]">
-                          {transaction.transaction_hash.substring(0, 8)}...
-                          {transaction.transaction_hash.substring(
-                            transaction.transaction_hash.length - 6
-                          )}
-                        </span>
-                        {explorerLink && <ExternalLink className="h-3 w-3 ml-1" />}
-                      </a>
-                    ) : (
-                      <span className="text-sm text-muted-foreground">No transaction</span>
-                    )}
-                    {transaction.error_message && (
-                      <div className="text-xs text-red-500 mt-1">
-                        Error: {transaction.error_message}
-                      </div>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Badge className={getEventTypeColor(transaction.event_type)}>
-                      {getEventTypeLabel(transaction.event_type)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1">
-                      <Calendar className="h-3 w-3" />
-                      <span className="text-sm">
-                        {format(new Date(transaction.event_occurred_at), 'MMM d, yyyy')}
-                      </span>
-                    </div>
-                    <div className="text-sm text-muted-foreground">
-                      {format(new Date(transaction.event_occurred_at), 'h:mm a')}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col">
-                      <span className="font-medium">{transaction.customer.name || 'Unknown'}</span>
-                      <span className="text-sm text-muted-foreground">
-                        {transaction.customer.email || 'No email'}
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col">
-                      <span className="font-medium">{transaction.product_name}</span>
-                      <span className="text-sm text-muted-foreground">
-                        {transaction.product_token.token_symbol} on {transaction.network.name}
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right font-medium">
-                    ${(transaction.event_amount_in_cents / 100).toFixed(2)}
-                  </TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8">
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem>View Details</DropdownMenuItem>
-                        {explorerLink && (
-                          <DropdownMenuItem>
-                            <a
-                              href={explorerLink}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="flex items-center"
+                return (
+                  <TableRow key={transaction.id}>
+                    <TableCell>
+                      {transaction.transaction_hash ? (
+                        <a
+                          href={explorerLink || '#'}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`flex items-center ${explorerLink ? 'text-blue-600 hover:underline' : 'text-muted-foreground cursor-not-allowed'}`}
+                          title={explorerLink ? 'View on explorer' : 'Explorer link unavailable'}
+                        >
+                          <span className="text-sm truncate max-w-[120px]">
+                            {transaction.transaction_hash.substring(0, 8)}...
+                            {transaction.transaction_hash.substring(
+                              transaction.transaction_hash.length - 6
+                            )}
+                          </span>
+                          {explorerLink && (
+                            <Suspense
+                              fallback={
+                                <div className="h-3 w-3 bg-muted animate-pulse rounded-sm ml-1" />
+                              }
                             >
-                              View on Explorer
                               <ExternalLink className="h-3 w-3 ml-1" />
-                            </a>
-                          </DropdownMenuItem>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+                            </Suspense>
+                          )}
+                        </a>
+                      ) : (
+                        <span className="text-sm text-muted-foreground">No transaction</span>
+                      )}
+                      {transaction.error_message && (
+                        <div className="text-xs text-red-500 mt-1">
+                          Error: {transaction.error_message}
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <Suspense
+                        fallback={<div className="h-5 w-12 bg-muted animate-pulse rounded-md" />}
+                      >
+                        <Badge className={getEventTypeColor(transaction.event_type)}>
+                          {getEventTypeLabel(transaction.event_type)}
+                        </Badge>
+                      </Suspense>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1">
+                        <Suspense
+                          fallback={<div className="h-3 w-3 bg-muted animate-pulse rounded-sm" />}
+                        >
+                          <Calendar className="h-3 w-3" />
+                        </Suspense>
+                        <span className="text-sm">
+                          {format(new Date(transaction.event_occurred_at), 'MMM d, yyyy')}
+                        </span>
+                      </div>
+                      <div className="text-sm text-muted-foreground">
+                        {format(new Date(transaction.event_occurred_at), 'h:mm a')}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col">
+                        <span className="font-medium">
+                          {transaction.customer.name || 'Unknown'}
+                        </span>
+                        <span className="text-sm text-muted-foreground">
+                          {transaction.customer.email || 'No email'}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col">
+                        <span className="font-medium">{transaction.product_name}</span>
+                        <span className="text-sm text-muted-foreground">
+                          {transaction.product_token.token_symbol} on {transaction.network.name}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right font-medium">
+                      ${(transaction.event_amount_in_cents / 100).toFixed(2)}
+                    </TableCell>
+                    <TableCell>
+                      <Suspense
+                        fallback={<div className="h-8 w-8 bg-muted animate-pulse rounded-md" />}
+                      >
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-8 w-8">
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem>View Details</DropdownMenuItem>
+                            {explorerLink && (
+                              <DropdownMenuItem>
+                                <a
+                                  href={explorerLink}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="flex items-center"
+                                >
+                                  View on Explorer
+                                  <Suspense
+                                    fallback={
+                                      <div className="h-3 w-3 bg-muted animate-pulse rounded-sm ml-1" />
+                                    }
+                                  >
+                                    <ExternalLink className="h-3 w-3 ml-1" />
+                                  </Suspense>
+                                </a>
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </Suspense>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </Suspense>
       </div>
 
       <div className="flex items-center justify-between">
         <div className="text-sm text-muted-foreground">
           {transactionsData?.data?.length || 0} transactions found
         </div>
-        <TransactionsPagination pageData={transactionsData!} />
+        <Suspense fallback={<div className="h-10 w-32 bg-muted animate-pulse rounded-md" />}>
+          <TransactionsPagination pageData={transactionsData!} />
+        </Suspense>
       </div>
     </div>
   );

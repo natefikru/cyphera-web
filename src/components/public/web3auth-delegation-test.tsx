@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { useWeb3AuthSmartAccount } from '@/hooks/use-web3auth-smart-account';
 import { useWeb3AuthInitialization } from '@/hooks/use-web3auth-initialization';
 import { useAccount } from 'wagmi';
-import { createAndSignDelegation, formatDelegation } from '@/lib/web3/utils/delegation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -12,114 +11,236 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/components/ui/use-toast';
 import { useEnvConfig } from '@/components/env/client';
 import { TestTube, Loader2, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
+import { createAndSignDelegation, formatDelegation } from '@/lib/web3/utils/delegation';
+import { useWeb3Auth } from '@web3auth/modal/react';
+import { toMetaMaskSmartAccount, Implementation } from '@metamask/delegation-toolkit';
+import { usePublicClient } from 'wagmi';
+import { type Address } from 'viem';
 
-// Get delegate address from env or API
-async function getCypheraDelegateAddress(envDelegateAddress?: string): Promise<`0x${string}`> {
-  try {
-    // First check if we have the address from our environment config
-    if (envDelegateAddress?.startsWith('0x')) return envDelegateAddress as `0x${string}`;
-
-    // Fallback to API request if not available in config
-    const response = await fetch('/api/config/delegate-address');
-    const data = await response.json();
-    if (!data.success || !data.address) throw new Error('Failed to get delegate address');
-    return data.address as `0x${string}`;
-  } catch (error) {
-    console.error('Error getting delegate address:', error);
-    throw new Error('Cyphera delegate address is not configured');
-  }
+// Type for Web3Auth user info with extended properties
+interface ExtendedUserInfo {
+  email?: string;
+  name?: string;
+  typeOfLogin?: string;
+  [key: string]: unknown;
 }
 
 export function Web3AuthDelegationTest() {
   const { isAuthenticated, userInfo } = useWeb3AuthInitialization();
   const { address: wagmiAddress, isConnected: wagmiConnected } = useAccount();
-  const { 
-    smartAccountAddress, 
-    isSmartAccountReady, 
+  const {
+    smartAccountAddress,
+    isSmartAccountReady,
     isLoading: isSmartAccountLoading,
     error: smartAccountError,
-    refreshSmartAccount 
+    refreshSmartAccount,
   } = useWeb3AuthSmartAccount();
-  
+
   const envConfig = useEnvConfig();
   const { toast } = useToast();
+  const publicClient = usePublicClient();
+
+  // Web3Auth instance for creating MetaMask smart account
+  let web3Auth = null;
+  try {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    web3Auth = useWeb3Auth().web3Auth;
+  } catch {
+    console.warn('⚠️ Web3Auth context not available');
+  }
 
   const [testState, setTestState] = useState<{
     isRunning: boolean;
     result: 'idle' | 'success' | 'error';
     delegation: string | null;
     error: string | null;
+    details: string | null;
   }>({
     isRunning: false,
     result: 'idle',
     delegation: null,
     error: null,
+    details: null,
   });
 
+  const typedUserInfo = userInfo as ExtendedUserInfo;
+
   const runDelegationTest = async () => {
-    if (!smartAccountAddress) {
+    if (!isSmartAccountReady || !smartAccountAddress) {
       toast({
-        title: 'Smart Account Required',
-        description: 'Web3Auth smart account is not available',
         variant: 'destructive',
+        title: 'Smart Account Not Ready',
+        description: 'Please wait for your smart account to be initialized.',
       });
       return;
     }
 
-    setTestState(prev => ({ ...prev, isRunning: true, result: 'idle', error: null }));
+    if (!envConfig.delegateAddress) {
+      toast({
+        variant: 'destructive',
+        title: 'Delegate Address Not Configured',
+        description: 'The delegate address is not configured in the environment.',
+      });
+      return;
+    }
+
+    if (!web3Auth || !publicClient) {
+      toast({
+        variant: 'destructive',
+        title: 'Web3Auth Not Ready',
+        description: 'Web3Auth instance is not available.',
+      });
+      return;
+    }
+
+    setTestState({
+      isRunning: true,
+      result: 'idle',
+      delegation: null,
+      error: null,
+      details: null,
+    });
 
     try {
-      console.log('🧪 Starting Web3Auth smart account test...');
-      console.log('🎯 Smart account address:', smartAccountAddress);
+      console.log('🧪 Starting delegation test...');
+      console.log('📍 Smart Account Address:', smartAccountAddress);
+      console.log('🎯 Delegate Address:', envConfig.delegateAddress);
 
-      // For now, let's test basic functionality without delegation
-      // This proves the Web3Auth smart account is working
-      console.log('✅ Web3Auth smart account is accessible and ready');
-      
-      // TODO: Implement delegation signing with Web3Auth smart account
-      // We'll need to either:
-      // 1. Create a MetaMaskSmartAccount-compatible adapter for Web3Auth
-      // 2. Use Web3Auth's direct signing methods for delegation
-      
-      const testResult = {
-        smartAccountAddress,
-        isReady: true,
-        provider: 'Web3Auth',
-        type: 'Smart Account',
+      // Step 1: Get the Web3Auth provider
+      const provider = web3Auth.provider;
+      if (!provider) {
+        throw new Error('Web3Auth provider is not available');
+      }
+
+      // Step 2: Create a MetaMask smart account instance from Web3Auth
+      console.log('🔄 Creating MetaMask smart account instance...');
+
+      // Create an account object that wraps the Web3Auth provider
+      const account = {
+        address: smartAccountAddress as Address,
+        signMessage: async (params: { message: any }) => {
+          try {
+            const result = await provider.request({
+              method: 'personal_sign',
+              params: [params.message, smartAccountAddress],
+            });
+            return result as `0x${string}`;
+          } catch (error) {
+            console.error('❌ Failed to sign message:', error);
+            throw error;
+          }
+        },
+        signTypedData: async (params: any) => {
+          try {
+            const result = await provider.request({
+              method: 'eth_signTypedData_v4',
+              params: [smartAccountAddress, JSON.stringify(params)],
+            });
+            return result as `0x${string}`;
+          } catch (error) {
+            console.error('❌ Failed to sign typed data:', error);
+            throw error;
+          }
+        },
       };
+
+      // Create the MetaMask smart account using the delegation toolkit
+      const metaMaskSmartAccount = await toMetaMaskSmartAccount({
+        client: publicClient,
+        implementation: Implementation.Hybrid,
+        deployParams: [smartAccountAddress, [], [], []],
+        deploySalt: '0x',
+        signatory: { account },
+      });
+
+      console.log('✅ MetaMask smart account created:', metaMaskSmartAccount.address);
+
+      // Step 3: Create and sign the delegation
+      console.log('🔏 Creating and signing delegation...');
+
+      const delegation = await createAndSignDelegation(
+        metaMaskSmartAccount,
+        envConfig.delegateAddress as Address
+      );
+
+      console.log('✅ Delegation created successfully:', delegation);
+
+      // Step 4: Format the delegation for display
+      const formattedDelegation = formatDelegation(delegation);
 
       setTestState({
         isRunning: false,
         result: 'success',
-        delegation: JSON.stringify(testResult, null, 2),
+        delegation: formattedDelegation,
         error: null,
+        details: `Delegation created successfully!\n\nSmart Account: ${smartAccountAddress}\nDelegate Address: ${envConfig.delegateAddress}\nSignature: ${delegation.signature?.slice(0, 20)}...`,
       });
 
       toast({
-        title: '🎉 Web3Auth Test Successful!',
-        description: 'Your embedded smart account is working perfectly! Delegation signing coming soon.',
+        title: 'Delegation Test Successful',
+        description: 'Smart account delegation was created and signed successfully!',
       });
-
     } catch (error) {
-      console.error('❌ Smart account test failed:', error);
+      console.error('❌ Delegation test failed:', error);
+
       const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-      
+      let userFriendlyMessage = errorMessage;
+
+      // Provide more specific error messages
+      if (errorMessage.includes('User rejected')) {
+        userFriendlyMessage =
+          'You rejected the signature request. Please try again and approve the signing request.';
+      } else if (errorMessage.includes('Smart account is required')) {
+        userFriendlyMessage =
+          'Smart account is not properly initialized. Please refresh and try again.';
+      } else if (errorMessage.includes('Target address is required')) {
+        userFriendlyMessage = 'Delegate address is not configured. Please contact support.';
+      } else if (errorMessage.includes('signDelegation')) {
+        userFriendlyMessage =
+          'Failed to sign delegation. This might be due to network issues or wallet connectivity.';
+      }
+
       setTestState({
         isRunning: false,
         result: 'error',
         delegation: null,
-        error: errorMessage,
+        error: userFriendlyMessage,
+        details: `Error details: ${errorMessage}`,
       });
 
       toast({
-        title: 'Test Failed',
-        description: errorMessage,
         variant: 'destructive',
+        title: 'Delegation Test Failed',
+        description: userFriendlyMessage,
       });
     }
   };
 
-  if (!isAuthenticated) {
+  const getStatusIcon = () => {
+    switch (testState.result) {
+      case 'success':
+        return <CheckCircle className="h-4 w-4 text-green-500" />;
+      case 'error':
+        return <XCircle className="h-4 w-4 text-red-500" />;
+      default:
+        return <TestTube className="h-4 w-4" />;
+    }
+  };
+
+  const getStatusText = () => {
+    if (testState.isRunning) return 'Running...';
+    switch (testState.result) {
+      case 'success':
+        return 'Success';
+      case 'error':
+        return 'Failed';
+      default:
+        return 'Ready';
+    }
+  };
+
+  // Show authentication prompt if not authenticated
+  if (!isAuthenticated || !userInfo) {
     return (
       <Card>
         <CardHeader>
@@ -127,21 +248,21 @@ export function Web3AuthDelegationTest() {
             <TestTube className="h-5 w-5" />
             Web3Auth Delegation Test
           </CardTitle>
-          <CardDescription>
-            Test Web3Auth smart account compatibility with delegation signing
-          </CardDescription>
+          <CardDescription>Test embedded smart account delegation functionality</CardDescription>
         </CardHeader>
         <CardContent>
-          <Alert className="border-orange-200 bg-orange-50 dark:bg-orange-900/20">
-            <AlertCircle className="h-4 w-4 text-orange-600" />
-            <AlertDescription className="text-orange-800 dark:text-orange-200">
+          <Alert>
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>
               <div className="space-y-2">
-                <p className="font-medium">Web3Auth Login Required</p>
                 <p className="text-sm">
                   To test the embedded smart account delegation functionality, please:
                 </p>
                 <ol className="text-sm space-y-1 ml-4 list-decimal">
-                  <li>Click <strong>"Log In"</strong> or <strong>"Sign Up"</strong> in the header above</li>
+                  <li>
+                    Click <strong>&quot;Log In&quot;</strong> or{' '}
+                    <strong>&quot;Sign Up&quot;</strong> in the header above
+                  </li>
                   <li>Sign in with your preferred method (Google, etc.)</li>
                   <li>Your Web3Auth embedded smart account will be automatically created</li>
                   <li>Return here to test delegation signing</li>
@@ -161,26 +282,24 @@ export function Web3AuthDelegationTest() {
           <TestTube className="h-5 w-5" />
           Web3Auth Delegation Test
         </CardTitle>
-        <CardDescription>
-          Test Web3Auth smart account compatibility with delegation signing
-        </CardDescription>
+        <CardDescription>Test embedded smart account delegation functionality</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
-        {/* Web3Auth Connection Info */}
+      <CardContent className="space-y-6">
+        {/* User Status */}
         <div className="space-y-2">
-          <h4 className="font-medium">Web3Auth Connection</h4>
+          <h4 className="font-medium">Web3Auth Status</h4>
           <div className="flex flex-wrap gap-2">
-            <Badge variant="default" className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100">
-              ✅ Connected via Web3Auth
+            <Badge variant={isAuthenticated ? 'default' : 'secondary'}>
+              {isAuthenticated ? 'Authenticated' : 'Not Authenticated'}
             </Badge>
-            {userInfo?.email && (
+            {typedUserInfo?.email && (
               <Badge variant="outline" className="text-xs">
-                {userInfo.email}
+                {typedUserInfo.email}
               </Badge>
             )}
-            {(userInfo as any)?.typeOfLogin && (
+            {typedUserInfo?.typeOfLogin && (
               <Badge variant="outline" className="text-xs">
-                {(userInfo as any).typeOfLogin}
+                {typedUserInfo.typeOfLogin}
               </Badge>
             )}
           </div>
@@ -199,97 +318,133 @@ export function Web3AuthDelegationTest() {
               </Badge>
             )}
             {isSmartAccountLoading && (
-              <Badge variant="secondary">
+              <Badge variant="outline" className="text-xs">
                 <Loader2 className="h-3 w-3 animate-spin mr-1" />
                 Loading
               </Badge>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">
-            This is your Web3Auth embedded smart account - no MetaMask required!
-          </p>
+          {smartAccountError && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>
+                Smart Account Error:{' '}
+                {smartAccountError instanceof Error
+                  ? smartAccountError.message
+                  : String(smartAccountError)}
+              </AlertDescription>
+            </Alert>
+          )}
         </div>
 
-        {/* Smart Account Error */}
-        {smartAccountError && (
-          <Alert variant="destructive">
-            <XCircle className="h-4 w-4" />
-            <AlertDescription>
-              Smart Account Error: {smartAccountError.message}
-            </AlertDescription>
-          </Alert>
-        )}
+        {/* Delegation Configuration */}
+        <div className="space-y-2">
+          <h4 className="font-medium">Delegation Configuration</h4>
+          <div className="flex flex-wrap gap-2">
+            <Badge variant={envConfig.delegateAddress ? 'default' : 'destructive'}>
+              {envConfig.delegateAddress ? 'Configured' : 'Not Configured'}
+            </Badge>
+            {envConfig.delegateAddress && (
+              <Badge variant="outline" className="font-mono text-xs">
+                {envConfig.delegateAddress.slice(0, 6)}...{envConfig.delegateAddress.slice(-4)}
+              </Badge>
+            )}
+          </div>
+          {!envConfig.delegateAddress && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>
+                Delegate address not configured. Set CYPHERA_DELEGATE_ADDRESS environment variable.
+              </AlertDescription>
+            </Alert>
+          )}
+        </div>
 
         {/* Test Controls */}
-        <div className="flex gap-2">
-          <Button
-            onClick={runDelegationTest}
-            disabled={!isSmartAccountReady || testState.isRunning}
-            className="flex items-center gap-2"
-          >
-            {testState.isRunning ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Testing Web3Auth Smart Account...
-              </>
-            ) : (
-              <>
-                <TestTube className="h-4 w-4" />
-                Test Web3Auth Smart Account
-              </>
-            )}
-          </Button>
+        <div className="space-y-4">
+          <div className="flex items-center gap-4">
+            <Button
+              onClick={runDelegationTest}
+              disabled={testState.isRunning || !isSmartAccountReady || !envConfig.delegateAddress}
+              className="flex items-center gap-2"
+            >
+              {testState.isRunning ? <Loader2 className="h-4 w-4 animate-spin" /> : getStatusIcon()}
+              {testState.isRunning ? 'Running Test...' : 'Run Delegation Test'}
+            </Button>
 
-          <Button
-            onClick={refreshSmartAccount}
-            variant="outline"
-            disabled={isSmartAccountLoading}
-          >
-            Refresh Smart Account
-          </Button>
+            <Button
+              variant="outline"
+              onClick={refreshSmartAccount}
+              disabled={isSmartAccountLoading}
+              className="flex items-center gap-2"
+            >
+              <Loader2 className={`h-4 w-4 ${isSmartAccountLoading ? 'animate-spin' : ''}`} />
+              Refresh Smart Account
+            </Button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-medium">Status:</span>
+            <Badge
+              variant={
+                testState.result === 'success'
+                  ? 'default'
+                  : testState.result === 'error'
+                    ? 'destructive'
+                    : 'secondary'
+              }
+            >
+              {getStatusText()}
+            </Badge>
+          </div>
         </div>
 
         {/* Test Results */}
-        {testState.result === 'success' && (
-          <Alert>
-            <CheckCircle className="h-4 w-4" />
-            <AlertDescription>
-              <strong>✅ Test Passed!</strong> Web3Auth smart account successfully signed delegation.
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {testState.result === 'error' && (
-          <Alert variant="destructive">
-            <XCircle className="h-4 w-4" />
-            <AlertDescription>
-              <strong>❌ Test Failed:</strong> {testState.error}
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {/* Show Delegation Details */}
-        {testState.delegation && (
+        {testState.result !== 'idle' && (
           <div className="space-y-2">
-            <h4 className="font-medium">Generated Delegation</h4>
-            <div className="bg-muted p-4 rounded-md overflow-auto max-h-64">
-              <pre className="text-xs whitespace-pre-wrap break-all">
-                {testState.delegation}
-              </pre>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                navigator.clipboard.writeText(testState.delegation!);
-                toast({
-                  title: 'Copied',
-                  description: 'Delegation copied to clipboard',
-                });
-              }}
-            >
-              Copy Delegation
-            </Button>
+            <h4 className="font-medium">Test Results</h4>
+            {testState.result === 'success' && testState.delegation && (
+              <div className="space-y-3">
+                <div className="bg-green-50 border border-green-200 rounded-md p-3">
+                  <p className="text-sm text-green-800 font-medium">✅ Delegation test passed!</p>
+                  <p className="text-xs text-green-700 mt-1">
+                    Smart account delegation was created and signed successfully.
+                  </p>
+                </div>
+                {testState.details && (
+                  <div className="bg-muted p-3 rounded-md">
+                    <p className="text-sm font-medium mb-2">Details:</p>
+                    <pre className="text-xs whitespace-pre-wrap">{testState.details}</pre>
+                  </div>
+                )}
+                <details className="text-sm">
+                  <summary className="cursor-pointer font-medium mb-2">
+                    View Full Delegation Object
+                  </summary>
+                  <div className="bg-muted p-3 rounded-md">
+                    <pre className="text-xs overflow-x-auto">{testState.delegation}</pre>
+                  </div>
+                </details>
+              </div>
+            )}
+            {testState.result === 'error' && testState.error && (
+              <div className="space-y-3">
+                <div className="bg-red-50 border border-red-200 rounded-md p-3">
+                  <p className="text-sm text-red-800 font-medium">❌ Delegation test failed!</p>
+                  <p className="text-xs text-red-700 mt-1">{testState.error}</p>
+                </div>
+                {testState.details && (
+                  <details className="text-sm">
+                    <summary className="cursor-pointer font-medium mb-2">
+                      View Error Details
+                    </summary>
+                    <div className="bg-muted p-3 rounded-md">
+                      <pre className="text-xs whitespace-pre-wrap">{testState.details}</pre>
+                    </div>
+                  </details>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -297,24 +452,49 @@ export function Web3AuthDelegationTest() {
         <details className="text-sm">
           <summary className="cursor-pointer font-medium mb-2">Debug Information</summary>
           <div className="bg-muted p-3 rounded-md space-y-1">
-            <div><strong>Web3Auth Status:</strong></div>
+            <div>
+              <strong>Web3Auth Status:</strong>
+            </div>
             <div className="ml-2">• Authenticated: {isAuthenticated ? '✅ Yes' : '❌ No'}</div>
-            <div className="ml-2">• User Email: {userInfo?.email || 'N/A'}</div>
-            <div className="ml-2">• Login Method: {(userInfo as any)?.typeOfLogin || 'N/A'}</div>
+            <div className="ml-2">• User Email: {typedUserInfo?.email || 'N/A'}</div>
+            <div className="ml-2">• Login Method: {typedUserInfo?.typeOfLogin || 'N/A'}</div>
             <div className="ml-2">• Wagmi Connected: {wagmiConnected ? '✅ Yes' : '❌ No'}</div>
-            <div className="ml-2">• Wagmi Address: {wagmiAddress ? `${wagmiAddress.slice(0, 6)}...${wagmiAddress.slice(-4)}` : 'N/A'}</div>
-            
-            <div className="pt-2"><strong>Smart Account Status:</strong></div>
-            <div className="ml-2">• Smart Account Ready: {isSmartAccountReady ? '✅ Yes' : '❌ No'}</div>
-            <div className="ml-2">• Smart Account Address: {smartAccountAddress ? `${smartAccountAddress.slice(0, 6)}...${smartAccountAddress.slice(-4)}` : 'N/A'}</div>
+            <div className="ml-2">
+              • Wagmi Address:{' '}
+              {wagmiAddress ? `${wagmiAddress.slice(0, 6)}...${wagmiAddress.slice(-4)}` : 'N/A'}
+            </div>
+
+            <div className="pt-2">
+              <strong>Smart Account Status:</strong>
+            </div>
+            <div className="ml-2">
+              • Smart Account Ready: {isSmartAccountReady ? '✅ Yes' : '❌ No'}
+            </div>
+            <div className="ml-2">
+              • Smart Account Address:{' '}
+              {smartAccountAddress
+                ? `${smartAccountAddress.slice(0, 6)}...${smartAccountAddress.slice(-4)}`
+                : 'N/A'}
+            </div>
             <div className="ml-2">• Is Loading: {isSmartAccountLoading ? '🔄 Yes' : '❌ No'}</div>
-            <div className="ml-2">• Address Match: {wagmiAddress === smartAccountAddress ? '✅ Yes' : '❌ No'}</div>
-            
-            <div className="pt-2"><strong>Configuration:</strong></div>
-            <div className="ml-2">• Delegate Address: {envConfig.delegateAddress || 'Not configured'}</div>
+            <div className="ml-2">
+              • Address Match: {wagmiAddress === smartAccountAddress ? '✅ Yes' : '❌ No'}
+            </div>
+
+            <div className="pt-2">
+              <strong>Configuration:</strong>
+            </div>
+            <div className="ml-2">
+              • Delegate Address:{' '}
+              {envConfig.delegateAddress
+                ? `${envConfig.delegateAddress.slice(0, 6)}...${envConfig.delegateAddress.slice(-4)}`
+                : 'Not configured'}
+            </div>
+            <div className="ml-2">• Web3Auth Available: {web3Auth ? '✅ Yes' : '❌ No'}</div>
+            <div className="ml-2">• Public Client: {publicClient ? '✅ Yes' : '❌ No'}</div>
           </div>
         </details>
       </CardContent>
     </Card>
   );
-} 
+}

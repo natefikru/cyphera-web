@@ -1,37 +1,162 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Users2, Mail, MoreHorizontal } from 'lucide-react';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { CustomersPagination } from '@/components/customers/customers-pagination';
-import { DeleteCustomerButton } from '@/components/customers/delete-customer-button';
-import { EditCustomerButton } from '@/components/customers/edit-customer-button';
-import { CreateCustomerButton } from '@/components/customers/create-customer-button';
 import { useSearchParams } from 'next/navigation';
 import { useCustomers } from '@/lib/hooks/use-merchant-data';
 import { TableSkeleton } from '@/components/ui/loading-skeleton';
+import dynamic from 'next/dynamic';
+import { Suspense } from 'react';
+
+// Dynamically import lucide-react icons to reduce bundle size
+const Users2 = dynamic(() => import('lucide-react').then((mod) => ({ default: mod.Users2 })), {
+  loading: () => <div className="h-12 w-12 bg-muted animate-pulse rounded-full" />,
+  ssr: false,
+});
+
+const Mail = dynamic(() => import('lucide-react').then((mod) => ({ default: mod.Mail })), {
+  loading: () => <div className="h-3 w-3 bg-muted animate-pulse rounded-sm" />,
+  ssr: false,
+});
+
+const MoreHorizontal = dynamic(
+  () => import('lucide-react').then((mod) => ({ default: mod.MoreHorizontal })),
+  {
+    loading: () => <div className="h-4 w-4 bg-muted animate-pulse rounded-sm" />,
+    ssr: false,
+  }
+);
+
+// Dynamically import heavy components to reduce initial bundle size
+const Table = dynamic(
+  () => import('@/components/ui/table').then((mod) => ({ default: mod.Table })),
+  {
+    loading: () => <div className="h-64 bg-muted animate-pulse rounded-md" />,
+  }
+);
+
+const TableBody = dynamic(
+  () => import('@/components/ui/table').then((mod) => ({ default: mod.TableBody })),
+  {
+    loading: () => <tbody className="h-8 bg-muted animate-pulse rounded-md" />,
+  }
+);
+
+const TableCell = dynamic(
+  () => import('@/components/ui/table').then((mod) => ({ default: mod.TableCell })),
+  {
+    loading: () => <td className="h-8 bg-muted animate-pulse rounded-md" />,
+  }
+);
+
+const TableHead = dynamic(
+  () => import('@/components/ui/table').then((mod) => ({ default: mod.TableHead })),
+  {
+    loading: () => <th className="h-8 bg-muted animate-pulse rounded-md" />,
+  }
+);
+
+const TableHeader = dynamic(
+  () => import('@/components/ui/table').then((mod) => ({ default: mod.TableHeader })),
+  {
+    loading: () => <thead className="h-8 bg-muted animate-pulse rounded-md" />,
+  }
+);
+
+const TableRow = dynamic(
+  () => import('@/components/ui/table').then((mod) => ({ default: mod.TableRow })),
+  {
+    loading: () => <tr className="h-8 bg-muted animate-pulse rounded-md" />,
+  }
+);
+
+const DropdownMenu = dynamic(
+  () => import('@/components/ui/dropdown-menu').then((mod) => ({ default: mod.DropdownMenu })),
+  {
+    loading: () => <div className="h-8 w-8 bg-muted animate-pulse rounded-md" />,
+  }
+);
+
+const DropdownMenuContent = dynamic(
+  () =>
+    import('@/components/ui/dropdown-menu').then((mod) => ({ default: mod.DropdownMenuContent })),
+  {
+    loading: () => <div className="h-20 w-32 bg-muted animate-pulse rounded-md" />,
+  }
+);
+
+const DropdownMenuItem = dynamic(
+  () => import('@/components/ui/dropdown-menu').then((mod) => ({ default: mod.DropdownMenuItem })),
+  {
+    loading: () => <div className="h-8 bg-muted animate-pulse rounded-md" />,
+  }
+);
+
+const DropdownMenuTrigger = dynamic(
+  () =>
+    import('@/components/ui/dropdown-menu').then((mod) => ({ default: mod.DropdownMenuTrigger })),
+  {
+    loading: () => <div className="h-8 w-8 bg-muted animate-pulse rounded-md" />,
+  }
+);
+
+// Lazy load customer action components (heavy form components)
+const CreateCustomerButton = dynamic(
+  () =>
+    import('@/components/customers/create-customer-button').then((mod) => ({
+      default: mod.CreateCustomerButton,
+    })),
+  {
+    loading: () => <div className="h-10 w-32 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const EditCustomerButton = dynamic(
+  () =>
+    import('@/components/customers/edit-customer-button').then((mod) => ({
+      default: mod.EditCustomerButton,
+    })),
+  {
+    loading: () => <div className="h-8 w-16 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const DeleteCustomerButton = dynamic(
+  () =>
+    import('@/components/customers/delete-customer-button').then((mod) => ({
+      default: mod.DeleteCustomerButton,
+    })),
+  {
+    loading: () => <div className="h-8 w-16 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+// Lazy load pagination component (only shown when there are customers)
+const CustomersPagination = dynamic(
+  () =>
+    import('@/components/customers/customers-pagination').then((mod) => ({
+      default: mod.CustomersPagination,
+    })),
+  {
+    loading: () => <div className="h-16 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
 
 const ITEMS_PER_PAGE = 10;
 
 export default function MerchantCustomersPage() {
   const searchParams = useSearchParams();
   const currentPage = Number(searchParams.get('page')) || 1;
-  
-  const { data: customersData, isLoading: loading, error } = useCustomers(currentPage, ITEMS_PER_PAGE);
+
+  const {
+    data: customersData,
+    isLoading: loading,
+    error,
+  } = useCustomers(currentPage, ITEMS_PER_PAGE);
 
   if (loading) {
     return (
@@ -61,7 +186,9 @@ export default function MerchantCustomersPage() {
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
-        <CreateCustomerButton />
+        <Suspense fallback={<div className="h-10 w-32 bg-muted animate-pulse rounded-md" />}>
+          <CreateCustomerButton />
+        </Suspense>
       </div>
 
       <div className="flex items-center gap-4">
@@ -72,71 +199,93 @@ export default function MerchantCustomersPage() {
       </div>
 
       <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Customer</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead className="text-right">Revenue</TableHead>
-              <TableHead className="w-[50px]"></TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {customers.map((customer) => (
-              <TableRow key={customer.id}>
-                <TableCell>
-                  <div className="flex items-center gap-3">
-                    <div className="flex flex-col">
-                      <span className="font-medium">{customer.name}</span>
-                    </div>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <div className="flex flex-col text-sm">
-                    <span className="flex items-center gap-1">
-                      <Mail className="h-3 w-3" />
-                      {customer.email}
-                    </span>
-                  </div>
-                </TableCell>
-                <TableCell className="text-right">
-                  <span className="text-sm text-muted-foreground">$0.00</span>
-                </TableCell>
-                <TableCell>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="h-8 w-8">
-                        <MoreHorizontal className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem>View Details</DropdownMenuItem>
-                      <EditCustomerButton customer={customer} />
-                      <DeleteCustomerButton customerId={customer.id} />
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableCell>
+        <Suspense fallback={<div className="h-64 bg-muted animate-pulse rounded-md" />}>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Customer</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead className="text-right">Revenue</TableHead>
+                <TableHead className="w-[50px]"></TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {customers.map((customer) => (
+                <TableRow key={customer.id}>
+                  <TableCell>
+                    <div className="flex items-center gap-3">
+                      <div className="flex flex-col">
+                        <span className="font-medium">{customer.name}</span>
+                      </div>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex flex-col text-sm">
+                      <span className="flex items-center gap-1">
+                        <Suspense
+                          fallback={<div className="h-3 w-3 bg-muted animate-pulse rounded-sm" />}
+                        >
+                          <Mail className="h-3 w-3" />
+                        </Suspense>
+                        {customer.email}
+                      </span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <span className="text-sm text-muted-foreground">$0.00</span>
+                  </TableCell>
+                  <TableCell>
+                    <Suspense
+                      fallback={<div className="h-8 w-8 bg-muted animate-pulse rounded-md" />}
+                    >
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-8 w-8">
+                            <Suspense
+                              fallback={
+                                <div className="h-4 w-4 bg-muted animate-pulse rounded-sm" />
+                              }
+                            >
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Suspense>
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem>View Details</DropdownMenuItem>
+                          <EditCustomerButton customer={customer} />
+                          <DeleteCustomerButton customerId={customer.id} />
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </Suspense>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Suspense>
       </div>
 
       {customers.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-12 border rounded-lg bg-white dark:bg-neutral-900">
-          <Users2 className="h-12 w-12 text-muted-foreground mb-4" />
+          <Suspense fallback={<div className="h-12 w-12 bg-muted animate-pulse rounded-full" />}>
+            <Users2 className="h-12 w-12 text-muted-foreground mb-4" />
+          </Suspense>
           <p className="text-muted-foreground text-center mb-4">
             No customers found. Add your first customer to get started.
           </p>
-          <CreateCustomerButton />
+          <Suspense fallback={<div className="h-10 w-32 bg-muted animate-pulse rounded-md" />}>
+            <CreateCustomerButton />
+          </Suspense>
         </div>
       ) : (
         customersData && (
           <div className="space-y-4">
-            <CustomersPagination pageData={customersData} />
+            <Suspense fallback={<div className="h-16 bg-muted animate-pulse rounded-md" />}>
+              <CustomersPagination pageData={customersData} />
+            </Suspense>
           </div>
         )
       )}
     </div>
   );
-} 
+}

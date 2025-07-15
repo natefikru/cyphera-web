@@ -7,7 +7,43 @@ const withBundleAnalyzer = require('@next/bundle-analyzer')({
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: {
-    unoptimized: true,
+    // Enable image optimization for better performance
+    unoptimized: false,
+    // Support modern image formats
+    formats: ['image/avif', 'image/webp'],
+    // Set cache TTL for images (1 year)
+    minimumCacheTTL: 60 * 60 * 24 * 365,
+    // Optimize image sizes
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
+    imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
+    // Configure remote image domains for profile images
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'lh3.googleusercontent.com',
+        pathname: '/a/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'avatars.githubusercontent.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'cdn.auth0.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'graph.facebook.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'pbs.twimg.com',
+        pathname: '/**',
+      },
+    ],
   },
   typescript: {
     ignoreBuildErrors: false,
@@ -21,10 +57,26 @@ const nextConfig = {
 
   // Optimize bundle splitting
   experimental: {
-    optimizePackageImports: ['lucide-react', '@radix-ui/react-icons', 'date-fns'],
+    optimizePackageImports: [
+      'lucide-react',
+      '@radix-ui/react-icons',
+      'date-fns',
+      '@web3auth/modal',
+      '@web3auth/base',
+      '@web3auth/ethereum-provider',
+      '@web3auth/account-abstraction-provider',
+      '@web3auth/metamask-adapter',
+      '@web3auth/wallet-connect-v2-adapter',
+      '@tanstack/react-query',
+      'react-hook-form',
+      'zod',
+      'framer-motion',
+      'wagmi',
+      'viem',
+    ],
   },
 
-  // Add headers to fix Web3Auth popup issues
+  // Add headers to fix Web3Auth popup issues and improve caching
   async headers() {
     return [
       {
@@ -37,6 +89,26 @@ const nextConfig = {
           {
             key: 'Cross-Origin-Embedder-Policy',
             value: 'unsafe-none',
+          },
+        ],
+      },
+      // Cache static assets aggressively
+      {
+        source: '/images/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
+          },
+        ],
+      },
+      // Cache icons specifically
+      {
+        source: '/(favicon.ico|icon.ico|icon.png|icon.svg)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
           },
         ],
       },
@@ -84,23 +156,61 @@ const nextConfig = {
         splitChunks: {
           chunks: 'all',
           cacheGroups: {
+            // Core React and Next.js
+            framework: {
+              test: /[\\/]node_modules[\\/](react|react-dom|next)[\\/]/,
+              name: 'framework',
+              chunks: 'all',
+              priority: 40,
+              enforce: true,
+            },
+            // Web3Auth packages
+            web3auth: {
+              test: /[\\/]node_modules[\\/]@web3auth[\\/]/,
+              name: 'web3auth',
+              chunks: 'all',
+              priority: 30,
+              enforce: true,
+            },
+            // Blockchain packages
+            blockchain: {
+              test: /[\\/]node_modules[\\/](wagmi|viem|permissionless)[\\/]/,
+              name: 'blockchain',
+              chunks: 'all',
+              priority: 25,
+              enforce: true,
+            },
+            // UI components
+            radix: {
+              test: /[\\/]node_modules[\\/]@radix-ui[\\/]/,
+              name: 'radix-ui',
+              chunks: 'all',
+              priority: 20,
+              enforce: true,
+            },
+            // Form and validation
+            forms: {
+              test: /[\\/]node_modules[\\/](react-hook-form|zod|@hookform)[\\/]/,
+              name: 'forms',
+              chunks: 'all',
+              priority: 18,
+              enforce: true,
+            },
+            // Animation libraries
+            animations: {
+              test: /[\\/]node_modules[\\/](framer-motion|lucide-react)[\\/]/,
+              name: 'animations',
+              chunks: 'all',
+              priority: 15,
+              enforce: true,
+            },
+            // Other vendor packages
             vendor: {
               test: /[\\/]node_modules[\\/]/,
               name: 'vendors',
               chunks: 'all',
               priority: 10,
-            },
-            web3auth: {
-              test: /[\\/]node_modules[\\/]@web3auth/,
-              name: 'web3auth',
-              chunks: 'all',
-              priority: 20,
-            },
-            radix: {
-              test: /[\\/]node_modules[\\/]@radix-ui/,
-              name: 'radix',
-              chunks: 'all',
-              priority: 15,
+              enforce: true,
             },
           },
         },

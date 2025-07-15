@@ -2,14 +2,7 @@
 
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import {
-  CreditCard,
-  Wallet,
-  LogOut,
-  User,
-  Settings,
-  ShoppingBag,
-} from 'lucide-react';
+import { CreditCard, Wallet, LogOut, User, Settings, ShoppingBag } from 'lucide-react';
 import Link from 'next/link';
 import { Sidebar, SidebarBody, SidebarLink } from '@/components/ui/sidebar';
 import Image from 'next/image';
@@ -37,7 +30,7 @@ function useSafeCustomerWeb3AuthUser() {
 
 export function CustomerSidebar() {
   const [open, setOpen] = useState(false);
-  
+
   // Safe Web3Auth hooks
   const disconnect = useSafeCustomerWeb3AuthDisconnect();
   const { userInfo, isConnected } = useSafeCustomerWeb3AuthUser();
@@ -46,14 +39,14 @@ export function CustomerSidebar() {
     try {
       console.log('🔄 Starting customer logout process...');
       setCustomerLogoutFlag();
-      
+
       // 1. Call logout endpoint to clear server-side session
       await fetch('/api/auth/customer/logout', {
         method: 'POST',
         credentials: 'include',
       });
       console.log('✅ Server session cleared');
-      
+
       // 2. Disconnect from Web3Auth
       try {
         await disconnect();
@@ -61,7 +54,7 @@ export function CustomerSidebar() {
       } catch (web3AuthError) {
         console.warn('⚠️ Web3Auth disconnect failed (may already be disconnected):', web3AuthError);
       }
-      
+
       // 3. Clear any relevant local storage items
       if (typeof window !== 'undefined') {
         // Clear Web3Auth related items
@@ -70,8 +63,8 @@ export function CustomerSidebar() {
           'openlogin_store',
           'Web3Auth-cachedAdapter',
         ];
-        
-        keysToRemove.forEach(key => {
+
+        keysToRemove.forEach((key) => {
           try {
             localStorage.removeItem(key);
             sessionStorage.removeItem(key);
@@ -79,24 +72,25 @@ export function CustomerSidebar() {
             console.warn(`⚠️ Could not clear ${key}:`, storageError);
           }
         });
-        
+
         // Clear any cookies by setting them to expire
-        document.cookie = 'cyphera-customer-session=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+        document.cookie =
+          'cyphera-customer-session=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
         document.cookie = 'cyphera-session=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-        
+
         console.log('✅ Local storage and cookies cleared');
       }
-      
+
       // 4. Force a small delay to ensure cleanup completes
-      await new Promise(resolve => setTimeout(resolve, 500));
-      
-      // 5. Redirect to customer signin page
+      await new Promise((resolve) => setTimeout(resolve, 500));
+
+      // 5. Redirect to lightweight customer signin page
       window.location.href = '/customers/signin';
-      
+
       console.log('✅ Customer logged out successfully');
     } catch (error) {
       console.error('❌ Customer logout failed:', error);
-      // Even if logout fails, redirect to customer signin to clear the UI state
+      // Even if logout fails, redirect to lightweight customer signin to clear the UI state
       window.location.href = '/customers/signin';
     }
   };
@@ -105,9 +99,7 @@ export function CustomerSidebar() {
     {
       label: 'Dashboard',
       href: '/customers/dashboard',
-      icon: (
-        <User className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />
-      ),
+      icon: <User className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />,
     },
     {
       label: 'Marketplace',
@@ -119,32 +111,24 @@ export function CustomerSidebar() {
     {
       label: 'Subscriptions',
       href: '/customers/subscriptions',
-      icon: (
-        <CreditCard className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />
-      ),
+      icon: <CreditCard className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />,
     },
     {
       label: 'My Wallet',
       href: '/customers/wallet',
-      icon: (
-        <Wallet className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />
-      ),
+      icon: <Wallet className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />,
     },
     {
       label: 'Settings',
       href: '/customers/settings',
-      icon: (
-        <Settings className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />
-      ),
+      icon: <Settings className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />,
     },
   ];
 
   const logoutLink = {
     label: 'Logout',
     href: '#',
-    icon: (
-      <LogOut className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />
-    ),
+    icon: <LogOut className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />,
     onClick: handleLogout,
   };
 
@@ -167,7 +151,9 @@ export function CustomerSidebar() {
             <div className="flex flex-col gap-2">
               {/* Customer Profile Section */}
               <div className="pt-4 border-t border-neutral-200 dark:border-neutral-700">
-                <div className={`flex items-center py-3 ${open ? 'gap-3 px-2' : 'justify-center px-0'}`}>
+                <div
+                  className={`flex items-center py-3 ${open ? 'gap-3 px-2' : 'justify-center px-0'}`}
+                >
                   <div className="relative h-10 w-10 flex-shrink-0">
                     {userInfo.profileImage ? (
                       <Image
@@ -177,12 +163,21 @@ export function CustomerSidebar() {
                         height={40}
                         alt="Customer Avatar"
                         style={{ width: '40px', height: '40px' }}
+                        onError={(e) => {
+                          // Hide the image and show fallback if it fails to load
+                          e.currentTarget.style.display = 'none';
+                          const fallback = e.currentTarget.nextElementSibling as HTMLElement;
+                          if (fallback) fallback.style.display = 'flex';
+                        }}
                       />
-                    ) : (
-                      <div className="h-10 w-10 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center border-2 border-neutral-200 dark:border-neutral-700">
-                        <User className="h-5 w-5 text-neutral-600 dark:text-neutral-400" />
-                      </div>
-                    )}
+                    ) : null}
+                    {/* Fallback avatar - always present but hidden unless image fails */}
+                    <div
+                      className="h-10 w-10 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center border-2 border-neutral-200 dark:border-neutral-700"
+                      style={{ display: userInfo.profileImage ? 'none' : 'flex' }}
+                    >
+                      <User className="h-5 w-5 text-neutral-600 dark:text-neutral-400" />
+                    </div>
                   </div>
                   {open && (
                     <div className="flex flex-col overflow-hidden min-w-0 flex-1">
@@ -196,7 +191,7 @@ export function CustomerSidebar() {
                   )}
                 </div>
               </div>
-              
+
               {/* Logout Link */}
               <div className="pb-2">
                 <SidebarLink link={logoutLink} />
@@ -236,4 +231,4 @@ export const LogoIcon = () => {
       <div className="h-5 w-6 bg-black dark:bg-white rounded-br-lg rounded-tr-sm rounded-tl-lg rounded-bl-sm flex-shrink-0" />
     </Link>
   );
-}; 
+};

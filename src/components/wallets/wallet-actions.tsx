@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, Suspense } from 'react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,11 +10,51 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
-import { Plus, CircleIcon, WalletIcon } from 'lucide-react';
-import { AddWalletDialog } from './connect-wallet-dialog';
-import { CreateCircleWalletDialog } from './create-circle-wallet-dialog';
 import { useRouter } from 'next/navigation';
 import type { NetworkWithTokensResponse } from '@/types/network';
+import dynamic from 'next/dynamic';
+
+// Dynamically import heavy dialog components
+const AddWalletDialog = dynamic(
+  () => import('./connect-wallet-dialog').then((mod) => ({ default: mod.AddWalletDialog })),
+  {
+    loading: () => null,
+    ssr: false,
+  }
+);
+
+const CreateCircleWalletDialog = dynamic(
+  () =>
+    import('./create-circle-wallet-dialog').then((mod) => ({
+      default: mod.CreateCircleWalletDialog,
+    })),
+  {
+    loading: () => null,
+    ssr: false,
+  }
+);
+
+// Dynamically import lucide icons
+const Plus = dynamic(() => import('lucide-react').then((mod) => ({ default: mod.Plus })), {
+  loading: () => <div className="h-4 w-4 bg-muted animate-pulse rounded" />,
+  ssr: false,
+});
+
+const CircleIcon = dynamic(
+  () => import('lucide-react').then((mod) => ({ default: mod.CircleIcon })),
+  {
+    loading: () => <div className="h-4 w-4 bg-muted animate-pulse rounded" />,
+    ssr: false,
+  }
+);
+
+const WalletIcon = dynamic(
+  () => import('lucide-react').then((mod) => ({ default: mod.WalletIcon })),
+  {
+    loading: () => <div className="h-4 w-4 bg-muted animate-pulse rounded" />,
+    ssr: false,
+  }
+);
 
 // Define props interface
 interface WalletActionsProps {
@@ -52,7 +92,9 @@ export function WalletActions({ networks }: WalletActionsProps) {
       <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="icon">
-            <Plus className="h-4 w-4" />
+            <Suspense fallback={<div className="h-4 w-4 bg-muted animate-pulse rounded" />}>
+              <Plus className="h-4 w-4" />
+            </Suspense>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -65,7 +107,9 @@ export function WalletActions({ networks }: WalletActionsProps) {
             }}
             className="flex items-center cursor-pointer"
           >
-            <WalletIcon className="mr-2 h-4 w-4" />
+            <Suspense fallback={<div className="mr-2 h-4 w-4 bg-muted animate-pulse rounded" />}>
+              <WalletIcon className="mr-2 h-4 w-4" />
+            </Suspense>
             Add Existing Wallet
           </DropdownMenuItem>
           <DropdownMenuItem
@@ -75,26 +119,36 @@ export function WalletActions({ networks }: WalletActionsProps) {
             }}
             className="flex items-center cursor-pointer"
           >
-            <CircleIcon className="mr-2 h-4 w-4" />
+            <Suspense fallback={<div className="mr-2 h-4 w-4 bg-muted animate-pulse rounded" />}>
+              <CircleIcon className="mr-2 h-4 w-4" />
+            </Suspense>
             Create Circle Wallet
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {/* Dialogs */}
-      <AddWalletDialog
-        isOpen={showConnectWallet}
-        onOpenChange={setShowConnectWallet}
-        onWalletCreated={handleWalletCreated}
-        networks={networks}
-      />
+      {/* Dialogs - Only loaded when needed */}
+      {showConnectWallet && (
+        <Suspense fallback={null}>
+          <AddWalletDialog
+            isOpen={showConnectWallet}
+            onOpenChange={setShowConnectWallet}
+            onWalletCreated={handleWalletCreated}
+            networks={networks}
+          />
+        </Suspense>
+      )}
 
-      <CreateCircleWalletDialog
-        isOpen={showCreateCircle}
-        onOpenChange={setShowCreateCircle}
-        onWalletCreated={handleWalletCreated}
-        networks={circleCompatibleNetworks}
-      />
+      {showCreateCircle && (
+        <Suspense fallback={null}>
+          <CreateCircleWalletDialog
+            isOpen={showCreateCircle}
+            onOpenChange={setShowCreateCircle}
+            onWalletCreated={handleWalletCreated}
+            networks={circleCompatibleNetworks}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

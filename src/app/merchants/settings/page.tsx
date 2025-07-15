@@ -1,9 +1,34 @@
 'use client';
 
-import { PageHeader } from '@/components/page-header';
-import { PageContainer } from '@/components/page-container';
-import { SettingsForm } from '@/components/settings/settings-form';
 import type { CypheraUser } from '@/lib/auth/session';
+import { Suspense } from 'react';
+import dynamic from 'next/dynamic';
+
+// Dynamically import components to reduce initial bundle size
+const PageHeader = dynamic(
+  () => import('@/components/page-header').then((mod) => ({ default: mod.PageHeader })),
+  {
+    loading: () => <div className="h-12 w-full bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const PageContainer = dynamic(
+  () => import('@/components/page-container').then((mod) => ({ default: mod.PageContainer })),
+  {
+    loading: () => <div className="h-screen w-full bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const SettingsForm = dynamic(
+  () =>
+    import('@/components/settings/settings-form').then((mod) => ({ default: mod.SettingsForm })),
+  {
+    loading: () => <div className="h-64 w-full bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
 
 /**
  * Settings page component
@@ -24,9 +49,18 @@ export default function SettingsPage() {
   };
 
   return (
-    <PageContainer>
-      <PageHeader title="Settings" description="Manage your account settings and preferences." />
-      <SettingsForm user={cypheraUser} />
-    </PageContainer>
+    <Suspense fallback={<div className="h-screen w-full bg-muted animate-pulse rounded-md" />}>
+      <PageContainer>
+        <Suspense fallback={<div className="h-12 w-full bg-muted animate-pulse rounded-md" />}>
+          <PageHeader
+            title="Settings"
+            description="Manage your account settings and preferences."
+          />
+        </Suspense>
+        <Suspense fallback={<div className="h-64 w-full bg-muted animate-pulse rounded-md" />}>
+          <SettingsForm user={cypheraUser} />
+        </Suspense>
+      </PageContainer>
+    </Suspense>
   );
 }

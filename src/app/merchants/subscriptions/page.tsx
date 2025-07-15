@@ -1,28 +1,128 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Calendar, MoreHorizontal } from 'lucide-react';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { format } from 'date-fns';
-import { Badge } from '@/components/ui/badge';
-import { SubscriptionsPagination } from '@/components/subscriptions/subscriptions-pagination';
 import { useSearchParams } from 'next/navigation';
 import { useSubscriptions } from '@/lib/hooks/use-merchant-data';
-import { TableSkeleton } from '@/components/ui/loading-skeleton';
+import { Suspense } from 'react';
+import dynamic from 'next/dynamic';
+
+// Dynamically import lucide-react icons
+const Calendar = dynamic(() => import('lucide-react').then((mod) => ({ default: mod.Calendar })), {
+  loading: () => <div className="h-4 w-4 bg-muted animate-pulse rounded-sm" />,
+  ssr: false,
+});
+
+const MoreHorizontal = dynamic(
+  () => import('lucide-react').then((mod) => ({ default: mod.MoreHorizontal })),
+  {
+    loading: () => <div className="h-4 w-4 bg-muted animate-pulse rounded-sm" />,
+    ssr: false,
+  }
+);
+
+// Dynamically import heavy table components to reduce initial bundle size
+const Table = dynamic(
+  () => import('@/components/ui/table').then((mod) => ({ default: mod.Table })),
+  {
+    loading: () => <div className="h-64 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const TableBody = dynamic(
+  () => import('@/components/ui/table').then((mod) => ({ default: mod.TableBody })),
+  {
+    loading: () => <tbody className="h-8 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const TableCell = dynamic(
+  () => import('@/components/ui/table').then((mod) => ({ default: mod.TableCell })),
+  {
+    loading: () => <td className="h-8 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const TableHead = dynamic(
+  () => import('@/components/ui/table').then((mod) => ({ default: mod.TableHead })),
+  {
+    loading: () => <th className="h-8 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const TableHeader = dynamic(
+  () => import('@/components/ui/table').then((mod) => ({ default: mod.TableHeader })),
+  {
+    loading: () => <thead className="h-8 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const TableRow = dynamic(
+  () => import('@/components/ui/table').then((mod) => ({ default: mod.TableRow })),
+  {
+    loading: () => <tr className="h-8 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const DropdownMenu = dynamic(
+  () => import('@/components/ui/dropdown-menu').then((mod) => ({ default: mod.DropdownMenu })),
+  {
+    loading: () => <div className="h-8 w-8 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const DropdownMenuContent = dynamic(
+  () =>
+    import('@/components/ui/dropdown-menu').then((mod) => ({ default: mod.DropdownMenuContent })),
+  {
+    loading: () => <div className="h-20 w-32 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const DropdownMenuItem = dynamic(
+  () => import('@/components/ui/dropdown-menu').then((mod) => ({ default: mod.DropdownMenuItem })),
+  {
+    loading: () => <div className="h-8 w-full bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const DropdownMenuTrigger = dynamic(
+  () =>
+    import('@/components/ui/dropdown-menu').then((mod) => ({ default: mod.DropdownMenuTrigger })),
+  {
+    loading: () => <div className="h-8 w-8 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const Badge = dynamic(
+  () => import('@/components/ui/badge').then((mod) => ({ default: mod.Badge })),
+  {
+    loading: () => <div className="h-5 w-12 bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
+
+const SubscriptionsPagination = dynamic(
+  () =>
+    import('@/components/subscriptions/subscriptions-pagination').then((mod) => ({
+      default: mod.SubscriptionsPagination,
+    })),
+  {
+    loading: () => <div className="h-10 w-full bg-muted animate-pulse rounded-md" />,
+    ssr: false,
+  }
+);
 
 const ITEMS_PER_PAGE = 10;
 
@@ -48,7 +148,22 @@ export default function SubscriptionsPage() {
       case 'expired':
         return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100';
       default:
-        return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100';
+        return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100';
+    }
+  }
+
+  function formatSubscriptionStatus(status: string) {
+    switch (status) {
+      case 'active':
+        return 'Active';
+      case 'canceled':
+        return 'Canceled';
+      case 'past_due':
+        return 'Past Due';
+      case 'expired':
+        return 'Expired';
+      default:
+        return status;
     }
   }
 
@@ -56,25 +171,24 @@ export default function SubscriptionsPage() {
     return (
       <div className="space-y-6">
         <div className="flex justify-between items-center">
-          <div className="h-10 w-32 bg-muted animate-pulse rounded-md" />
+          <div className="flex items-center gap-2">
+            <div className="h-4 w-4 bg-muted animate-pulse rounded-sm" />
+            <div className="h-8 w-32 bg-muted animate-pulse rounded-md" />
+          </div>
+          <div className="flex items-center gap-4">
+            <div className="h-10 w-64 bg-muted animate-pulse rounded-md" />
+            <div className="h-10 w-16 bg-muted animate-pulse rounded-md" />
+          </div>
         </div>
-        <div className="flex items-center gap-4">
-          <div className="h-10 w-64 bg-muted animate-pulse rounded-md" />
-          <div className="h-10 w-20 bg-muted animate-pulse rounded-md" />
-        </div>
-        <TableSkeleton rows={ITEMS_PER_PAGE} />
+        <div className="h-64 bg-muted animate-pulse rounded-md" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="flex h-[200px] items-center justify-center">
-        <div className="text-center">
-          <p className="text-muted-foreground">
-            Error loading subscriptions: {error instanceof Error ? error.message : 'Unknown error'}
-          </p>
-        </div>
+      <div className="flex items-center justify-center py-8">
+        <div className="text-red-500">Error: {error.message}</div>
       </div>
     );
   }
@@ -87,93 +201,122 @@ export default function SubscriptionsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <div className="flex-1">
-          <Input placeholder="Search subscriptions..." className="max-w-sm" />
+      <div className="flex justify-between items-center">
+        <div className="flex items-center gap-2">
+          <Suspense fallback={<div className="h-4 w-4 bg-muted animate-pulse rounded-sm" />}>
+            <Calendar className="h-4 w-4" />
+          </Suspense>
+          <h1 className="text-2xl font-bold">Subscriptions</h1>
         </div>
-        <Button variant="outline">Filter</Button>
+        <div className="flex items-center gap-4">
+          <Input placeholder="Search subscriptions..." className="max-w-sm" />
+          <Button variant="outline">Filter</Button>
+        </div>
       </div>
 
       <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Status</TableHead>
-              <TableHead>Customer</TableHead>
-              <TableHead>Product</TableHead>
-              <TableHead>Period</TableHead>
-              <TableHead className="text-right">Amount</TableHead>
-              <TableHead className="w-[50px]"></TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {subscriptions.map((subscription) => (
-              <TableRow key={subscription.id}>
-                <TableCell>
-                  <Badge className={getStatusColor(subscription.status)}>
-                    {subscription.status.charAt(0).toUpperCase() + subscription.status.slice(1)}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  <div className="flex flex-col">
-                    <span className="font-medium">{subscription.customer_name || 'Unknown'}</span>
-                    <span className="text-sm text-muted-foreground">
-                      {subscription.customer_email || 'No email'}
-                    </span>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <div className="flex flex-col">
-                    <span className="font-medium">{subscription.product.name}</span>
-                    <span className="text-sm text-muted-foreground">
-                      {subscription.product_token.token_symbol} on{' '}
-                      {subscription.product_token.network_name}
-                    </span>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <div className="flex flex-col">
-                    <div className="flex items-center gap-1">
-                      <Calendar className="h-3 w-3" />
-                      <span className="text-sm">
-                        {format(new Date(subscription.current_period_start), 'MMM d, yyyy')}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <span className="text-sm text-muted-foreground">
-                        to {format(new Date(subscription.current_period_end), 'MMM d, yyyy')}
-                      </span>
-                    </div>
-                  </div>
-                </TableCell>
-                <TableCell className="text-right font-medium">
-                  ${(subscription.price.unit_amount_in_pennies / 100).toFixed(2)}
-                </TableCell>
-                <TableCell>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="h-8 w-8">
-                        <MoreHorizontal className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem>View Details</DropdownMenuItem>
-                      <DropdownMenuItem>Cancel Subscription</DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableCell>
+        <Suspense fallback={<div className="h-64 bg-muted animate-pulse rounded-md" />}>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Customer</TableHead>
+                <TableHead>Product</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Amount</TableHead>
+                <TableHead>Current Period</TableHead>
+                <TableHead className="w-[50px]"></TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {subscriptions.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center py-8">
+                    <div className="text-muted-foreground">No subscriptions found</div>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                subscriptions.map((subscription) => (
+                  <TableRow key={subscription.id}>
+                    <TableCell>
+                      <div className="flex flex-col">
+                        <span className="font-medium">
+                          {subscription.customer_name || 'Unknown'}
+                        </span>
+                        <span className="text-sm text-muted-foreground">
+                          {subscription.customer_email || 'No email'}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col">
+                        <span className="font-medium">{subscription.product.name}</span>
+                        <span className="text-sm text-muted-foreground">
+                          {subscription.product_token.token_symbol} on{' '}
+                          {subscription.product_token.network_name}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Suspense
+                        fallback={<div className="h-5 w-12 bg-muted animate-pulse rounded-md" />}
+                      >
+                        <Badge className={getStatusColor(subscription.status)}>
+                          {formatSubscriptionStatus(subscription.status)}
+                        </Badge>
+                      </Suspense>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col">
+                        <span className="font-medium">
+                          ${(subscription.price.unit_amount_in_pennies / 100).toFixed(2)}
+                        </span>
+                        <span className="text-sm text-muted-foreground">
+                          {subscription.price.currency?.toUpperCase() || 'USD'}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col text-sm">
+                        <span>
+                          {subscription.current_period_start
+                            ? format(new Date(subscription.current_period_start), 'MMM dd, yyyy')
+                            : 'N/A'}
+                        </span>
+                        <span className="text-muted-foreground">
+                          to{' '}
+                          {subscription.current_period_end
+                            ? format(new Date(subscription.current_period_end), 'MMM dd, yyyy')
+                            : 'N/A'}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Suspense
+                        fallback={<div className="h-8 w-8 bg-muted animate-pulse rounded-md" />}
+                      >
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" className="h-8 w-8 p-0">
+                              <span className="sr-only">Open menu</span>
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem>View Details</DropdownMenuItem>
+                            <DropdownMenuItem>Cancel Subscription</DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </Suspense>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </Suspense>
       </div>
 
-      <div className="flex items-center justify-between">
-        <div className="text-sm text-muted-foreground">
-          {total > 0
-            ? `Showing ${startItem} to ${endItem} of ${total} subscriptions`
-            : 'No subscriptions found'}
-        </div>
+      <Suspense fallback={<div className="h-10 w-full bg-muted animate-pulse rounded-md" />}>
         <SubscriptionsPagination
           currentPage={currentPage}
           hasMore={hasMore}
@@ -181,7 +324,7 @@ export default function SubscriptionsPage() {
           endItem={endItem}
           total={total}
         />
-      </div>
+      </Suspense>
     </div>
   );
 }

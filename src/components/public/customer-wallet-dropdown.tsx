@@ -1,8 +1,14 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { useWeb3Auth, useWeb3AuthUser, useWalletUI } from '@web3auth/modal/react';
+import {
+  useWeb3Auth,
+  useWeb3AuthUser,
+  useWalletUI,
+  useWeb3AuthDisconnect,
+} from '@web3auth/modal/react';
 import { useAccount } from 'wagmi';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,18 +19,18 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { 
-  Wallet, 
-  Copy, 
-  ExternalLink, 
-  Settings, 
+import {
+  Wallet,
+  Copy,
+  ExternalLink,
+  Settings,
   LogOut,
   CheckCircle,
   Circle,
   Eye,
   Send,
   History,
-  Building2
+  Building2,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { formatAddress } from '@/lib/utils/circle';
@@ -38,6 +44,7 @@ interface CustomerWalletDropdownProps {
 export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdownProps) {
   const router = useRouter();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [web3AuthAddress, setWeb3AuthAddress] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [hasAttemptedFetch, setHasAttemptedFetch] = useState(false);
@@ -47,6 +54,7 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
   const { web3Auth, isConnected } = useWeb3Auth();
   const { userInfo } = useWeb3AuthUser();
   const { showWalletUI, loading: walletUILoading } = useWalletUI();
+  const { disconnect } = useWeb3AuthDisconnect();
 
   // Wagmi hook for account info
   const { address: wagmiAddress } = useAccount();
@@ -61,8 +69,8 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
     if (walletAddress) {
       navigator.clipboard.writeText(walletAddress);
       toast({
-        title: "Address Copied",
-        description: "Wallet address copied to clipboard",
+        title: 'Address Copied',
+        description: 'Wallet address copied to clipboard',
       });
     }
   }, [walletAddress, toast]);
@@ -82,9 +90,9 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
     } catch (error) {
       console.error('❌ Error opening wallet UI:', error);
       toast({
-        title: "Error",
-        description: "Failed to open wallet details. Please try again.",
-        variant: "destructive",
+        title: 'Error',
+        description: 'Failed to open wallet details. Please try again.',
+        variant: 'destructive',
       });
     }
   }, [showWalletUI, toast]);
@@ -92,9 +100,9 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
   const handleSwitchToMerchant = useCallback(async () => {
     if (!isConnected || !walletAddress) {
       toast({
-        title: "Connection Required",
-        description: "Please connect your wallet first",
-        variant: "destructive",
+        title: 'Connection Required',
+        description: 'Please connect your wallet first',
+        variant: 'destructive',
       });
       return;
     }
@@ -127,7 +135,7 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
 
       if (signinResponse.ok) {
         const data = await signinResponse.json();
-        
+
         // Check if merchant needs onboarding
         if (!data.user.finished_onboarding) {
           router.push('/merchants/onboarding');
@@ -141,9 +149,9 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
     } catch (error) {
       console.error('❌ Error switching to merchant:', error);
       toast({
-        title: "Switch Failed",
-        description: "Failed to switch to merchant mode. Please try again.",
-        variant: "destructive",
+        title: 'Switch Failed',
+        description: 'Failed to switch to merchant mode. Please try again.',
+        variant: 'destructive',
       });
     } finally {
       setIsSwitchingRole(false);
@@ -152,29 +160,101 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
 
   const handleLogout = useCallback(async () => {
     try {
-      // Call customer logout endpoint
+      console.log('🔄 Starting comprehensive customer logout process...');
+
+      // 1. Set logout flag to prevent auto-signin
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem('web3auth-customer-logout', 'true');
+      }
+
+      // 2. Call logout endpoint to clear server-side session
       await fetch('/api/auth/customer/logout', {
         method: 'POST',
         credentials: 'include',
       });
-      
-      // Redirect to home page
-      window.location.href = '/';
+      console.log('✅ Server session cleared');
+
+      // 3. Clear React Query cache
+      await queryClient.clear();
+      console.log('✅ React Query cache cleared');
+
+      // 4. Clear API cache (call endpoint to clear server-side cache)
+      try {
+        await fetch('/api/cache/clear', {
+          method: 'POST',
+          credentials: 'include',
+        });
+        console.log('✅ API cache cleared');
+      } catch (apiCacheError) {
+        console.warn('⚠️ API cache clear failed (endpoint may not exist):', apiCacheError);
+      }
+
+      // 5. Disconnect from Web3Auth
+      try {
+        await disconnect();
+        console.log('✅ Web3Auth disconnected');
+      } catch (web3AuthError) {
+        console.warn('⚠️ Web3Auth disconnect failed (may already be disconnected):', web3AuthError);
+      }
+
+      // 6. Clear local storage and session storage
+      if (typeof window !== 'undefined') {
+        // Clear Web3Auth related items
+        const keysToRemove = [
+          'web3auth-customer-logout',
+          'openlogin_store',
+          'Web3Auth-cachedAdapter',
+          'web3auth_token',
+          'web3auth_session',
+        ];
+
+        keysToRemove.forEach((key) => {
+          try {
+            localStorage.removeItem(key);
+            sessionStorage.removeItem(key);
+          } catch (storageError) {
+            console.warn(`⚠️ Could not clear ${key}:`, storageError);
+          }
+        });
+
+        // Clear any authentication cookies by setting them to expire
+        document.cookie =
+          'cyphera-customer-session=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+        document.cookie = 'cyphera-session=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+
+        console.log('✅ Local storage and cookies cleared');
+      }
+
+      // 7. Clear component state
+      setWeb3AuthAddress(null);
+      setHasAttemptedFetch(false);
+      setIsSwitchingRole(false);
+
+      // 8. Force a small delay to ensure cleanup completes
+      await new Promise((resolve) => setTimeout(resolve, 500));
+
+      // 9. Redirect to signin page (force full page reload to clear all state)
+      console.log('🔄 Redirecting to signin page...');
+      window.location.href = '/customers/signin';
+
+      console.log('✅ Customer logged out successfully');
     } catch (error) {
-      console.error('❌ Logout failed:', error);
+      console.error('❌ Customer logout failed:', error);
       toast({
-        title: "Logout Failed",
-        description: "Please try again",
-        variant: "destructive",
+        title: 'Logout Failed',
+        description: 'Please try again',
+        variant: 'destructive',
       });
+      // Even if logout fails, redirect to signin page to clear the UI state
+      window.location.href = '/customers/signin';
     }
-  }, [toast]);
+  }, [disconnect, queryClient, toast]);
 
   // Optimized wallet address fetching with debouncing and race condition prevention
   useEffect(() => {
     // Prevent multiple simultaneous fetch attempts
     if (hasAttemptedFetch) return;
-    
+
     async function getWeb3AuthAddress() {
       if (!isConnected || !web3Auth?.provider) {
         setWeb3AuthAddress(null);
@@ -184,14 +264,14 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
 
       try {
         setHasAttemptedFetch(true);
-        
+
         // Add small delay to prevent race conditions
-        await new Promise(resolve => setTimeout(resolve, 50));
-        
-        const accounts = await web3Auth.provider.request({
-          method: "eth_accounts",
-        }) as string[];
-        
+        await new Promise((resolve) => setTimeout(resolve, 50));
+
+        const accounts = (await web3Auth.provider.request({
+          method: 'eth_accounts',
+        })) as string[];
+
         if (accounts && Array.isArray(accounts) && accounts.length > 0) {
           setWeb3AuthAddress(accounts[0]);
         }
@@ -244,17 +324,15 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
           <Button variant="outline" className="flex items-center gap-2 h-9">
             {/* Connection Status Indicator */}
             <CheckCircle className="h-4 w-4 text-green-500" />
-            
+
             {/* Wallet Address */}
-            <span className="font-mono text-sm">
-              {formatAddress(walletAddress)}
-            </span>
-            
+            <span className="font-mono text-sm">{formatAddress(walletAddress)}</span>
+
             {/* Wallet Icon */}
             <Wallet className="h-4 w-4" />
           </Button>
         </DropdownMenuTrigger>
-        
+
         <DropdownMenuContent align="end" className="w-64">
           {/* User Info Section */}
           {userInfo && (
@@ -274,12 +352,8 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
                   </div>
                 )}
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium truncate">
-                    {userInfo.name || 'Customer'}
-                  </p>
-                  <p className="text-xs text-gray-500 truncate">
-                    {userInfo.email}
-                  </p>
+                  <p className="text-sm font-medium truncate">{userInfo.name || 'Customer'}</p>
+                  <p className="text-xs text-gray-500 truncate">{userInfo.email}</p>
                 </div>
               </div>
               <DropdownMenuSeparator />
@@ -296,15 +370,8 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
               </Badge>
             </div>
             <div className="flex items-center gap-2 p-2 bg-gray-50 rounded-md">
-              <code className="text-xs font-mono flex-1 truncate">
-                {walletAddress}
-              </code>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-6 w-6 p-0"
-                onClick={handleCopyAddress}
-              >
+              <code className="text-xs font-mono flex-1 truncate">{walletAddress}</code>
+              <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={handleCopyAddress}>
                 <Copy className="h-3 w-3" />
               </Button>
             </div>
@@ -314,25 +381,22 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
 
           {/* Wallet Actions */}
           <DropdownMenuLabel>Wallet Actions</DropdownMenuLabel>
-          
-          <DropdownMenuItem 
-            onClick={handleViewWalletDetails}
-            disabled={walletUILoading}
-          >
+
+          <DropdownMenuItem onClick={handleViewWalletDetails} disabled={walletUILoading}>
             <Eye className="h-4 w-4 mr-2" />
             {walletUILoading ? 'Opening...' : 'View Wallet Details'}
           </DropdownMenuItem>
-          
+
           <DropdownMenuItem onClick={handleViewOnExplorer}>
             <ExternalLink className="h-4 w-4 mr-2" />
             View on Explorer
           </DropdownMenuItem>
-          
+
           <DropdownMenuItem onClick={() => router.push('/customers/wallet?tab=send')}>
             <Send className="h-4 w-4 mr-2" />
             Send Funds
           </DropdownMenuItem>
-          
+
           <DropdownMenuItem onClick={() => router.push('/customers/wallet?tab=history')}>
             <History className="h-4 w-4 mr-2" />
             Transaction History
@@ -342,11 +406,8 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
 
           {/* Role Switch */}
           <DropdownMenuLabel>Switch Role</DropdownMenuLabel>
-          
-          <DropdownMenuItem 
-            onClick={handleSwitchToMerchant}
-            disabled={isSwitchingRole}
-          >
+
+          <DropdownMenuItem onClick={handleSwitchToMerchant} disabled={isSwitchingRole}>
             <Building2 className="h-4 w-4 mr-2" />
             {isSwitchingRole ? 'Switching...' : 'Switch to Merchant'}
           </DropdownMenuItem>
@@ -358,7 +419,7 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
             <Settings className="h-4 w-4 mr-2" />
             Settings
           </DropdownMenuItem>
-          
+
           <DropdownMenuItem onClick={handleLogout} className="text-red-600">
             <LogOut className="h-4 w-4 mr-2" />
             Sign Out
@@ -367,4 +428,4 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
       </DropdownMenu>
     </div>
   );
-} 
+}

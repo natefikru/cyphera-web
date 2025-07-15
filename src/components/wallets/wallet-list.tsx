@@ -1,16 +1,25 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, Suspense } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { DeleteWalletButton } from '@/components/wallets/delete-wallet-button';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { WalletResponse } from '@/types/wallet';
 import Link from 'next/link';
 import { generateExplorerLink } from '@/lib/utils/explorers';
 import { NetworkWithTokensResponse } from '@/types/network';
+import dynamic from 'next/dynamic';
+
+// Dynamically import lucide icon
+const ExternalLink = dynamic(
+  () => import('lucide-react').then((mod) => ({ default: mod.ExternalLink })),
+  {
+    loading: () => <div className="h-4 w-4 bg-muted animate-pulse rounded" />,
+    ssr: false,
+  }
+);
 
 interface WalletListProps {
   initialWallets: WalletResponse[];
@@ -114,7 +123,13 @@ export function WalletList({ initialWallets, networks: initialNetworks }: Wallet
                                 rel="noopener noreferrer"
                                 className="text-blue-500 hover:text-blue-700"
                               >
-                                <ExternalLink className="h-4 w-4" />
+                                <Suspense
+                                  fallback={
+                                    <div className="h-4 w-4 bg-muted animate-pulse rounded" />
+                                  }
+                                >
+                                  <ExternalLink className="h-4 w-4" />
+                                </Suspense>
                               </a>
                             </TooltipTrigger>
                             <TooltipContent>
