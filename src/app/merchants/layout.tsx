@@ -3,7 +3,6 @@
 import { useEffect, ReactNode } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { MainSidebar } from '@/components/layout/main-sidebar';
-import { RoleSwitchButton } from '@/components/auth/role-switch-button';
 import { AuthProvider, useAuth } from '@/lib/auth/auth-context';
 import { QueryProvider } from '@/lib/query/query-client';
 
@@ -71,14 +70,11 @@ function MerchantAuthWrapper({ children }: { children: ReactNode }) {
       <main className="flex-1 ml-0 lg:ml-16 pt-14 md:pt-0">
         <div className="p-4 lg:p-6 max-w-7xl mx-auto">
           <div className="mb-6">
-            <div className="flex items-center justify-between">
-              <div className="text-center flex-1">
-                <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 dark:text-white">{title}</h1>
-                <p className="text-gray-600 dark:text-gray-400 mt-1">{subtitle}</p>
-              </div>
-              <div className="flex items-center space-x-4">
-                <RoleSwitchButton currentRole="merchant" />
-              </div>
+            <div className="text-center">
+              <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 dark:text-white">
+                {title}
+              </h1>
+              <p className="text-gray-600 dark:text-gray-400 mt-1">{subtitle}</p>
             </div>
           </div>
           <div className="w-full">{children}</div>
@@ -95,10 +91,8 @@ export default function MerchantsLayout({ children }: { children: ReactNode }) {
   return (
     <QueryProvider>
       <AuthProvider>
-        <MerchantAuthWrapper>
-          {children}
-        </MerchantAuthWrapper>
+        <MerchantAuthWrapper>{children}</MerchantAuthWrapper>
       </AuthProvider>
     </QueryProvider>
   );
-} 
+}

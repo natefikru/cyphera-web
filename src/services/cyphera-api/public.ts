@@ -1,9 +1,33 @@
-import type { PublicProductResponse } from '@/types/product';
+import type { PublicProductResponse, PriceResponse } from '@/types/product';
 import { CypheraAPI } from './api';
 import type { AccountAccessResponse, AccountRequest } from '@/types/account';
 import type { CustomerSignInRequest, CustomerSignInResponse } from '@/types/customer';
 
+/**
+ * Public API class for handling public API requests
+ * Extends the base CypheraAPI class (STATELESS regarding user)
+ */
 export class PublicAPI extends CypheraAPI {
+  /**
+   * Gets public price information by price ID
+   * @param priceId - The ID of the price to fetch
+   * @returns Promise with the price response
+   * @throws Error if the request fails
+   */
+  async getPublicPrice(priceId: string): Promise<PriceResponse> {
+    try {
+      const response = await fetch(`${this.baseUrl}/public/prices/${priceId}`, {
+        method: 'GET',
+        headers: this.getPublicHeaders(),
+        // Removed cache: 'no-store' to allow HTTP caching
+      });
+      return await this.handleResponse<PriceResponse>(response);
+    } catch (error) {
+      console.error('Public price fetch failed:', error);
+      throw error;
+    }
+  }
+
   /**
    * Get a public product by Price ID
    * Uses the public API key.
@@ -16,7 +40,6 @@ export class PublicAPI extends CypheraAPI {
       const response = await fetch(`${this.baseUrl}/admin/prices/${priceId}`, {
         method: 'GET',
         headers: this.getPublicHeaders(),
-        cache: 'no-store',
       });
       const data = await this.handleResponse<PublicProductResponse>(response);
       return data;
@@ -65,7 +88,7 @@ export class PublicAPI extends CypheraAPI {
    * @throws Error if the API call fails
    */
   async customerSignInOrRegister(
-    customerData: CustomerSignInRequest, 
+    customerData: CustomerSignInRequest,
     workspaceId?: string
   ): Promise<CustomerSignInResponse> {
     try {
@@ -79,7 +102,7 @@ export class PublicAPI extends CypheraAPI {
       });
 
       const headers = this.getPublicHeaders();
-      
+
       // Add workspace ID header if provided
       if (workspaceId) {
         headers['X-Workspace-ID'] = workspaceId;
@@ -90,7 +113,7 @@ export class PublicAPI extends CypheraAPI {
         headers,
         body: JSON.stringify(customerData),
       });
-      
+
       return await this.handleResponse<CustomerSignInResponse>(response);
     } catch (error) {
       console.error('Customer signin failed:', error);

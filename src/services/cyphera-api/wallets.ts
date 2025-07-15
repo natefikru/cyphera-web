@@ -23,7 +23,7 @@ export class WalletsAPI extends CypheraAPI {
       const response = await fetch(`${this.baseUrl}/wallets?include_circle_data=true`, {
         method: 'GET',
         headers: this.getHeaders(context),
-        cache: 'no-store',
+        // Removed cache: 'no-store' to allow HTTP caching
       });
       const result = await this.handleResponse<WalletListResponse>(response);
       return result.data;
@@ -54,9 +54,9 @@ export class WalletsAPI extends CypheraAPI {
   }
 
   /**
-   * Creates a new wallet for the authenticated account
+   * Creates a new wallet
    * @param context - The user request context (token, IDs)
-   * @param walletData - The wallet creation data
+   * @param walletData - The wallet data to create
    * @returns Promise with the created wallet response
    * @throws Error if the request fails
    */
@@ -65,14 +65,10 @@ export class WalletsAPI extends CypheraAPI {
     walletData: CreateWalletRequest
   ): Promise<WalletResponse> {
     try {
-      const workspaceId = context.workspace_id;
-      if (!workspaceId) {
-        throw new Error('Workspace ID is required');
-      }
       const response = await fetch(`${this.baseUrl}/wallets`, {
         method: 'POST',
         headers: this.getHeaders(context),
-        body: JSON.stringify({ ...walletData, workspace_id: workspaceId }),
+        body: JSON.stringify(walletData),
       });
       return await this.handleResponse<WalletResponse>(response);
     } catch (error) {
@@ -82,10 +78,10 @@ export class WalletsAPI extends CypheraAPI {
   }
 
   /**
-   * Updates a wallet by ID
+   * Updates an existing wallet
    * @param context - The user request context (token, IDs)
    * @param walletId - The ID of the wallet to update
-   * @param walletData - The wallet update data
+   * @param walletData - The updated wallet data
    * @returns Promise with the updated wallet response
    * @throws Error if the request fails
    */
@@ -96,7 +92,7 @@ export class WalletsAPI extends CypheraAPI {
   ): Promise<WalletResponse> {
     try {
       const response = await fetch(`${this.baseUrl}/wallets/${walletId}`, {
-        method: 'PATCH',
+        method: 'PUT',
         headers: this.getHeaders(context),
         body: JSON.stringify(walletData),
       });
@@ -108,10 +104,10 @@ export class WalletsAPI extends CypheraAPI {
   }
 
   /**
-   * Deletes a wallet by ID
+   * Deletes a wallet
    * @param context - The user request context (token, IDs)
    * @param walletId - The ID of the wallet to delete
-   * @returns Promise<void>
+   * @returns Promise with success message
    * @throws Error if the request fails
    */
   async deleteWallet(context: UserRequestContext, walletId: string): Promise<void> {

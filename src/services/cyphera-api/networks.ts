@@ -25,7 +25,6 @@ export class NetworksAPI extends CypheraAPI {
       const response = await fetch(url, {
         method: 'GET',
         headers: this.getPublicHeaders(),
-        cache: 'no-store',
       });
 
       const result = await this.handleResponse<{ data: NetworkWithTokensResponse[] }>(response);
@@ -46,7 +45,6 @@ export class NetworksAPI extends CypheraAPI {
       const response = await fetch(`${this.baseUrl}/networks/${networkId}`, {
         method: 'GET',
         headers: this.getPublicHeaders(),
-        cache: 'no-store',
       });
 
       const result = await this.handleResponse<{ data: NetworkResponse }>(response);

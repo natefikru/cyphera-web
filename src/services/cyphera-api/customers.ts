@@ -35,7 +35,6 @@ export class CustomersAPI extends CypheraAPI {
       const response = await fetch(url, {
         method: 'GET',
         headers: this.getHeaders(context),
-        cache: 'no-store',
       });
       const data = await this.handleResponse<PaginatedResponse<CustomerResponse>>(response);
       return data;

@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Receipt, Calendar, MoreHorizontal, ExternalLink } from 'lucide-react';
+import { Calendar, MoreHorizontal, ExternalLink } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -22,58 +22,26 @@ import { Badge } from '@/components/ui/badge';
 import { SubscriptionEventType } from '@/types/subscription_event';
 import { generateExplorerLink } from '@/lib/utils/explorers';
 import { TransactionsPagination } from '@/components/transactions/transactions-pagination';
-import { PaginatedResponse } from '@/types/common';
-import { SubscriptionEventResponse } from '@/types/subscription_event';
-import { NetworkWithTokensResponse } from '@/types/network';
-import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useTransactions, useNetworks } from '@/lib/hooks/use-merchant-data';
+import { TableSkeleton } from '@/components/ui/loading-skeleton';
 
 const ITEMS_PER_PAGE = 10;
 
 export default function TransactionsPage() {
-  const [transactionsData, setTransactionsData] = useState<PaginatedResponse<SubscriptionEventResponse> | null>(null);
-  const [networks, setNetworks] = useState<NetworkWithTokensResponse[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  
   const searchParams = useSearchParams();
   const currentPage = Number(searchParams.get('page')) || 1;
 
-  useEffect(() => {
-    async function fetchData() {
-      try {
-        setLoading(true);
-        setError(null);
-        
-        // Fetch transactions and networks in parallel
-        const [transactionsResponse, networksResponse] = await Promise.all([
-          fetch(`/api/transactions?page=${currentPage}&limit=${ITEMS_PER_PAGE}`),
-          fetch('/api/networks?active=true')
-        ]);
+  // Use React Query hooks instead of manual state management
+  const {
+    data: transactionsData,
+    isLoading: transactionsLoading,
+    error: transactionsError,
+  } = useTransactions(currentPage, ITEMS_PER_PAGE);
+  const { data: networks, isLoading: networksLoading, error: networksError } = useNetworks(true);
 
-        if (!transactionsResponse.ok) {
-          throw new Error(`Failed to fetch transactions: ${transactionsResponse.statusText}`);
-        }
-
-        if (!networksResponse.ok) {
-          throw new Error(`Failed to fetch networks: ${networksResponse.statusText}`);
-        }
-
-        const transactionsResult = await transactionsResponse.json();
-        const networksResult = await networksResponse.json();
-
-        setTransactionsData(transactionsResult);
-        setNetworks(networksResult || []);
-      } catch (err) {
-        console.error('Failed to fetch data:', err);
-        setError(err instanceof Error ? err.message : 'Failed to fetch data');
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchData();
-  }, [currentPage]);
+  const loading = transactionsLoading || networksLoading;
+  const error = transactionsError || networksError;
 
   function getEventTypeLabel(eventType: SubscriptionEventType): string {
     switch (eventType) {
@@ -103,16 +71,37 @@ export default function TransactionsPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-8">
-        <div className="text-muted-foreground">Loading transactions...</div>
+      <div className="space-y-6">
+        <div className="flex justify-between items-center">
+          <div className="h-10 w-32 bg-muted animate-pulse rounded-md" />
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="h-10 w-64 bg-muted animate-pulse rounded-md" />
+          <div className="h-10 w-20 bg-muted animate-pulse rounded-md" />
+        </div>
+        <TableSkeleton rows={ITEMS_PER_PAGE} />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="flex items-center justify-center py-8">
-        <div className="text-red-500">Error: {error}</div>
+      <div className="flex h-[200px] items-center justify-center">
+        <div className="text-center">
+          <p className="text-muted-foreground">
+            Error loading transactions: {error instanceof Error ? error.message : 'Unknown error'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!transactionsData || !networks) {
+    return (
+      <div className="flex h-[200px] items-center justify-center">
+        <div className="text-center">
+          <p className="text-muted-foreground">Failed to load data</p>
+        </div>
       </div>
     );
   }
@@ -194,9 +183,7 @@ export default function TransactionsPage() {
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-col">
-                      <span className="font-medium">
-                        {transaction.customer.name || 'Unknown'}
-                      </span>
+                      <span className="font-medium">{transaction.customer.name || 'Unknown'}</span>
                       <span className="text-sm text-muted-foreground">
                         {transaction.customer.email || 'No email'}
                       </span>

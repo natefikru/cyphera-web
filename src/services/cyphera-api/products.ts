@@ -33,7 +33,6 @@ export class ProductsAPI extends CypheraAPI {
       const response = await fetch(url, {
         method: 'GET',
         headers: this.getHeaders(context),
-        cache: 'no-store',
       });
       const data = await this.handleResponse<PaginatedResponse<ProductResponse>>(response);
       return data;
@@ -55,11 +54,8 @@ export class ProductsAPI extends CypheraAPI {
       const response = await fetch(`${this.baseUrl}/products/${productId}`, {
         method: 'GET',
         headers: this.getHeaders(context),
-        cache: 'no-store',
       });
-
-      const data = await this.handleResponse<ProductResponse>(response);
-      return data;
+      return await this.handleResponse<ProductResponse>(response);
     } catch (error) {
       console.error('Product fetch failed:', error);
       throw error;
@@ -195,7 +191,6 @@ export class ProductsAPI extends CypheraAPI {
         {
           method: 'GET',
           headers: this.getHeaders(context),
-          cache: 'no-store',
         }
       );
       return await this.handleResponse<ProductTokenResponse>(response);

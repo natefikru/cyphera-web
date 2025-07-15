@@ -24,7 +24,7 @@ export class TokensAPI extends CypheraAPI {
         method: 'POST',
         headers: this.getPublicHeaders(),
         body: JSON.stringify(payload),
-        cache: 'no-store', // Disable caching as we want fresh data
+        // Removed cache: 'no-store' to allow HTTP caching
       });
 
       const data = await response.json();

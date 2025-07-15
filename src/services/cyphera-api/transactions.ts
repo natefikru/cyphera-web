@@ -26,7 +26,6 @@ export class TransactionsAPI extends CypheraAPI {
       const response = await fetch(url, {
         method: 'GET',
         headers: this.getHeaders(context),
-        cache: 'no-store',
       });
 
       const data =
@@ -54,7 +53,6 @@ export class TransactionsAPI extends CypheraAPI {
       const response = await fetch(`${this.baseUrl}/subscription-events/${transactionId}`, {
         method: 'GET',
         headers: this.getHeaders(context),
-        cache: 'no-store',
       });
       return await this.handleResponse<SubscriptionEventResponse>(response);
     } catch (error) {

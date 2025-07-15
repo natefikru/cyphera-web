@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { CreditCard, Calendar, MoreHorizontal } from 'lucide-react';
+import { Calendar, MoreHorizontal } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -20,45 +20,22 @@ import { Input } from '@/components/ui/input';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { SubscriptionsPagination } from '@/components/subscriptions/subscriptions-pagination';
-import { PaginatedResponse } from '@/types/common';
-import { SubscriptionResponse } from '@/types/subscription';
-import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useSubscriptions } from '@/lib/hooks/use-merchant-data';
+import { TableSkeleton } from '@/components/ui/loading-skeleton';
 
 const ITEMS_PER_PAGE = 10;
 
 export default function SubscriptionsPage() {
-  const [subscriptionsData, setSubscriptionsData] = useState<PaginatedResponse<SubscriptionResponse> | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  
   const searchParams = useSearchParams();
   const currentPage = Number(searchParams.get('page')) || 1;
 
-  useEffect(() => {
-    async function fetchSubscriptions() {
-      try {
-        setLoading(true);
-        setError(null);
-        
-        const response = await fetch(`/api/subscriptions?page=${currentPage}&limit=${ITEMS_PER_PAGE}`);
-
-        if (!response.ok) {
-          throw new Error(`Failed to fetch subscriptions: ${response.statusText}`);
-        }
-
-        const result = await response.json();
-        setSubscriptionsData(result);
-      } catch (err) {
-        console.error('Failed to fetch subscriptions:', err);
-        setError(err instanceof Error ? err.message : 'Failed to fetch subscriptions');
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchSubscriptions();
-  }, [currentPage]);
+  // Use React Query hook instead of manual state management
+  const {
+    data: subscriptionsData,
+    isLoading: loading,
+    error,
+  } = useSubscriptions(currentPage, ITEMS_PER_PAGE);
 
   function getStatusColor(status: string) {
     switch (status) {
@@ -77,16 +54,27 @@ export default function SubscriptionsPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-8">
-        <div className="text-muted-foreground">Loading subscriptions...</div>
+      <div className="space-y-6">
+        <div className="flex justify-between items-center">
+          <div className="h-10 w-32 bg-muted animate-pulse rounded-md" />
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="h-10 w-64 bg-muted animate-pulse rounded-md" />
+          <div className="h-10 w-20 bg-muted animate-pulse rounded-md" />
+        </div>
+        <TableSkeleton rows={ITEMS_PER_PAGE} />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="flex items-center justify-center py-8">
-        <div className="text-red-500">Error: {error}</div>
+      <div className="flex h-[200px] items-center justify-center">
+        <div className="text-center">
+          <p className="text-muted-foreground">
+            Error loading subscriptions: {error instanceof Error ? error.message : 'Unknown error'}
+          </p>
+        </div>
       </div>
     );
   }
@@ -128,9 +116,7 @@ export default function SubscriptionsPage() {
                 </TableCell>
                 <TableCell>
                   <div className="flex flex-col">
-                    <span className="font-medium">
-                      {subscription.customer_name || 'Unknown'}
-                    </span>
+                    <span className="font-medium">{subscription.customer_name || 'Unknown'}</span>
                     <span className="text-sm text-muted-foreground">
                       {subscription.customer_email || 'No email'}
                     </span>
@@ -184,7 +170,9 @@ export default function SubscriptionsPage() {
 
       <div className="flex items-center justify-between">
         <div className="text-sm text-muted-foreground">
-          {total > 0 ? `Showing ${startItem} to ${endItem} of ${total} subscriptions` : 'No subscriptions found'}
+          {total > 0
+            ? `Showing ${startItem} to ${endItem} of ${total} subscriptions`
+            : 'No subscriptions found'}
         </div>
         <SubscriptionsPagination
           currentPage={currentPage}

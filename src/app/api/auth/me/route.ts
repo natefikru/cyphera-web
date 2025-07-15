@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sessionStore } from '@/lib/auth/session-store';
 
+// Simple cache for auth responses (short-lived)
+const authCache = new Map<string, { data: any; timestamp: number }>();
+const AUTH_CACHE_DURATION = 30 * 1000; // 30 seconds
+
 /**
  * GET /api/auth/me
  * Check if the current user has a valid session
@@ -9,42 +13,26 @@ export async function GET(request: NextRequest) {
   try {
     // Get session ID from cookie
     const sessionId = request.cookies.get('cyphera-session')?.value;
-    
-    console.log('🔍 [Session Validation] Request details:', {
-      hasSessionCookie: !!sessionId,
-      sessionIdPreview: sessionId ? sessionId.substring(0, 20) + '...' : 'none',
-      pathname: request.nextUrl.pathname
-    });
-    
+
     if (!sessionId) {
-      console.log('❌ [Session Validation] No session cookie found');
-      return NextResponse.json(
-        { error: 'No session found' },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: 'No session found' }, { status: 401 });
+    }
+
+    // Check cache first (for same session)
+    const cached = authCache.get(sessionId);
+    if (cached && Date.now() - cached.timestamp < AUTH_CACHE_DURATION) {
+      return NextResponse.json(cached.data);
     }
 
     // Get session from store
     const session = sessionStore.getSession(sessionId);
-    
-    console.log('🔍 [Session Validation] Session lookup result:', {
-      sessionFound: !!session,
-      sessionExpired: session ? Date.now() > session.expires_at : 'n/a',
-      storeStats: sessionStore.getStats()
-    });
-    
+
     if (!session) {
-      console.log('❌ [Session Validation] Invalid or expired session');
-      return NextResponse.json(
-        { error: 'Invalid session' },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: 'Invalid session' }, { status: 401 });
     }
 
-    console.log('✅ [Session Validation] Valid session found for user:', session.email);
-
-    // Return session data (without sensitive information)
-    return NextResponse.json({
+    // Prepare response data
+    const responseData = {
       user: {
         id: session.user_id,
         email: session.email,
@@ -55,14 +43,15 @@ export async function GET(request: NextRequest) {
       workspace: {
         id: session.workspace_id,
       },
-    });
-    
+    };
+
+    // Cache the response
+    authCache.set(sessionId, { data: responseData, timestamp: Date.now() });
+
+    return NextResponse.json(responseData);
   } catch (error) {
     console.error('❌ [Session Validation] Failed:', error);
-    
-    return NextResponse.json(
-      { error: 'Session validation failed' },
-      { status: 500 }
-    );
+
+    return NextResponse.json({ error: 'Session validation failed' }, { status: 500 });
   }
-} 
+}

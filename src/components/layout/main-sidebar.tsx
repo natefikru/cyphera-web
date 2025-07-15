@@ -16,7 +16,8 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { useRouter, usePathname } from 'next/navigation';
-import { useWeb3AuthDisconnect } from "@web3auth/modal/react";
+import { useWeb3AuthDisconnect } from '@web3auth/modal/react';
+import { RoleSwitchButton } from '@/components/auth/role-switch-button';
 
 // Logout flag to prevent auto-connect after logout
 function setLogoutFlag() {
@@ -68,7 +69,7 @@ export function MainSidebar() {
       } catch {
         console.warn('⚠️ Web3Auth disconnect failed (may not be connected)');
       }
-      
+
       // Call logout API with POST method to clear session
       const response = await fetch('/api/auth/logout', {
         method: 'POST',
@@ -76,7 +77,7 @@ export function MainSidebar() {
           'Content-Type': 'application/json',
         },
       });
-      
+
       if (response.ok) {
         // Set logout flag and redirect to merchant signin
         setLogoutFlag();
@@ -210,8 +211,12 @@ export function MainSidebar() {
           </div>
         </div>
 
-        {/* Sign Out Link at Bottom */}
+        {/* Role Switch and Sign Out at Bottom */}
         <div className="mt-auto pt-4 border-t border-neutral-200 dark:border-neutral-700">
+          {/* Role Switch Button */}
+          <RoleSwitchButton currentRole="merchant" variant="sidebar" />
+
+          {/* Sign Out Link */}
           <SidebarLink link={signOutLink} />
         </div>
       </SidebarBody>

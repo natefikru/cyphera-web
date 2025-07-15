@@ -27,7 +27,6 @@ export class SubscriptionsAPI extends CypheraAPI {
       const response = await fetch(url, {
         method: 'GET',
         headers: this.getHeaders(context),
-        cache: 'no-store', // Disable caching as we want fresh data
       });
 
       const data = await this.handleResponse<PaginatedResponse<SubscriptionResponse>>(response);
@@ -54,7 +53,6 @@ export class SubscriptionsAPI extends CypheraAPI {
       const response = await fetch(`${this.baseUrl}/subscriptions/${subscriptionId}`, {
         method: 'GET',
         headers: this.getHeaders(context),
-        cache: 'no-store',
       });
       return await this.handleResponse<SubscriptionResponse>(response);
     } catch (error) {
