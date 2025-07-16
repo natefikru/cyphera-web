@@ -74,9 +74,16 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       subscriber_address
     );
 
-    // Determine status based on success flag from the service
-    const status = subscriptionResult.success ? 200 : 400; // Or 500 if service indicates server error?
-    return NextResponse.json(subscriptionResult, { status });
+    // Check if the service call was successful
+    if (!subscriptionResult.success) {
+      return NextResponse.json(
+        { success: false, message: subscriptionResult.message },
+        { status: 400 }
+      );
+    }
+
+    // Return the actual subscription data (not wrapped in service response)
+    return NextResponse.json(subscriptionResult.data, { status: 200 });
   } catch (error) {
     // Catch errors from getAPIContext or unexpected issues
     console.error('Error in subscribe endpoint:', error);

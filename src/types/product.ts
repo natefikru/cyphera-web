@@ -10,6 +10,7 @@ export interface ProductTokenResponse {
   token_id: string;
   token_name?: string;
   token_symbol?: string;
+  token_decimals?: number;
   contract_address?: string;
   gas_token?: boolean;
   chain_id?: number;

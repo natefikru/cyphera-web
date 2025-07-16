@@ -5,13 +5,6 @@ import { Suspense } from 'react';
 import dynamic from 'next/dynamic';
 
 // Dynamically import components to reduce initial bundle size
-const PageHeader = dynamic(
-  () => import('@/components/page-header').then((mod) => ({ default: mod.PageHeader })),
-  {
-    loading: () => <div className="h-12 w-full bg-muted animate-pulse rounded-md" />,
-    ssr: false,
-  }
-);
 
 const PageContainer = dynamic(
   () => import('@/components/page-container').then((mod) => ({ default: mod.PageContainer })),
@@ -77,13 +70,12 @@ export default function WalletsPage() {
   return (
     <Suspense fallback={<div className="h-screen w-full bg-muted animate-pulse rounded-md" />}>
       <PageContainer>
-        <Suspense fallback={<div className="h-12 w-full bg-muted animate-pulse rounded-md" />}>
-          <PageHeader title="Wallets" />
-        </Suspense>
         <div className="flex flex-col space-y-6">
-          <Suspense fallback={<div className="h-10 w-full bg-muted animate-pulse rounded-md" />}>
-            <WalletActions networks={safeNetworks} />
-          </Suspense>
+          <div className="flex justify-end">
+            <Suspense fallback={<div className="h-10 w-full bg-muted animate-pulse rounded-md" />}>
+              <WalletActions networks={safeNetworks} />
+            </Suspense>
+          </div>
           <Suspense fallback={<div className="h-64 w-full bg-muted animate-pulse rounded-md" />}>
             <WalletList initialWallets={safeWallets} networks={safeNetworks} />
           </Suspense>

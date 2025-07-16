@@ -19,7 +19,16 @@ function MerchantAuthWrapper({ children }: { children: ReactNode }) {
         return { title: 'Dashboard', subtitle: 'Overview of your business and subscriptions' };
       case '/merchants/products':
         return { title: 'Products', subtitle: 'Manage your subscription products' };
-      // ... add other cases from original ...
+      case '/merchants/customers':
+        return { title: 'Customers', subtitle: 'Manage your customer base and relationships' };
+      case '/merchants/wallets':
+        return { title: 'Wallets', subtitle: 'Manage your crypto wallets and transactions' };
+      case '/merchants/transactions':
+        return { title: 'Transactions', subtitle: 'View and manage payment transactions' };
+      case '/merchants/subscriptions':
+        return { title: 'Subscriptions', subtitle: 'Monitor and manage active subscriptions' };
+      case '/merchants/settings':
+        return { title: 'Settings', subtitle: 'Configure your account and preferences' };
       default:
         return { title: 'Merchant Portal', subtitle: 'Welcome to your merchant portal' };
     }
@@ -47,8 +56,7 @@ function MerchantAuthWrapper({ children }: { children: ReactNode }) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-900">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Loading merchant portal...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
         </div>
       </div>
     );

@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { CustomerSidebar } from '@/components/public/customer-sidebar';
 import { CustomerHeader } from '@/components/public/customer-header';
+import { AuthProvider } from '@/lib/auth/auth-context';
+import { QueryProvider } from '@/lib/query/query-client';
 
 // Customer authentication wrapper component
 function CustomerAuthWrapper({ children }: { children: React.ReactNode }) {
@@ -97,7 +99,9 @@ function CustomerAuthWrapper({ children }: { children: React.ReactNode }) {
             <div className="p-4 lg:p-6 max-w-7xl mx-auto">
               <div className="mb-6">
                 <div className="text-center">
-                  <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 dark:text-white">{title}</h1>
+                  <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 dark:text-white">
+                    {title}
+                  </h1>
                   <p className="text-gray-600 dark:text-gray-400 mt-1">{subtitle}</p>
                 </div>
               </div>
@@ -114,5 +118,11 @@ function CustomerAuthWrapper({ children }: { children: React.ReactNode }) {
 }
 
 export default function CustomersLayout({ children }: { children: React.ReactNode }) {
-  return <CustomerAuthWrapper>{children}</CustomerAuthWrapper>;
+  return (
+    <QueryProvider>
+      <AuthProvider>
+        <CustomerAuthWrapper>{children}</CustomerAuthWrapper>
+      </AuthProvider>
+    </QueryProvider>
+  );
 }

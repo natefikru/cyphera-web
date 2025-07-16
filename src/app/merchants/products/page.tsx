@@ -1,7 +1,6 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { formatProductInterval, formatProductType } from '@/lib/utils/products';
 import { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY, CURRENCY_SYMBOLS } from '@/lib/constants/currency';
 import { ProductTokenResponse } from '@/types/product';
@@ -25,6 +24,11 @@ const MoreHorizontal = dynamic(
     ssr: false,
   }
 );
+
+const Copy = dynamic(() => import('lucide-react').then((mod) => ({ default: mod.Copy })), {
+  loading: () => <div className="h-4 w-4 bg-muted animate-pulse rounded-sm" />,
+  ssr: false,
+});
 
 // Dynamically import heavy components to reduce initial bundle size
 const DropdownMenu = dynamic(
@@ -198,21 +202,13 @@ export default function ProductsPage() {
   const safeWallets = wallets || [];
 
   return (
-    <div className="space-y-6">
-      <Suspense fallback={<div className="h-8 w-8 bg-muted animate-pulse rounded-md" />}>
-        <ProductsRefreshHandler />
-      </Suspense>
+    <div className="flex flex-col min-h-[calc(100vh-200px)]">
+      <div className="flex-1 space-y-6">
+        <Suspense fallback={<div className="h-8 w-8 bg-muted animate-pulse rounded-md" />}>
+          <ProductsRefreshHandler />
+        </Suspense>
 
-      <div className="flex justify-between items-center">
-        <div className="flex items-center gap-2">
-          <Suspense fallback={<div className="h-4 w-4 bg-muted animate-pulse rounded-sm" />}>
-            <Package className="h-4 w-4" />
-          </Suspense>
-          <h1 className="text-2xl font-bold">Products</h1>
-        </div>
-        <div className="flex items-center gap-4">
-          <Input placeholder="Search products..." className="max-w-sm" />
-          <Button variant="outline">Filter</Button>
+        <div className="flex justify-end">
           <Suspense fallback={<div className="h-10 w-32 bg-muted animate-pulse rounded-md" />}>
             <CreateProductDialog
               trigger={<Button className="flex items-center gap-2">Create Product</Button>}
@@ -223,176 +219,193 @@ export default function ProductsPage() {
             />
           </Suspense>
         </div>
-      </div>
 
-      {products.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-12 border rounded-lg bg-white dark:bg-neutral-900">
-          <Suspense fallback={<div className="h-12 w-12 bg-muted animate-pulse rounded-md" />}>
-            <Package className="h-12 w-12 text-muted-foreground mb-4" />
-          </Suspense>
-          <p className="text-muted-foreground text-center mb-4">
-            No products found. Add your first product to get started.
-          </p>
-          <Suspense fallback={<div className="h-10 w-32 bg-muted animate-pulse rounded-md" />}>
-            <CreateProductDialog
-              trigger={<Button className="flex items-center gap-2">Create Product</Button>}
-              networks={safeActiveNetworks}
-              wallets={safeWallets}
-              supportedCurrencies={SUPPORTED_CURRENCIES}
-              defaultCurrency={DEFAULT_CURRENCY}
-            />
-          </Suspense>
-        </div>
-      ) : (
-        <>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {products.map((product) => {
-              return (
-                <Suspense
-                  key={product.id}
-                  fallback={<div className="h-64 bg-muted animate-pulse rounded-md" />}
-                >
-                  <Card className="flex flex-col h-full transition-all duration-200 hover:shadow-lg hover:scale-[1.02] hover:border-blue-200 dark:hover:border-blue-800">
-                    <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
-                      <div className="space-y-1">
-                        <h3 className="font-semibold text-lg">{product.name}</h3>
-                        <p className="text-sm text-muted-foreground">{product.description}</p>
-                      </div>
-                      <Suspense
-                        fallback={<div className="h-8 w-8 bg-muted animate-pulse rounded-md" />}
-                      >
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8">
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            {product.active && <DropdownMenuItem>View Details</DropdownMenuItem>}
-                            <EditProductDialog
-                              product={product}
-                              networks={safeActiveNetworks}
-                              wallets={safeWallets}
-                              supportedCurrencies={SUPPORTED_CURRENCIES}
-                              defaultCurrency={DEFAULT_CURRENCY}
-                            />
-                            <DeleteProductButton productId={product.id} />
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </Suspense>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <div className="flex justify-between items-center">
+        {products.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-12 border rounded-lg bg-white dark:bg-neutral-900">
+            <Suspense fallback={<div className="h-12 w-12 bg-muted animate-pulse rounded-md" />}>
+              <Package className="h-12 w-12 text-muted-foreground mb-4" />
+            </Suspense>
+            <p className="text-muted-foreground text-center mb-4">
+              No products found. Add your first product to get started.
+            </p>
+            <Suspense fallback={<div className="h-10 w-32 bg-muted animate-pulse rounded-md" />}>
+              <CreateProductDialog
+                trigger={<Button className="flex items-center gap-2">Create Product</Button>}
+                networks={safeActiveNetworks}
+                wallets={safeWallets}
+                supportedCurrencies={SUPPORTED_CURRENCIES}
+                defaultCurrency={DEFAULT_CURRENCY}
+              />
+            </Suspense>
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {products.map((product) => {
+                return (
+                  <Suspense
+                    key={product.id}
+                    fallback={<div className="h-64 bg-muted animate-pulse rounded-md" />}
+                  >
+                    <Card className="flex flex-col h-full transition-all duration-200 hover:shadow-lg hover:scale-[1.02] hover:border-blue-200 dark:hover:border-blue-800">
+                      <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
                         <div className="space-y-1">
-                          <p className="text-sm font-medium">
-                            {formatProductType(product.prices?.[0]?.type || '')}
-                          </p>
-                          <p className="text-sm text-muted-foreground">
-                            {formatProductInterval(product)}
+                          <h3 className="font-semibold text-lg">{product.name}</h3>
+                          <p className="text-sm text-muted-foreground">{product.description}</p>
+                        </div>
+                        <Suspense
+                          fallback={<div className="h-8 w-8 bg-muted animate-pulse rounded-md" />}
+                        >
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon" className="h-8 w-8">
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              {product.active && <DropdownMenuItem>View Details</DropdownMenuItem>}
+                              <EditProductDialog
+                                product={product}
+                                networks={safeActiveNetworks}
+                                wallets={safeWallets}
+                                supportedCurrencies={SUPPORTED_CURRENCIES}
+                                defaultCurrency={DEFAULT_CURRENCY}
+                              />
+                              <DeleteProductButton productId={product.id} />
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </Suspense>
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                        <div className="flex justify-between items-center">
+                          <div className="space-y-1">
+                            <p className="text-sm font-medium">
+                              {formatProductType(product.prices?.[0]?.type || '')}
+                            </p>
+                            <p className="text-sm text-muted-foreground">
+                              {formatProductInterval(product)}
+                            </p>
+                          </div>
+                          <p className="text-lg font-semibold">
+                            {product.prices?.[0]?.currency === 'EUR' ? (
+                              <>
+                                {((product.prices?.[0]?.unit_amount_in_pennies ?? 0) / 100).toFixed(
+                                  2
+                                )}
+                                {
+                                  CURRENCY_SYMBOLS[
+                                    product.prices?.[0]?.currency as keyof typeof CURRENCY_SYMBOLS
+                                  ]
+                                }
+                              </>
+                            ) : (
+                              <>
+                                {
+                                  CURRENCY_SYMBOLS[
+                                    product.prices?.[0]?.currency as keyof typeof CURRENCY_SYMBOLS
+                                  ]
+                                }
+                                {((product.prices?.[0]?.unit_amount_in_pennies ?? 0) / 100).toFixed(
+                                  2
+                                )}
+                              </>
+                            )}
                           </p>
                         </div>
-                        <p className="text-lg font-semibold">
-                          {product.prices?.[0]?.currency === 'EUR' ? (
-                            <>
-                              {((product.prices?.[0]?.unit_amount_in_pennies ?? 0) / 100).toFixed(
-                                2
-                              )}
-                              {
-                                CURRENCY_SYMBOLS[
-                                  product.prices?.[0]?.currency as keyof typeof CURRENCY_SYMBOLS
-                                ]
-                              }
-                            </>
+
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {product.active ? (
+                            <span className="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900 dark:text-green-300">
+                              Active
+                            </span>
                           ) : (
-                            <>
-                              {
-                                CURRENCY_SYMBOLS[
-                                  product.prices?.[0]?.currency as keyof typeof CURRENCY_SYMBOLS
-                                ]
-                              }
-                              {((product.prices?.[0]?.unit_amount_in_pennies ?? 0) / 100).toFixed(
-                                2
-                              )}
-                            </>
+                            <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-800 dark:bg-gray-700 dark:text-gray-300">
+                              Draft
+                            </span>
                           )}
-                        </p>
-                      </div>
+                          {product.product_tokens
+                            ?.filter(
+                              (token: ProductTokenResponse) =>
+                                token.id && token.network_id && token.token_id && token.active
+                            )
+                            .map((token: ProductTokenResponse) => {
+                              const network = safeActiveNetworks.find(
+                                (n) => n.network.id === token.network_id
+                              );
+                              const tokenInfo = network?.tokens.find(
+                                (t: TokenResponse) => t.id === token.token_id
+                              );
+                              if (!network || !tokenInfo) return null;
 
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {product.active ? (
-                          <span className="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900 dark:text-green-300">
-                            Published
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-800 dark:bg-gray-700 dark:text-gray-300">
-                            Draft
-                          </span>
-                        )}
-                        {product.product_tokens
-                          ?.filter(
-                            (token: ProductTokenResponse) =>
-                              token.id && token.network_id && token.token_id && token.active
-                          )
-                          .map((token: ProductTokenResponse) => {
-                            const network = safeActiveNetworks.find(
-                              (n) => n.network.id === token.network_id
-                            );
-                            const tokenInfo = network?.tokens.find(
-                              (t: TokenResponse) => t.id === token.token_id
-                            );
-                            if (!network || !tokenInfo) return null;
-
-                            return (
-                              <span
-                                key={`${token.network_id}:${token.token_id}`}
-                                className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-800 dark:bg-blue-900 dark:text-blue-300"
+                              return (
+                                <span
+                                  key={`${token.network_id}:${token.token_id}`}
+                                  className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-800 dark:bg-blue-900 dark:text-blue-300"
+                                >
+                                  {network.network.name} {tokenInfo.symbol}
+                                </span>
+                              );
+                            })}
+                        </div>
+                      </CardContent>
+                      <CardFooter className="pt-0">
+                        <div className="flex flex-col w-full space-y-2">
+                          {product.active && (
+                            <div className="flex items-center gap-2">
+                              <a
+                                href={`/public/prices/${product.prices?.[0]?.id}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-200 text-sm font-medium"
                               >
-                                {network.network.name} {tokenInfo.symbol}
-                              </span>
-                            );
-                          })}
-                      </div>
-                    </CardContent>
-                    <CardFooter className="pt-0">
-                      <div className="flex flex-col w-full space-y-2">
-                        {product.active && (
-                          <a
-                            href={`/public/prices/${product.prices?.[0]?.id}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-200 text-sm font-medium"
-                          >
-                            View Public Link
-                          </a>
-                        )}
+                                Product Link
+                              </a>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-6 w-6 p-0"
+                                onClick={() => {
+                                  const link = `${window.location.origin}/public/prices/${product.prices?.[0]?.id}`;
+                                  navigator.clipboard.writeText(link);
+                                }}
+                              >
+                                <Suspense
+                                  fallback={
+                                    <div className="h-4 w-4 bg-muted animate-pulse rounded-sm" />
+                                  }
+                                >
+                                  <Copy className="h-4 w-4" />
+                                </Suspense>
+                              </Button>
+                            </div>
+                          )}
 
-                        {!product.active && (
-                          <Suspense
-                            fallback={
-                              <div className="h-8 w-full bg-muted animate-pulse rounded-md" />
-                            }
-                          >
-                            <PublishProductDialog productId={product.id} />
-                          </Suspense>
-                        )}
-                      </div>
-                    </CardFooter>
-                  </Card>
-                </Suspense>
-              );
-            })}
-          </div>
-
-          {productsData && (
-            <div className="space-y-4">
-              <Suspense
-                fallback={<div className="h-10 w-full bg-muted animate-pulse rounded-md" />}
-              >
-                <ProductsPagination pageData={productsData} />
-              </Suspense>
+                          {!product.active && (
+                            <Suspense
+                              fallback={
+                                <div className="h-8 w-full bg-muted animate-pulse rounded-md" />
+                              }
+                            >
+                              <PublishProductDialog productId={product.id} />
+                            </Suspense>
+                          )}
+                        </div>
+                      </CardFooter>
+                    </Card>
+                  </Suspense>
+                );
+              })}
             </div>
-          )}
-        </>
+          </>
+        )}
+      </div>
+
+      {productsData && (
+        <div className="mt-8 pt-4">
+          <Suspense fallback={<div className="h-10 w-full bg-muted animate-pulse rounded-md" />}>
+            <ProductsPagination pageData={productsData} />
+          </Suspense>
+        </div>
       )}
     </div>
   );

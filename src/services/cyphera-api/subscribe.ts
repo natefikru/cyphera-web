@@ -1,5 +1,5 @@
 import { DelegationStruct as MetaMaskDelegationStruct } from '@metamask/delegation-toolkit';
-import { type SubscribeRequest } from '@/types/subscription';
+import { type SubscribeRequest, type SubscriptionResponse } from '@/types/subscription';
 // No UserRequestContext needed here as this uses public headers
 import { CypheraAPI } from './api';
 
@@ -37,7 +37,7 @@ export class SubscribeAPI extends CypheraAPI {
     tokenAmount: string,
     delegation: MetaMaskDelegationStruct,
     smartAccountAddress: string
-  ): Promise<{ success: boolean; message: string; data?: any }> {
+  ): Promise<{ success: boolean; message: string; data?: SubscriptionResponse }> {
     // Validate input (keep existing checks)
     if (!delegation) throw new Error('Delegation is required for subscription');
     if (!smartAccountAddress) throw new Error('Smart account address is required for subscription');
@@ -64,12 +64,12 @@ export class SubscribeAPI extends CypheraAPI {
       });
 
       // Use handleResponse for consistent processing and error handling
-      const responseData = await this.handleResponse<any>(response);
+      const responseData = await this.handleResponse<SubscriptionResponse>(response);
 
       return {
         success: true,
-        message: responseData?.message || 'Subscription created successfully',
-        data: responseData, // Return the full data object
+        message: 'Subscription created successfully',
+        data: responseData, // Return the full subscription data from Go backend
       };
     } catch (error) {
       // Log the error and return a structured failure response

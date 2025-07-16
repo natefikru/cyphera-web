@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Hex, type Address } from 'viem';
+import { Hex, type Address, formatUnits } from 'viem';
 import { useWeb3AuthSmartAccount } from '@/hooks/use-web3auth-smart-account';
 import { useWeb3AuthInitialization } from '@/hooks/use-web3auth-initialization';
 import { useWeb3Auth } from '@web3auth/modal/react';
@@ -10,7 +10,7 @@ import { createDelegation, MetaMaskSmartAccount } from '@metamask/delegation-too
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { useEnvConfig } from '@/components/env/client';
-import { Loader2, AlertCircle, CheckCircle } from 'lucide-react';
+import { Loader2, AlertCircle, CheckCircle, ExternalLink, FileText } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -19,6 +19,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Checkbox } from '@/components/ui/checkbox';
+import { generateExplorerLink } from '@/lib/utils/explorers';
+import { NetworkWithTokensResponse } from '@/types/network';
+import { SubscriptionResponse } from '@/types/subscription';
 
 // Get delegate address from env or API
 async function getCypheraDelegateAddress(envDelegateAddress?: string): Promise<`0x${string}`> {
@@ -46,6 +50,12 @@ interface Web3AuthDelegationButtonProps {
   tokenAmount?: bigint | null;
   tokenSymbol?: string | undefined;
   productName?: string;
+  productDescription?: string;
+  networkName?: string;
+  priceDisplay?: string;
+  intervalType?: string;
+  termLength?: number;
+  tokenDecimals?: number;
 }
 
 export function Web3AuthDelegationButton({
@@ -53,6 +63,13 @@ export function Web3AuthDelegationButton({
   productTokenId,
   disabled = false,
   tokenAmount,
+  productName,
+  productDescription,
+  networkName,
+  priceDisplay,
+  intervalType,
+  termLength,
+  tokenDecimals,
 }: Web3AuthDelegationButtonProps) {
   const { isAuthenticated } = useWeb3AuthInitialization();
   const {
@@ -71,12 +88,17 @@ export function Web3AuthDelegationButton({
   const { toast } = useToast();
 
   const [showDelegationDialog, setShowDelegationDialog] = useState(false);
+  const [showConfirmationDialog, setShowConfirmationDialog] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [signedDelegation, setSignedDelegation] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const [subscriptionSuccessful, setSubscriptionSuccessful] = useState(false);
+  const [transactionHash, setTransactionHash] = useState<string | null>(null);
+  const [networkInfo, setNetworkInfo] = useState<NetworkWithTokensResponse | null>(null);
   const [status, setStatus] = useState<
     'idle' | 'checking' | 'deploying' | 'signing' | 'subscribing'
   >('idle');
+  const [subscriptionInfo, setSubscriptionInfo] = useState<any>(null);
 
   useEffect(() => setMounted(true), []);
 
@@ -116,6 +138,22 @@ export function Web3AuthDelegationButton({
       });
       return;
     }
+
+    // Show confirmation dialog first
+    setShowConfirmationDialog(true);
+  }
+
+  async function proceedWithSubscription() {
+    if (!termsAccepted) {
+      toast({
+        title: 'Terms Required',
+        description: 'Please accept the terms and conditions to proceed.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setShowConfirmationDialog(false);
 
     try {
       // Step 1: Check deployment status
@@ -173,7 +211,7 @@ export function Web3AuthDelegationButton({
       //TODO: update code for specific caveat enforcers
       // Create delegation using the MetaMask delegation toolkit
       const delegation = createDelegation({
-        from: smartAccountAddress, // The subscriber's smart account address
+        from: smartAccountAddress as `0x${string}`, // The subscriber's smart account address
         to: delegateAddress, // The Cyphera delegate address
         caveats: [], // No caveats for this implementation
       });
@@ -223,8 +261,61 @@ export function Web3AuthDelegationButton({
         throw new Error(errorData.message || 'Failed to create subscription');
       }
 
-      const subscriptionResult = await response.json();
+      // Update the subscription success handling section
+      const subscriptionResult: SubscriptionResponse = await response.json();
       console.log('✅ Subscription created successfully:', subscriptionResult);
+
+      // Extract transaction and subscription information
+      const txHash = subscriptionResult.initial_transaction_hash;
+      const walletAddress = subscriptionResult.metadata?.wallet_address;
+      const networkId = subscriptionResult.product_token?.network_id;
+      const tokenSymbol = subscriptionResult.product_token?.token_symbol;
+      const subscriptionTokenAmount = subscriptionResult.token_amount;
+      const totalAmountCents = subscriptionResult.total_amount_in_cents;
+      const productName = subscriptionResult.product?.name;
+      const customerName = subscriptionResult.customer_name;
+      const subscriptionStatus = subscriptionResult.status;
+      const currentPeriodEnd = subscriptionResult.current_period_end;
+      const nextRedemptionDate = subscriptionResult.next_redemption_date;
+
+      // Store the subscription data
+      if (txHash) {
+        setTransactionHash(txHash);
+      }
+
+      // Store additional subscription info for display
+      const subscriptionInfo = {
+        id: subscriptionResult.id,
+        productName,
+        customerName,
+        tokenSymbol,
+        tokenAmount: subscriptionTokenAmount,
+        totalAmountCents,
+        walletAddress,
+        subscriptionStatus,
+        currentPeriodEnd,
+        nextRedemptionDate,
+        networkId,
+      };
+
+      // Store this in a new state variable
+      setSubscriptionInfo(subscriptionInfo);
+
+      // Fetch network information for block explorer link
+      try {
+        const networksResponse = await fetch('/api/networks');
+        if (networksResponse.ok) {
+          const networks = await networksResponse.json();
+          const network = networks.find(
+            (n: NetworkWithTokensResponse) => n.network.id === networkId
+          );
+          if (network) {
+            setNetworkInfo(network);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch network information:', error);
+      }
 
       setSubscriptionSuccessful(true);
       setShowDelegationDialog(true);
@@ -250,7 +341,7 @@ export function Web3AuthDelegationButton({
     if (!isSmartAccountReady) return 'Smart Account Loading...';
     if (!deploymentSupported) return 'Network Not Supported';
     if (isDeployed === false && deploymentSupported) return 'Deploy & Subscribe';
-    return 'Subscribe with Web3Auth';
+    return 'Subscribe';
   };
 
   const getStatusText = () => {
@@ -292,15 +383,6 @@ export function Web3AuthDelegationButton({
         {/* Deployment status indicator */}
         {isAuthenticated && isSmartAccountReady && (
           <div className="text-sm">
-            {isDeployed === true && (
-              <Alert className="border-green-200 bg-green-50">
-                <CheckCircle className="h-4 w-4 text-green-600" />
-                <AlertDescription className="text-green-700">
-                  Smart account is deployed and ready (bytecode verified)
-                </AlertDescription>
-              </Alert>
-            )}
-
             {isDeployed === false && deploymentSupported && (
               <Alert className="border-blue-200 bg-blue-50">
                 <AlertCircle className="h-4 w-4 text-blue-600" />
@@ -349,38 +431,391 @@ export function Web3AuthDelegationButton({
         </Button>
       </div>
 
-      {signedDelegation && (
+      {(signedDelegation || subscriptionSuccessful) && (
         <Dialog open={showDelegationDialog} onOpenChange={setShowDelegationDialog}>
-          <DialogContent className="sm:max-w-md">
+          <DialogContent className="sm:max-w-lg">
             <DialogHeader>
-              <DialogTitle>
-                {subscriptionSuccessful ? 'Subscription Created' : 'Delegation Created'}
+              <DialogTitle className="flex items-center gap-2">
+                {subscriptionSuccessful ? (
+                  <>
+                    <div className="h-8 w-8 bg-green-100 rounded-full flex items-center justify-center">
+                      <CheckCircle className="h-5 w-5 text-green-600" />
+                    </div>
+                    Subscription Created Successfully!
+                  </>
+                ) : (
+                  'Delegation Created'
+                )}
               </DialogTitle>
               <DialogDescription>
                 {subscriptionSuccessful
-                  ? 'Your subscription has been created successfully using your Web3Auth smart account.'
+                  ? 'Your subscription is now active and the payment has been confirmed on the blockchain.'
                   : 'Share this delegation link with someone else to let them pay for this product.'}
               </DialogDescription>
             </DialogHeader>
-            <div className="flex flex-col space-y-4">
-              <div className="bg-muted p-4 rounded-md overflow-auto">
-                <pre className="text-xs whitespace-pre-wrap break-all">{signedDelegation}</pre>
-              </div>
-              <Button
-                onClick={() => {
-                  navigator.clipboard.writeText(signedDelegation);
-                  toast({
-                    title: 'Copied',
-                    description: 'Delegation copied to clipboard',
-                  });
-                }}
-              >
-                Copy Delegation
-              </Button>
+
+            <div className="space-y-4">
+              {subscriptionSuccessful && subscriptionInfo ? (
+                <>
+                  {/* Subscription Summary */}
+                  <div className="bg-gradient-to-r from-green-50 to-blue-50 dark:from-green-900/20 dark:to-blue-900/20 rounded-lg p-4 border border-green-200 dark:border-green-800">
+                    <div className="space-y-3">
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                          Product
+                        </span>
+                        <span className="font-semibold">
+                          {productName || subscriptionInfo.productName || 'N/A'}
+                        </span>
+                      </div>
+
+                      {productDescription && (
+                        <div className="flex justify-between items-start">
+                          <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                            Description
+                          </span>
+                          <span className="text-sm text-right max-w-[200px] text-gray-700 dark:text-gray-300">
+                            {productDescription}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                          Amount Paid
+                        </span>
+                        <span className="font-semibold">
+                          {(() => {
+                            const decimals = tokenDecimals || 6;
+                            const displayDecimals = Math.min(decimals, 6);
+                            const formattedAmount = formatUnits(
+                              BigInt(subscriptionInfo.tokenAmount),
+                              decimals
+                            );
+                            return `${parseFloat(formattedAmount).toFixed(displayDecimals)} ${subscriptionInfo.tokenSymbol}`;
+                          })()}
+                          {subscriptionInfo.totalAmountCents && (
+                            <span className="text-sm text-gray-500 ml-1">
+                              (${(subscriptionInfo.totalAmountCents / 100).toFixed(2)})
+                            </span>
+                          )}
+                        </span>
+                      </div>
+
+                      {priceDisplay && (
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                            Price
+                          </span>
+                          <span className="text-sm text-gray-700 dark:text-gray-300">
+                            {priceDisplay}
+                          </span>
+                        </div>
+                      )}
+
+                      {intervalType && (
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                            Billing
+                          </span>
+                          <span className="text-sm text-gray-700 dark:text-gray-300">
+                            per {intervalType}
+                          </span>
+                        </div>
+                      )}
+
+                      {termLength && (
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                            Term
+                          </span>
+                          <span className="text-sm text-gray-700 dark:text-gray-300">
+                            {termLength} payments
+                          </span>
+                        </div>
+                      )}
+
+                      {networkName && (
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                            Network
+                          </span>
+                          <span className="text-sm text-gray-700 dark:text-gray-300">
+                            {networkName}
+                          </span>
+                        </div>
+                      )}
+
+                      {subscriptionInfo.nextRedemptionDate && (
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                            Next Payment Date
+                          </span>
+                          <span className="text-sm text-gray-700 dark:text-gray-300">
+                            {new Date(subscriptionInfo.nextRedemptionDate).toLocaleDateString()}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Transaction Details */}
+                  {transactionHash && (
+                    <div className="space-y-3">
+                      <div className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                        Transaction Details
+                      </div>
+
+                      <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-3 border">
+                        <div className="space-y-2">
+                          <div className="flex justify-between items-start">
+                            <span className="text-xs font-medium text-gray-600 dark:text-gray-400">
+                              Transaction Hash
+                            </span>
+                            <button
+                              onClick={() => {
+                                navigator.clipboard.writeText(transactionHash);
+                                toast({
+                                  title: 'Copied',
+                                  description: 'Transaction hash copied to clipboard',
+                                });
+                              }}
+                              className="text-xs text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
+                            >
+                              Copy
+                            </button>
+                          </div>
+                          <div className="text-xs font-mono break-all text-gray-800 dark:text-gray-200 bg-white dark:bg-gray-800 rounded p-2">
+                            {networkInfo ? (
+                              <a
+                                href={(() => {
+                                  const explorerLink = generateExplorerLink(
+                                    [networkInfo],
+                                    networkInfo.network.chain_id,
+                                    'tx',
+                                    transactionHash
+                                  );
+                                  return explorerLink || '#';
+                                })()}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 hover:underline"
+                              >
+                                {transactionHash}
+                              </a>
+                            ) : (
+                              transactionHash
+                            )}
+                          </div>
+
+                          <div className="flex justify-between items-center pt-2 border-t border-gray-200 dark:border-gray-700">
+                            <span className="text-xs font-medium text-gray-600 dark:text-gray-400">
+                              Gas
+                            </span>
+                            <span className="text-xs font-semibold text-green-600 dark:text-green-400">
+                              Free
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex space-x-2">
+                        {networkInfo && (
+                          <Button
+                            onClick={() => {
+                              const explorerLink = generateExplorerLink(
+                                [networkInfo],
+                                networkInfo.network.chain_id,
+                                'tx',
+                                transactionHash
+                              );
+                              if (explorerLink) {
+                                window.open(explorerLink, '_blank');
+                              }
+                            }}
+                            variant="outline"
+                            size="sm"
+                            className="flex-1"
+                          >
+                            <ExternalLink className="h-4 w-4 mr-2" />
+                            View on Explorer
+                          </Button>
+                        )}
+                        <Button
+                          onClick={() => setShowDelegationDialog(false)}
+                          variant="default"
+                          size="sm"
+                          className="flex-1"
+                        >
+                          Done
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : !subscriptionSuccessful ? (
+                // Keep the existing delegation display for non-subscription cases
+                <>
+                  <div className="bg-muted p-4 rounded-md overflow-auto">
+                    <pre className="text-xs whitespace-pre-wrap break-all">{signedDelegation}</pre>
+                  </div>
+                  <Button
+                    onClick={() => {
+                      navigator.clipboard.writeText(signedDelegation || '');
+                      toast({
+                        title: 'Copied',
+                        description: 'Delegation copied to clipboard',
+                      });
+                    }}
+                  >
+                    Copy Delegation
+                  </Button>
+                </>
+              ) : (
+                <div className="text-center text-muted-foreground">
+                  Subscription created but transaction information not available
+                </div>
+              )}
             </div>
           </DialogContent>
         </Dialog>
       )}
+
+      {/* Subscription Confirmation Dialog */}
+      <Dialog open={showConfirmationDialog} onOpenChange={setShowConfirmationDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <div className="h-8 w-8 bg-blue-100 rounded-full flex items-center justify-center">
+                <FileText className="h-5 w-5 text-blue-600" />
+              </div>
+              Confirm Subscription
+            </DialogTitle>
+            <DialogDescription>
+              Please review your subscription details and accept the terms to proceed.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            {/* Subscription Summary */}
+            <div className="bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-900/20 dark:to-purple-900/20 rounded-lg p-4 border border-blue-200 dark:border-blue-800">
+              <div className="space-y-2">
+                <div className="flex justify-between items-center">
+                  <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                    Product
+                  </span>
+                  <span className="font-semibold">{productName || 'Subscription'}</span>
+                </div>
+
+                {productDescription && (
+                  <div className="flex justify-between items-start">
+                    <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                      Description
+                    </span>
+                    <span className="text-sm text-right max-w-[180px] text-gray-700 dark:text-gray-300">
+                      {productDescription}
+                    </span>
+                  </div>
+                )}
+
+                {priceDisplay && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                      Price
+                    </span>
+                    <span className="font-semibold text-blue-600 dark:text-blue-400">
+                      {priceDisplay}
+                    </span>
+                  </div>
+                )}
+
+                {intervalType && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                      Billing
+                    </span>
+                    <span className="text-sm text-gray-700 dark:text-gray-300">
+                      per {intervalType}
+                    </span>
+                  </div>
+                )}
+
+                {termLength && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                      Term
+                    </span>
+                    <span className="text-sm text-gray-700 dark:text-gray-300">
+                      {termLength} payments
+                    </span>
+                  </div>
+                )}
+
+                {networkName && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                      Network
+                    </span>
+                    <span className="text-sm text-gray-700 dark:text-gray-300">{networkName}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Terms Acceptance */}
+            <div className="space-y-3">
+              <div className="flex items-start space-x-3">
+                <Checkbox
+                  id="terms"
+                  checked={termsAccepted}
+                  onCheckedChange={(checked) => setTermsAccepted(checked === true)}
+                  className="mt-1"
+                />
+                <label
+                  htmlFor="terms"
+                  className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed cursor-pointer"
+                >
+                  I acknowledge and accept the{' '}
+                  <a
+                    href="/terms"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 underline"
+                  >
+                    Terms and Conditions
+                  </a>{' '}
+                  for this subscription service.
+                </label>
+              </div>
+
+              <div className="text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-900 rounded p-3 border">
+                <p>
+                  By proceeding, you authorize automatic payments according to the billing schedule.
+                  Gas fees are sponsored.
+                </p>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex space-x-3 pt-2">
+              <Button
+                onClick={() => setShowConfirmationDialog(false)}
+                variant="outline"
+                className="flex-1"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={proceedWithSubscription}
+                disabled={!termsAccepted}
+                className="flex-1 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700"
+              >
+                Confirm & Subscribe
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

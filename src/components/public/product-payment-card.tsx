@@ -11,10 +11,9 @@ import {
 import { Button } from '@/components/ui/button';
 import { useState, useEffect } from 'react';
 import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
 import { PublicProductResponse } from '@/types/product';
 import { Web3AuthDelegationButton } from '@/components/public/web3auth-delegation-button';
-import { type Address, parseUnits, formatUnits } from 'viem';
+import { parseUnits, formatUnits } from 'viem';
 import { Loader2, AlertTriangle } from 'lucide-react';
 import type { TokenQuoteResponse, TokenQuotePayload } from '@/types/token';
 
@@ -129,14 +128,30 @@ export function ProductPaymentCard({ product, isAuthenticated = false }: Product
     fetchPrice();
   }, [primaryOption, product.price.unit_amount_in_pennies, product.price.currency]);
 
-  // Format pricing information
+  // Get currency code from product price
+  const getCurrency = () => {
+    return product.price?.currency?.toUpperCase() || 'USD';
+  };
+
+  // Format pricing information with proper currency
   const formatPrice = () => {
-    if (!product.price || product.price.unit_amount_in_pennies === null || product.price.unit_amount_in_pennies === undefined) {
+    if (
+      !product.price ||
+      product.price.unit_amount_in_pennies === null ||
+      product.price.unit_amount_in_pennies === undefined
+    ) {
       return 'Price not available';
     }
-    
+
     const amount = Number(product.price.unit_amount_in_pennies) / 100; // Convert cents to dollars
-    return `$${amount.toFixed(2)}`;
+    const currency = getCurrency();
+
+    // Use appropriate currency symbol or currency code
+    if (currency === 'USD') {
+      return `$${amount.toFixed(2)}`;
+    } else {
+      return `${amount.toFixed(2)} ${currency}`;
+    }
   };
 
   // Don't render until component is mounted (prevents hydration issues)
@@ -156,52 +171,63 @@ export function ProductPaymentCard({ product, isAuthenticated = false }: Product
   return (
     <Card className="w-full max-w-md shadow-lg">
       <CardHeader className="text-center">
-        <CardTitle className="text-xl font-bold">
-          Subscribe to {product.name}
-        </CardTitle>
-        <CardDescription>
-          {product.description || 'Get access to this product'}
-        </CardDescription>
+        <CardTitle className="text-xl font-bold">Subscribe</CardTitle>
+        <CardDescription>{product.description || 'Get access to this product'}</CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-4">
-        {/* Pricing Information */}
-        <div className="text-center">
-          <div className="text-3xl font-bold text-purple-600 mb-2">
-            {formatPrice()}
-          </div>
-          {product.price?.term_length && (
-            <p className="text-sm text-muted-foreground">
-              {product.price.term_length} payment term
-            </p>
-          )}
-        </div>
+        {/* Subscription Plan */}
+        <div className="bg-gradient-to-r from-purple-50 to-blue-50 dark:from-purple-900/20 dark:to-blue-900/20 rounded-lg p-4 border">
+          <div className="text-center space-y-3">
+            <div className="text-3xl font-bold text-purple-600 mb-1">{formatPrice()}</div>
+            <div className="text-sm text-muted-foreground">
+              per {product.price?.interval_type || 'subscription'}
+            </div>
 
-        <Separator />
+            {/* Total Cost Calculation */}
+            {product.price?.term_length && (
+              <div className="space-y-2">
+                <div className="text-xs text-muted-foreground bg-white/50 dark:bg-gray-900/50 rounded-full px-3 py-1 inline-block">
+                  {product.price.term_length} payment term
+                </div>
+                <div className="border-t border-white/30 dark:border-gray-700/30 pt-2">
+                  <div className="text-sm text-muted-foreground">Total Cost</div>
+                  <div className="text-xl font-bold text-gray-900 dark:text-white">
+                    {(() => {
+                      const unitPrice = Number(product.price.unit_amount_in_pennies) / 100;
+                      const termLength = Number(product.price.term_length);
+                      const total = unitPrice * termLength;
+                      const currency = getCurrency();
+                      return currency === 'USD'
+                        ? `$${total.toFixed(2)}`
+                        : `${total.toFixed(2)} ${currency}`;
+                    })()}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
 
         {/* Payment Method */}
         {primaryOption && (
-          <div className="space-y-2">
-            <h4 className="font-medium text-center">Payment Method</h4>
-                         <div className="flex items-center justify-center gap-2">
-               <Badge variant="outline" className="flex items-center gap-1">
-                 {primaryOption.token_symbol}
-            </Badge>
-               <span className="text-sm text-muted-foreground">
-                 on {primaryOption.network_name}
-               </span>
-             </div>
+          <div className="text-center space-y-2">
+            <h4 className="font-medium text-sm text-muted-foreground">Payment Method</h4>
+            <div className="flex items-center justify-center gap-2">
+              <Badge variant="outline" className="flex items-center gap-1 font-medium">
+                {primaryOption.token_symbol}
+              </Badge>
+              <span className="text-sm text-muted-foreground">on {primaryOption.network_name}</span>
+            </div>
           </div>
         )}
 
-        <Separator />
-
         {/* Token Amount Display */}
-        <div className="p-4 rounded-md border bg-muted/50 min-h-[60px] flex items-center justify-center">
+        <div className="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-4 border-2 border-dashed border-gray-200 dark:border-gray-700 min-h-[80px] flex items-center justify-center">
           {isFetchingPrice ? (
             <div className="flex items-center gap-2 text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Calculating price...</span>
+              <span className="text-sm">Calculating crypto amount...</span>
             </div>
           ) : priceError ? (
             <div className="flex items-center gap-2 text-red-600">
@@ -209,40 +235,37 @@ export function ProductPaymentCard({ product, isAuthenticated = false }: Product
               <span className="text-sm">Error: {priceError}</span>
             </div>
           ) : amountInSelectedToken && primaryOption ? (
-            <div className="text-center">
-              <span className="text-sm text-muted-foreground">You will pay:</span>
-              <p className="text-lg font-semibold">
+            <div className="text-center space-y-1">
+              <div className="text-xl font-bold text-gray-900 dark:text-white">
                 {amountInSelectedToken} {primaryOption.token_symbol}
-              </p>
+              </div>
+              <div className="text-xs text-muted-foreground">≈ {formatPrice()}</div>
             </div>
           ) : (
             <span className="text-sm text-muted-foreground">Loading price...</span>
           )}
         </div>
 
-        <Separator />
-
         {/* Subscription Action */}
         <div className="space-y-4">
           {isAuthenticated ? (
             // Authenticated user - show subscription button
             <div className="space-y-3">
-              <div className="text-center p-3 border rounded-md bg-green-50 dark:bg-green-900/20">
-                <p className="text-sm text-green-700 dark:text-green-300 font-medium">
-                  ✅ Web3Auth Smart Account Ready
-                </p>
-                <p className="text-xs text-green-600 dark:text-green-400 mt-1">
-                  Your embedded wallet is ready for seamless crypto payments.
-                </p>
-              </div>
               {primaryOption && product.price && amountBigInt && (
-                 <Web3AuthDelegationButton
-                   priceId={product.price.id}
-                   productTokenId={primaryOption.product_token_id}
+                <Web3AuthDelegationButton
+                  priceId={product.price.id}
+                  productTokenId={primaryOption.product_token_id}
                   tokenAmount={amountBigInt}
                   disabled={isFetchingPrice || !!priceError || !amountBigInt}
-                 />
-               )}
+                  productName={product.name}
+                  productDescription={product.description}
+                  networkName={primaryOption.network_name}
+                  priceDisplay={formatPrice()}
+                  intervalType={product.price.interval_type}
+                  termLength={product.price.term_length}
+                  tokenDecimals={primaryOption.token_decimals}
+                />
+              )}
             </div>
           ) : (
             // Not authenticated - show sign in message
@@ -251,7 +274,8 @@ export function ProductPaymentCard({ product, isAuthenticated = false }: Product
                 🔐 Sign In Required
               </p>
               <p className="text-xs text-orange-600 dark:text-orange-400 mt-2">
-                Please sign in using the Login or Sign Up buttons in the header to subscribe to this product.
+                Please sign in using the Login or Sign Up buttons in the header to subscribe to this
+                product.
               </p>
             </div>
           )}

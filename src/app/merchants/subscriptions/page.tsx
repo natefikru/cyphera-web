@@ -1,7 +1,6 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { format } from 'date-fns';
 import { useSearchParams } from 'next/navigation';
 import { useSubscriptions } from '@/lib/hooks/use-merchant-data';
@@ -9,10 +8,6 @@ import { Suspense } from 'react';
 import dynamic from 'next/dynamic';
 
 // Dynamically import lucide-react icons
-const Calendar = dynamic(() => import('lucide-react').then((mod) => ({ default: mod.Calendar })), {
-  loading: () => <div className="h-4 w-4 bg-muted animate-pulse rounded-sm" />,
-  ssr: false,
-});
 
 const MoreHorizontal = dynamic(
   () => import('lucide-react').then((mod) => ({ default: mod.MoreHorizontal })),
@@ -147,6 +142,8 @@ export default function SubscriptionsPage() {
         return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100';
       case 'expired':
         return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100';
+      case 'completed':
+        return 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-100';
       default:
         return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100';
     }
@@ -162,6 +159,8 @@ export default function SubscriptionsPage() {
         return 'Past Due';
       case 'expired':
         return 'Expired';
+      case 'completed':
+        return 'Completed';
       default:
         return status;
     }
@@ -200,131 +199,124 @@ export default function SubscriptionsPage() {
   const endItem = Math.min(currentPage * ITEMS_PER_PAGE, total);
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div className="flex items-center gap-2">
-          <Suspense fallback={<div className="h-4 w-4 bg-muted animate-pulse rounded-sm" />}>
-            <Calendar className="h-4 w-4" />
-          </Suspense>
-          <h1 className="text-2xl font-bold">Subscriptions</h1>
-        </div>
-        <div className="flex items-center gap-4">
-          <Input placeholder="Search subscriptions..." className="max-w-sm" />
-          <Button variant="outline">Filter</Button>
-        </div>
-      </div>
-
-      <div className="rounded-md border">
-        <Suspense fallback={<div className="h-64 bg-muted animate-pulse rounded-md" />}>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Customer</TableHead>
-                <TableHead>Product</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Amount</TableHead>
-                <TableHead>Current Period</TableHead>
-                <TableHead className="w-[50px]"></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {subscriptions.length === 0 ? (
+    <div className="flex flex-col min-h-[calc(100vh-200px)]">
+      <div className="flex-1 space-y-6">
+        <div className="rounded-md border">
+          <Suspense fallback={<div className="h-64 bg-muted animate-pulse rounded-md" />}>
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-8">
-                    <div className="text-muted-foreground">No subscriptions found</div>
-                  </TableCell>
+                  <TableHead>Customer</TableHead>
+                  <TableHead>Product</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Amount</TableHead>
+                  <TableHead>Current Period</TableHead>
+                  <TableHead className="w-[50px]"></TableHead>
                 </TableRow>
-              ) : (
-                subscriptions.map((subscription) => (
-                  <TableRow key={subscription.id}>
-                    <TableCell>
-                      <div className="flex flex-col">
-                        <span className="font-medium">
-                          {subscription.customer_name || 'Unknown'}
-                        </span>
-                        <span className="text-sm text-muted-foreground">
-                          {subscription.customer_email || 'No email'}
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col">
-                        <span className="font-medium">{subscription.product.name}</span>
-                        <span className="text-sm text-muted-foreground">
-                          {subscription.product_token.token_symbol} on{' '}
-                          {subscription.product_token.network_name}
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Suspense
-                        fallback={<div className="h-5 w-12 bg-muted animate-pulse rounded-md" />}
-                      >
-                        <Badge className={getStatusColor(subscription.status)}>
-                          {formatSubscriptionStatus(subscription.status)}
-                        </Badge>
-                      </Suspense>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col">
-                        <span className="font-medium">
-                          ${(subscription.price.unit_amount_in_pennies / 100).toFixed(2)}
-                        </span>
-                        <span className="text-sm text-muted-foreground">
-                          {subscription.price.currency?.toUpperCase() || 'USD'}
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col text-sm">
-                        <span>
-                          {subscription.current_period_start
-                            ? format(new Date(subscription.current_period_start), 'MMM dd, yyyy')
-                            : 'N/A'}
-                        </span>
-                        <span className="text-muted-foreground">
-                          to{' '}
-                          {subscription.current_period_end
-                            ? format(new Date(subscription.current_period_end), 'MMM dd, yyyy')
-                            : 'N/A'}
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Suspense
-                        fallback={<div className="h-8 w-8 bg-muted animate-pulse rounded-md" />}
-                      >
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-8 w-8 p-0">
-                              <span className="sr-only">Open menu</span>
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem>View Details</DropdownMenuItem>
-                            <DropdownMenuItem>Cancel Subscription</DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </Suspense>
+              </TableHeader>
+              <TableBody>
+                {subscriptions.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-8">
+                      <div className="text-muted-foreground">No subscriptions found</div>
                     </TableCell>
                   </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </Suspense>
+                ) : (
+                  subscriptions.map((subscription) => (
+                    <TableRow key={subscription.id}>
+                      <TableCell>
+                        <div className="flex flex-col">
+                          <span className="font-medium">
+                            {subscription.customer_name || 'Unknown'}
+                          </span>
+                          <span className="text-sm text-muted-foreground">
+                            {subscription.customer_email || 'No email'}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col">
+                          <span className="font-medium">{subscription.product.name}</span>
+                          <span className="text-sm text-muted-foreground">
+                            {subscription.product_token.token_symbol} on{' '}
+                            {subscription.product_token.network_name}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Suspense
+                          fallback={<div className="h-5 w-12 bg-muted animate-pulse rounded-md" />}
+                        >
+                          <Badge className={getStatusColor(subscription.status)}>
+                            {formatSubscriptionStatus(subscription.status)}
+                          </Badge>
+                        </Suspense>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col">
+                          <span className="font-medium">
+                            ${(subscription.price.unit_amount_in_pennies / 100).toFixed(2)}
+                          </span>
+                          <span className="text-sm text-muted-foreground">
+                            {subscription.price.currency?.toUpperCase() || 'USD'}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col text-sm">
+                          <span>
+                            {subscription.current_period_start
+                              ? format(new Date(subscription.current_period_start), 'MMM dd, yyyy')
+                              : 'N/A'}
+                          </span>
+                          <span className="text-muted-foreground">
+                            to{' '}
+                            {subscription.current_period_end
+                              ? format(new Date(subscription.current_period_end), 'MMM dd, yyyy')
+                              : 'N/A'}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Suspense
+                          fallback={<div className="h-8 w-8 bg-muted animate-pulse rounded-md" />}
+                        >
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" className="h-8 w-8 p-0">
+                                <span className="sr-only">Open menu</span>
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem>View Details</DropdownMenuItem>
+                              <DropdownMenuItem>Cancel Subscription</DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </Suspense>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </Suspense>
+        </div>
       </div>
 
-      <Suspense fallback={<div className="h-10 w-full bg-muted animate-pulse rounded-md" />}>
-        <SubscriptionsPagination
-          currentPage={currentPage}
-          hasMore={hasMore}
-          startItem={startItem}
-          endItem={endItem}
-          total={total}
-        />
-      </Suspense>
+      {subscriptionsData && (
+        <div className="mt-8 pt-4">
+          <Suspense fallback={<div className="h-10 w-full bg-muted animate-pulse rounded-md" />}>
+            <SubscriptionsPagination
+              currentPage={currentPage}
+              hasMore={hasMore}
+              startItem={startItem}
+              endItem={endItem}
+              total={total}
+            />
+          </Suspense>
+        </div>
+      )}
     </div>
   );
 }

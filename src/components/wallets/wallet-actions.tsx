@@ -35,10 +35,13 @@ const CreateCircleWalletDialog = dynamic(
 );
 
 // Dynamically import lucide icons
-const Plus = dynamic(() => import('lucide-react').then((mod) => ({ default: mod.Plus })), {
-  loading: () => <div className="h-4 w-4 bg-muted animate-pulse rounded" />,
-  ssr: false,
-});
+const MoreVertical = dynamic(
+  () => import('lucide-react').then((mod) => ({ default: mod.MoreVertical })),
+  {
+    loading: () => <div className="h-4 w-4 bg-muted animate-pulse rounded" />,
+    ssr: false,
+  }
+);
 
 const CircleIcon = dynamic(
   () => import('lucide-react').then((mod) => ({ default: mod.CircleIcon })),
@@ -93,7 +96,7 @@ export function WalletActions({ networks }: WalletActionsProps) {
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="icon">
             <Suspense fallback={<div className="h-4 w-4 bg-muted animate-pulse rounded" />}>
-              <Plus className="h-4 w-4" />
+              <MoreVertical className="h-4 w-4" />
             </Suspense>
           </Button>
         </DropdownMenuTrigger>

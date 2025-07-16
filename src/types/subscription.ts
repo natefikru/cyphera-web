@@ -27,14 +27,21 @@ export interface SubscriptionResponse {
   customer_name?: string;
   customer_email?: string;
   token_amount: string;
+  total_amount_in_cents?: number;
   status: SubscriptionStatus;
   current_period_start: string;
   current_period_end: string;
+  next_redemption_date?: string;
   trial_start?: string;
   trial_end?: string;
   canceled_at?: string;
   created_at: string;
   updated_at: string;
+  initial_transaction_hash?: string;
+  metadata?: {
+    wallet_address?: string;
+    [key: string]: any;
+  };
   price: PriceResponse;
   product: ProductResponse;
   product_token: ProductTokenResponse;
