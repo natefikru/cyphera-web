@@ -1,29 +1,30 @@
-import { NextResponse } from 'next/server';
-import { getAPIContext } from '@/lib/cyphera-api/server-api';
+import { NextResponse, NextRequest } from 'next/server';
+import { getAPIContextFromSession } from '@/lib/cyphera-api/server-api';
 import { requireAuth } from '@/lib/auth/require-auth';
 import type { UpdateProductTokenRequest } from '@/types/product';
 
 interface RouteParams {
-  params: {
+  params: Promise<{
     productId: string;
     networkId: string;
     tokenId: string;
-  };
+  }>;
 }
 
 /**
  * GET /api/products/[productId]/networks/[networkId]/tokens/[tokenId]
  * Gets a specific token by ID for a product's network
  */
-export async function GET(_: Request, { params }: RouteParams) {
+export async function GET(request: NextRequest, { params }: RouteParams) {
   try {
     await requireAuth();
-    const { api, userContext } = await getAPIContext();
+    const { api, userContext } = await getAPIContextFromSession(request);
+    const { productId, networkId, tokenId } = await params;
     const token = await api.products.getProductTokenById(
       userContext,
-      params.productId,
-      params.networkId,
-      params.tokenId
+      productId,
+      networkId,
+      tokenId
     );
     return NextResponse.json(token);
   } catch (error) {
@@ -39,17 +40,18 @@ export async function GET(_: Request, { params }: RouteParams) {
  * PUT /api/products/[productId]/networks/[networkId]/tokens/[tokenId]
  * Updates a specific token by ID for a product's network
  */
-export async function PUT(request: Request, { params }: RouteParams) {
+export async function PUT(request: NextRequest, { params }: RouteParams) {
   try {
     await requireAuth();
     const body = (await request.json()) as UpdateProductTokenRequest;
 
-    const { api, userContext } = await getAPIContext();
+    const { api, userContext } = await getAPIContextFromSession(request);
+    const { productId, networkId, tokenId } = await params;
     const token = await api.products.updateProductToken(
       userContext,
-      params.productId,
-      params.networkId,
-      params.tokenId,
+      productId,
+      networkId,
+      tokenId,
       body
     );
 
@@ -67,16 +69,12 @@ export async function PUT(request: Request, { params }: RouteParams) {
  * DELETE /api/products/[productId]/networks/[networkId]/tokens/[tokenId]
  * Deletes a specific token by ID for a product's network
  */
-export async function DELETE(_: Request, { params }: RouteParams) {
+export async function DELETE(request: NextRequest, { params }: RouteParams) {
   try {
     await requireAuth();
-    const { api, userContext } = await getAPIContext();
-    await api.products.deleteProductToken(
-      userContext,
-      params.productId,
-      params.networkId,
-      params.tokenId
-    );
+    const { api, userContext } = await getAPIContextFromSession(request);
+    const { productId, networkId, tokenId } = await params;
+    await api.products.deleteProductToken(userContext, productId, networkId, tokenId);
 
     // Return 204 No Content for successful deletion
     return new NextResponse(null, { status: 204 });

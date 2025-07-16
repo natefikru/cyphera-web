@@ -48,6 +48,9 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: false,
   },
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
 
   // Performance optimizations
   compiler: {

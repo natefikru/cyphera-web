@@ -48,9 +48,12 @@ export async function POST(request: NextRequest) {
  * Lists Circle wallets.
  * Calls the backend service which uses Public Headers + User-Token header.
  */
-export async function GET(request: NextRequest, { params }: { params: { workspaceId: string } }) {
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ workspaceId: string }> }
+) {
   try {
-    const { workspaceId } = params;
+    const { workspaceId } = await params;
     if (!workspaceId) {
       return NextResponse.json({ error: 'Workspace ID is required in path' }, { status: 400 });
     }

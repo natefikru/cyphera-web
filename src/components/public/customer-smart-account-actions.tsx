@@ -8,25 +8,27 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { AlertCircle, Send, Wallet, CheckCircle2, Loader2 } from 'lucide-react';
-import { useWeb3AuthSmartAccount } from '@/hooks/use-web3auth-smart-account';
+import { useAccount, useBalance, useSendTransaction, useWaitForTransactionReceipt } from 'wagmi';
+import { useWeb3AuthUser } from '@web3auth/modal/react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 
 export function CustomerSmartAccountActions() {
+  const { address, isConnected } = useAccount();
+  const { userInfo } = useWeb3AuthUser();
+  const { data: balance, isLoading: isLoadingBalance } = useBalance({ address });
   const {
-    address,
-    isConnected,
-    isSmartAccount,
-    isSmartAccountReady,
-    balance,
-    isLoadingBalance,
-    sendEther,
-    transactionHash,
-    transactionError,
-    isTransactionPending,
-    isConfirming,
-    isConfirmed,
-    userInfo,
-  } = useWeb3AuthSmartAccount();
+    data: transactionHash,
+    error: transactionError,
+    isPending: isTransactionPending,
+    sendTransaction,
+  } = useSendTransaction();
+  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({
+    hash: transactionHash,
+  });
+
+  // Smart account is ready if we have an address and connection
+  const isSmartAccountReady = isConnected && !!address;
+  const isSmartAccount = true; // With web3auth, we always use smart accounts
 
   const [toAddress, setToAddress] = useState('');
   const [amount, setAmount] = useState('');
@@ -36,7 +38,10 @@ export function CustomerSmartAccountActions() {
     if (!toAddress || !amount) return;
 
     try {
-      await sendEther(toAddress as Hex, amount);
+      sendTransaction({
+        to: toAddress as Hex,
+        value: parseEther(amount),
+      });
     } catch (error) {
       console.error('Transaction failed:', error);
     }
@@ -189,8 +194,8 @@ export function CustomerSmartAccountActions() {
                 />
               </div>
 
-              <Button 
-                type="submit" 
+              <Button
+                type="submit"
                 disabled={isTransactionPending || isConfirming || !toAddress || !amount}
                 className="w-full"
               >
@@ -226,9 +231,7 @@ export function CustomerSmartAccountActions() {
                 {isConfirming && (
                   <Alert>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    <AlertDescription>
-                      Waiting for transaction confirmation...
-                    </AlertDescription>
+                    <AlertDescription>Waiting for transaction confirmation...</AlertDescription>
                   </Alert>
                 )}
 
@@ -246,9 +249,7 @@ export function CustomerSmartAccountActions() {
             {transactionError && (
               <Alert variant="destructive" className="mt-4">
                 <AlertCircle className="h-4 w-4" />
-                <AlertDescription>
-                  Transaction failed: {transactionError.message}
-                </AlertDescription>
+                <AlertDescription>Transaction failed: {transactionError.message}</AlertDescription>
               </Alert>
             )}
           </CardContent>
@@ -259,9 +260,7 @@ export function CustomerSmartAccountActions() {
       <Card>
         <CardHeader>
           <CardTitle>Smart Account Benefits</CardTitle>
-          <CardDescription>
-            Advantages of using Web3Auth smart accounts
-          </CardDescription>
+          <CardDescription>Advantages of using Web3Auth smart accounts</CardDescription>
         </CardHeader>
         <CardContent>
           <ul className="space-y-2 text-sm">
@@ -290,4 +289,4 @@ export function CustomerSmartAccountActions() {
       </Card>
     </div>
   );
-} 
+}

@@ -6,9 +6,12 @@ import { getAPIContextFromSession } from '@/lib/cyphera-api/server-api';
  * Creates a Circle user token.
  * Calls the backend service which uses an Admin API Key.
  */
-export async function POST(request: NextRequest, { params }: { params: { circleUserId: string } }) {
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ circleUserId: string }> }
+) {
   try {
-    const { circleUserId } = params;
+    const { circleUserId } = await params;
     if (!circleUserId) {
       return NextResponse.json({ error: 'User ID is required in path' }, { status: 400 });
     }

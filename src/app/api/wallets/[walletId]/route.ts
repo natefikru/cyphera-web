@@ -4,9 +4,9 @@ import { requireAuth } from '@/lib/auth/require-auth';
 import type { UpdateWalletRequest } from '@/types/wallet';
 
 interface RouteParams {
-  params: {
+  params: Promise<{
     walletId: string;
-  };
+  }>;
 }
 
 /**
@@ -19,7 +19,8 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const body = (await request.json()) as UpdateWalletRequest;
 
     const { api, userContext } = await getAPIContextFromSession(request);
-    const wallet = await api.wallets.updateWallet(userContext, params.walletId, body);
+    const { walletId } = await params;
+    const wallet = await api.wallets.updateWallet(userContext, walletId, body);
 
     return NextResponse.json(wallet);
   } catch (error) {
@@ -40,7 +41,8 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
   try {
     await requireAuth();
     const { api, userContext } = await getAPIContextFromSession(request);
-    await api.wallets.deleteWallet(userContext, params.walletId);
+    const { walletId } = await params;
+    await api.wallets.deleteWallet(userContext, walletId);
     return new NextResponse(null, { status: 204 });
   } catch (error) {
     if (error instanceof Error && error.message === 'Unauthorized') {

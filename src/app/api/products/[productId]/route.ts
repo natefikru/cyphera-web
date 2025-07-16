@@ -1,23 +1,24 @@
-import { NextResponse } from 'next/server';
-import { getAPIContext } from '@/lib/cyphera-api/server-api';
+import { NextResponse, NextRequest } from 'next/server';
+import { getAPIContextFromSession } from '@/lib/cyphera-api/server-api';
 import { requireAuth } from '@/lib/auth/require-auth';
 import type { UpdateProductRequest } from '@/types/product';
 
 interface RouteParams {
-  params: {
+  params: Promise<{
     productId: string;
-  };
+  }>;
 }
 
 /**
  * GET /api/products/[productId]
  * Gets a specific product by ID
  */
-export async function GET(_: Request, { params }: RouteParams) {
+export async function GET(request: NextRequest, { params }: RouteParams) {
   try {
     await requireAuth();
-    const { api, userContext } = await getAPIContext();
-    const product = await api.products.getProductById(userContext, params.productId);
+    const { api, userContext } = await getAPIContextFromSession(request);
+    const { productId } = await params;
+    const product = await api.products.getProductById(userContext, productId);
     return NextResponse.json(product);
   } catch (error) {
     if (error instanceof Error && error.message === 'Unauthorized') {
@@ -33,13 +34,14 @@ export async function GET(_: Request, { params }: RouteParams) {
  * PUT /api/products/[productId]
  * Updates a specific product by ID
  */
-export async function PUT(request: Request, { params }: RouteParams) {
+export async function PUT(request: NextRequest, { params }: RouteParams) {
   try {
     await requireAuth();
     const body = (await request.json()) as UpdateProductRequest;
 
-    const { api, userContext } = await getAPIContext();
-    const product = await api.products.updateProduct(userContext, params.productId, body);
+    const { api, userContext } = await getAPIContextFromSession(request);
+    const { productId } = await params;
+    const product = await api.products.updateProduct(userContext, productId, body);
 
     return NextResponse.json(product);
   } catch (error) {
@@ -56,11 +58,12 @@ export async function PUT(request: Request, { params }: RouteParams) {
  * DELETE /api/products/[productId]
  * Deletes a specific product by ID
  */
-export async function DELETE(_: Request, { params }: RouteParams) {
+export async function DELETE(request: NextRequest, { params }: RouteParams) {
   try {
     await requireAuth();
-    const { api, userContext } = await getAPIContext();
-    await api.products.deleteProduct(userContext, params.productId);
+    const { api, userContext } = await getAPIContextFromSession(request);
+    const { productId } = await params;
+    await api.products.deleteProduct(userContext, productId);
 
     return new NextResponse(null, { status: 204 });
   } catch (error) {
