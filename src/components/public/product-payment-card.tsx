@@ -225,9 +225,8 @@ export function ProductPaymentCard({ product, isAuthenticated = false }: Product
         {/* Token Amount Display */}
         <div className="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-4 border-2 border-dashed border-gray-200 dark:border-gray-700 min-h-[80px] flex items-center justify-center">
           {isFetchingPrice ? (
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              <span className="text-sm">Calculating crypto amount...</span>
+            <div className="flex items-center justify-center">
+              <Loader2 className="h-6 w-6 animate-spin text-purple-600" />
             </div>
           ) : priceError ? (
             <div className="flex items-center gap-2 text-red-600">
@@ -242,7 +241,7 @@ export function ProductPaymentCard({ product, isAuthenticated = false }: Product
               <div className="text-xs text-muted-foreground">≈ {formatPrice()}</div>
             </div>
           ) : (
-            <span className="text-sm text-muted-foreground">Loading price...</span>
+            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-purple-600 mx-auto"></div>
           )}
         </div>
 

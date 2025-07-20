@@ -48,14 +48,6 @@ const DropdownMenuContent = dynamic(
   }
 );
 
-const DropdownMenuItem = dynamic(
-  () => import('@/components/ui/dropdown-menu').then((mod) => ({ default: mod.DropdownMenuItem })),
-  {
-    loading: () => <div className="h-8 w-full bg-muted animate-pulse rounded-md" />,
-    ssr: false,
-  }
-);
-
 const DropdownMenuTrigger = dynamic(
   () =>
     import('@/components/ui/dropdown-menu').then((mod) => ({ default: mod.DropdownMenuTrigger })),
@@ -67,22 +59,11 @@ const DropdownMenuTrigger = dynamic(
 
 const CreateProductDialog = dynamic(
   () =>
-    import('@/components/products/create-product-dialog').then((mod) => ({
-      default: mod.CreateProductDialog,
+    import('@/components/products/create-product-multi-step-dialog').then((mod) => ({
+      default: mod.CreateProductMultiStepDialog,
     })),
   {
     loading: () => <div className="h-10 w-32 bg-muted animate-pulse rounded-md" />,
-    ssr: false,
-  }
-);
-
-const EditProductDialog = dynamic(
-  () =>
-    import('@/components/products/edit-product-dialog').then((mod) => ({
-      default: mod.EditProductDialog,
-    })),
-  {
-    loading: () => <div className="h-8 w-8 bg-muted animate-pulse rounded-md" />,
     ssr: false,
   }
 );
@@ -105,35 +86,6 @@ const PublishProductDialog = dynamic(
     })),
   {
     loading: () => <div className="h-8 w-8 bg-muted animate-pulse rounded-md" />,
-    ssr: false,
-  }
-);
-
-const Card = dynamic(() => import('@/components/ui/card').then((mod) => ({ default: mod.Card })), {
-  loading: () => <div className="h-64 bg-muted animate-pulse rounded-md" />,
-  ssr: false,
-});
-
-const CardContent = dynamic(
-  () => import('@/components/ui/card').then((mod) => ({ default: mod.CardContent })),
-  {
-    loading: () => <div className="h-32 bg-muted animate-pulse rounded-md" />,
-    ssr: false,
-  }
-);
-
-const CardFooter = dynamic(
-  () => import('@/components/ui/card').then((mod) => ({ default: mod.CardFooter })),
-  {
-    loading: () => <div className="h-12 bg-muted animate-pulse rounded-md" />,
-    ssr: false,
-  }
-);
-
-const CardHeader = dynamic(
-  () => import('@/components/ui/card').then((mod) => ({ default: mod.CardHeader })),
-  {
-    loading: () => <div className="h-16 bg-muted animate-pulse rounded-md" />,
     ssr: false,
   }
 );
@@ -216,6 +168,10 @@ export default function ProductsPage() {
               wallets={safeWallets}
               supportedCurrencies={SUPPORTED_CURRENCIES}
               defaultCurrency={DEFAULT_CURRENCY}
+              onWalletCreated={() => {
+                // Query invalidation is handled by the inline form, so no additional action needed
+                console.log('Wallet created successfully');
+              }}
             />
           </Suspense>
         </div>
@@ -235,58 +191,66 @@ export default function ProductsPage() {
                 wallets={safeWallets}
                 supportedCurrencies={SUPPORTED_CURRENCIES}
                 defaultCurrency={DEFAULT_CURRENCY}
+                onWalletCreated={() => {
+                  // Query invalidation is handled by the inline form, so no additional action needed
+                  console.log('Wallet created successfully');
+                }}
               />
             </Suspense>
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {products.map((product) => {
-                return (
+            <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-gray-800 rounded-lg overflow-hidden">
+              {/* Table Header */}
+              <div className="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-6 py-3">
+                <div className="grid grid-cols-12 gap-4 text-sm font-medium text-gray-700 dark:text-gray-300">
+                  <div className="col-span-3">Product</div>
+                  <div className="col-span-2">Type & Billing</div>
+                  <div className="col-span-1">Price</div>
+                  <div className="col-span-1">Status</div>
+                  <div className="col-span-3">Payment Methods</div>
+                  <div className="col-span-2">Actions</div>
+                </div>
+              </div>
+
+              {/* Product Rows */}
+              <div className="divide-y divide-gray-200 dark:divide-gray-700">
+                {products.map((product) => (
                   <Suspense
                     key={product.id}
-                    fallback={<div className="h-64 bg-muted animate-pulse rounded-md" />}
+                    fallback={<div className="h-20 bg-muted animate-pulse" />}
                   >
-                    <Card className="flex flex-col h-full transition-all duration-200 hover:shadow-lg hover:scale-[1.02] hover:border-blue-200 dark:hover:border-blue-800">
-                      <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
-                        <div className="space-y-1">
-                          <h3 className="font-semibold text-lg">{product.name}</h3>
-                          <p className="text-sm text-muted-foreground">{product.description}</p>
-                        </div>
-                        <Suspense
-                          fallback={<div className="h-8 w-8 bg-muted animate-pulse rounded-md" />}
-                        >
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon" className="h-8 w-8">
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              {product.active && <DropdownMenuItem>View Details</DropdownMenuItem>}
-                              <EditProductDialog
-                                product={product}
-                                networks={safeActiveNetworks}
-                                wallets={safeWallets}
-                                supportedCurrencies={SUPPORTED_CURRENCIES}
-                                defaultCurrency={DEFAULT_CURRENCY}
-                              />
-                              <DeleteProductButton productId={product.id} />
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </Suspense>
-                      </CardHeader>
-                      <CardContent className="space-y-4">
-                        <div className="flex justify-between items-center">
+                    <div className="px-6 py-4 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                      <div className="grid grid-cols-12 gap-4 items-center">
+                        {/* Product Info */}
+                        <div className="col-span-3">
                           <div className="space-y-1">
-                            <p className="text-sm font-medium">
+                            <h3 className="font-semibold text-lg text-gray-900 dark:text-gray-100">
+                              {product.name}
+                            </h3>
+                            {product.description && (
+                              <p className="text-sm text-muted-foreground line-clamp-2">
+                                {product.description}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Type & Billing */}
+                        <div className="col-span-2">
+                          <div className="space-y-1">
+                            <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
                               {formatProductType(product.prices?.[0]?.type || '')}
                             </p>
-                            <p className="text-sm text-muted-foreground">
+                            <p className="text-xs text-muted-foreground">
                               {formatProductInterval(product)}
                             </p>
                           </div>
-                          <p className="text-lg font-semibold">
+                        </div>
+
+                        {/* Price */}
+                        <div className="col-span-1">
+                          <p className="text-lg font-semibold text-gray-900 dark:text-gray-100">
                             {product.prices?.[0]?.currency === 'EUR' ? (
                               <>
                                 {((product.prices?.[0]?.unit_amount_in_pennies ?? 0) / 100).toFixed(
@@ -313,7 +277,8 @@ export default function ProductsPage() {
                           </p>
                         </div>
 
-                        <div className="flex items-center gap-2 flex-wrap">
+                        {/* Status */}
+                        <div className="col-span-1">
                           {product.active ? (
                             <span className="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900 dark:text-green-300">
                               Active
@@ -323,78 +288,106 @@ export default function ProductsPage() {
                               Draft
                             </span>
                           )}
-                          {product.product_tokens
-                            ?.filter(
-                              (token: ProductTokenResponse) =>
-                                token.id && token.network_id && token.token_id && token.active
-                            )
-                            .map((token: ProductTokenResponse) => {
-                              const network = safeActiveNetworks.find(
-                                (n) => n.network.id === token.network_id
-                              );
-                              const tokenInfo = network?.tokens.find(
-                                (t: TokenResponse) => t.id === token.token_id
-                              );
-                              if (!network || !tokenInfo) return null;
-
-                              return (
-                                <span
-                                  key={`${token.network_id}:${token.token_id}`}
-                                  className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-800 dark:bg-blue-900 dark:text-blue-300"
-                                >
-                                  {network.network.name} {tokenInfo.symbol}
-                                </span>
-                              );
-                            })}
                         </div>
-                      </CardContent>
-                      <CardFooter className="pt-0">
-                        <div className="flex flex-col w-full space-y-2">
-                          {product.active && (
-                            <div className="flex items-center gap-2">
-                              <a
-                                href={`/public/prices/${product.prices?.[0]?.id}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-200 text-sm font-medium"
-                              >
-                                Product Link
-                              </a>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-6 w-6 p-0"
-                                onClick={() => {
-                                  const link = `${window.location.origin}/public/prices/${product.prices?.[0]?.id}`;
-                                  navigator.clipboard.writeText(link);
-                                }}
-                              >
-                                <Suspense
-                                  fallback={
-                                    <div className="h-4 w-4 bg-muted animate-pulse rounded-sm" />
-                                  }
-                                >
-                                  <Copy className="h-4 w-4" />
-                                </Suspense>
-                              </Button>
-                            </div>
-                          )}
 
-                          {!product.active && (
+                        {/* Payment Methods */}
+                        <div className="col-span-3">
+                          <div className="flex items-center gap-1 flex-wrap">
+                            {product.product_tokens
+                              ?.filter(
+                                (token: ProductTokenResponse) =>
+                                  token.id && token.network_id && token.token_id && token.active
+                              )
+                              .map((token: ProductTokenResponse) => {
+                                const network = safeActiveNetworks.find(
+                                  (n) => n.network.id === token.network_id
+                                );
+                                const tokenInfo = network?.tokens.find(
+                                  (t: TokenResponse) => t.id === token.token_id
+                                );
+                                if (!network || !tokenInfo) return null;
+
+                                return (
+                                  <span
+                                    key={`${token.network_id}:${token.token_id}`}
+                                    className="inline-flex items-center rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800 dark:bg-blue-900 dark:text-blue-300"
+                                  >
+                                    {network.network.name} {tokenInfo.symbol}
+                                  </span>
+                                );
+                              })}
+                          </div>
+                        </div>
+
+                        {/* Actions */}
+                        <div className="col-span-2">
+                          <div className="flex items-center gap-2">
+                            {/* Product Link for Active Products */}
+                            {product.active && (
+                              <div className="flex items-center gap-1">
+                                <a
+                                  href={`/public/prices/${product.prices?.[0]?.id}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-200 text-xs font-medium"
+                                >
+                                  Product Link
+                                </a>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-5 w-5 p-0"
+                                  onClick={() => {
+                                    const link = `${window.location.origin}/public/prices/${product.prices?.[0]?.id}`;
+                                    navigator.clipboard.writeText(link);
+                                  }}
+                                >
+                                  <Suspense
+                                    fallback={
+                                      <div className="h-3 w-3 bg-muted animate-pulse rounded-sm" />
+                                    }
+                                  >
+                                    <Copy className="h-3 w-3" />
+                                  </Suspense>
+                                </Button>
+                              </div>
+                            )}
+
+                            {/* Publish Button for Draft Products */}
+                            {!product.active && (
+                              <Suspense
+                                fallback={
+                                  <div className="h-8 w-20 bg-muted animate-pulse rounded-md" />
+                                }
+                              >
+                                <PublishProductDialog productId={product.id} />
+                              </Suspense>
+                            )}
+
+                            {/* Dropdown Menu */}
                             <Suspense
                               fallback={
-                                <div className="h-8 w-full bg-muted animate-pulse rounded-md" />
+                                <div className="h-8 w-8 bg-muted animate-pulse rounded-md" />
                               }
                             >
-                              <PublishProductDialog productId={product.id} />
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="ghost" size="icon" className="h-8 w-8">
+                                    <MoreHorizontal className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DeleteProductButton productId={product.id} />
+                                </DropdownMenuContent>
+                              </DropdownMenu>
                             </Suspense>
-                          )}
+                          </div>
                         </div>
-                      </CardFooter>
-                    </Card>
+                      </div>
+                    </div>
                   </Suspense>
-                );
-              })}
+                ))}
+              </div>
             </div>
           </>
         )}

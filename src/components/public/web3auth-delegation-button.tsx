@@ -10,7 +10,7 @@ import { createDelegation, MetaMaskSmartAccount } from '@metamask/delegation-too
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { useEnvConfig } from '@/components/env/client';
-import { Loader2, AlertCircle, CheckCircle, ExternalLink, FileText } from 'lucide-react';
+import { Loader2, CheckCircle, ExternalLink, FileText } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -18,7 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+
 import { Checkbox } from '@/components/ui/checkbox';
 import { generateExplorerLink } from '@/lib/utils/explorers';
 import { NetworkWithTokensResponse } from '@/types/network';
@@ -38,6 +38,51 @@ async function getCypheraDelegateAddress(envDelegateAddress?: string): Promise<`
   } catch (error) {
     console.error('Error getting delegate address:', error);
     throw new Error('Cyphera delegate address is not configured');
+  }
+}
+
+// Helper function to get chain ID from network name
+async function getChainIdFromNetworkName(networkName: string): Promise<number | null> {
+  try {
+    const response = await fetch('/api/networks?active=true');
+    if (!response.ok) return null;
+
+    const networks: NetworkWithTokensResponse[] = await response.json();
+    const network = networks.find(
+      (n) => n.network.name.toLowerCase() === networkName.toLowerCase()
+    );
+
+    return network?.network.chain_id || null;
+  } catch (error) {
+    console.error('Failed to get chain ID from network name:', error);
+    return null;
+  }
+}
+
+// Helper function to switch network using Web3Auth
+async function switchToNetwork(web3AuthProvider: any, targetChainId: number): Promise<void> {
+  try {
+    const hexChainId = `0x${targetChainId.toString(16)}`;
+
+    // First try to switch to the network
+    try {
+      await web3AuthProvider.request({
+        method: 'wallet_switchEthereumChain',
+        params: [{ chainId: hexChainId }],
+      });
+      console.log(`✅ Successfully switched to chain ${targetChainId}`);
+    } catch (switchError: any) {
+      // If the network doesn't exist, we might need to add it
+      if (switchError.code === 4902) {
+        console.log(`Network ${targetChainId} not found, would need to add it`);
+        throw new Error(`Network ${targetChainId} not configured in wallet`);
+      } else {
+        throw switchError;
+      }
+    }
+  } catch (error) {
+    console.error('Failed to switch network:', error);
+    throw error;
   }
 }
 
@@ -96,7 +141,7 @@ export function Web3AuthDelegationButton({
   const [transactionHash, setTransactionHash] = useState<string | null>(null);
   const [networkInfo, setNetworkInfo] = useState<NetworkWithTokensResponse | null>(null);
   const [status, setStatus] = useState<
-    'idle' | 'checking' | 'deploying' | 'signing' | 'subscribing'
+    'idle' | 'checking' | 'deploying' | 'signing' | 'subscribing' | 'switching-network'
   >('idle');
   const [subscriptionInfo, setSubscriptionInfo] = useState<any>(null);
 
@@ -156,6 +201,55 @@ export function Web3AuthDelegationButton({
     setShowConfirmationDialog(false);
 
     try {
+      // Step 0: Ensure we're on the correct network
+      if (networkName && web3Auth?.provider) {
+        setStatus('switching-network');
+        console.log('🔍 Checking network compatibility...');
+
+        const requiredChainId = await getChainIdFromNetworkName(networkName);
+        if (requiredChainId) {
+          // Get current chain ID
+          const currentChainId = (await web3Auth.provider.request({
+            method: 'eth_chainId',
+          })) as string;
+          const currentChainIdDecimal = parseInt(currentChainId, 16);
+
+          console.log('🔍 Network check:', {
+            networkName,
+            requiredChainId,
+            currentChainId: currentChainIdDecimal,
+            needsSwitch: currentChainIdDecimal !== requiredChainId,
+          });
+
+          if (currentChainIdDecimal !== requiredChainId) {
+            console.log(`🔄 Switching from chain ${currentChainIdDecimal} to ${requiredChainId}`);
+
+            try {
+              await switchToNetwork(web3Auth.provider, requiredChainId);
+
+              toast({
+                title: 'Network Switched',
+                description: `Successfully switched to ${networkName}`,
+              });
+
+              // Give a moment for the network switch to propagate
+              await new Promise((resolve) => setTimeout(resolve, 1000));
+            } catch (switchError) {
+              console.error('❌ Failed to switch network:', switchError);
+              toast({
+                title: 'Network Switch Failed',
+                description: `Please manually switch to ${networkName} in your wallet and try again.`,
+                variant: 'destructive',
+              });
+              setStatus('idle');
+              return;
+            }
+          } else {
+            console.log('✅ Already on correct network');
+          }
+        }
+      }
+
       // Step 1: Check deployment status
       setStatus('checking');
       console.log('🔍 Checking smart account deployment status via bytecode...');
@@ -338,14 +432,16 @@ export function Web3AuthDelegationButton({
 
   const getButtonText = () => {
     if (!isAuthenticated) return 'Sign In to Subscribe';
-    if (!isSmartAccountReady) return 'Smart Account Loading...';
+    if (!isSmartAccountReady) return 'Subscribe';
     if (!deploymentSupported) return 'Network Not Supported';
-    if (isDeployed === false && deploymentSupported) return 'Deploy & Subscribe';
+    if (isDeployed === false && deploymentSupported) return 'Subscribe';
     return 'Subscribe';
   };
 
   const getStatusText = () => {
     switch (status) {
+      case 'switching-network':
+        return 'Switching network...';
       case 'checking':
         return 'Checking smart account...';
       case 'deploying':
@@ -360,6 +456,7 @@ export function Web3AuthDelegationButton({
   };
 
   const getStatusIcon = () => {
+    if (status === 'switching-network') return <Loader2 className="mr-2 h-4 w-4 animate-spin" />;
     if (status === 'checking') return <Loader2 className="mr-2 h-4 w-4 animate-spin" />;
     if (status === 'deploying') return <Loader2 className="mr-2 h-4 w-4 animate-spin" />;
     if (status === 'signing') return <Loader2 className="mr-2 h-4 w-4 animate-spin" />;
@@ -380,44 +477,11 @@ export function Web3AuthDelegationButton({
   return (
     <>
       <div className="space-y-3">
-        {/* Deployment status indicator */}
-        {isAuthenticated && isSmartAccountReady && (
-          <div className="text-sm">
-            {isDeployed === false && deploymentSupported && (
-              <Alert className="border-blue-200 bg-blue-50">
-                <AlertCircle className="h-4 w-4 text-blue-600" />
-                <AlertDescription className="text-blue-700">
-                  Smart account needs deployment (no bytecode found) - gasless via
-                  AccountAbstractionProvider
-                </AlertDescription>
-              </Alert>
-            )}
-
-            {isDeployed === null && deploymentSupported && (
-              <Alert className="border-yellow-200 bg-yellow-50">
-                <AlertCircle className="h-4 w-4 text-yellow-600" />
-                <AlertDescription className="text-yellow-700">
-                  Checking smart account deployment status via bytecode...
-                </AlertDescription>
-              </Alert>
-            )}
-
-            {!deploymentSupported && (
-              <Alert className="border-orange-200 bg-orange-50">
-                <AlertCircle className="h-4 w-4 text-orange-600" />
-                <AlertDescription className="text-orange-700">
-                  Network doesn&apos;t support smart account deployment
-                </AlertDescription>
-              </Alert>
-            )}
-          </div>
-        )}
-
         <Button
           onClick={handleCreateDelegation}
           disabled={isButtonDisabled()}
           variant="default"
-          className="w-full py-6 text-base"
+          className="w-full py-6 text-base bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white disabled:opacity-50"
           suppressHydrationWarning
         >
           {status !== 'idle' && mounted ? (

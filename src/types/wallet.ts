@@ -14,7 +14,7 @@ export interface CircleWalletData {
 export interface WalletResponse {
   id: string;
   object: string;
-  account_id: string;
+  workspace_id: string;
   wallet_type: string; // 'wallet' or 'circle_wallet'
   wallet_address: string;
   network_type: string;
@@ -42,10 +42,9 @@ export interface WalletListResponse {
  * Request payload for creating a wallet
  */
 export interface CreateWalletRequest {
-  wallet_type: string; // 'wallet' or 'circle_wallet' or 'web3auth' 
+  wallet_type: string; // 'wallet' or 'circle_wallet' or 'web3auth'
   wallet_address: string;
   network_type: string;
-  network_id?: string; // Optional - backend will configure if not provided
   nickname?: string;
   ens?: string;
   is_primary: boolean;

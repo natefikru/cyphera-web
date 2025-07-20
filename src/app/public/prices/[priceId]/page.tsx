@@ -87,9 +87,6 @@ export default function ProductByPriceIdPage({ params }: ProductByPriceIdPagePro
       <div className="flex-1 container mx-auto p-8 space-y-8">
         <div className="flex items-center justify-center py-12">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
-          <p className="ml-4 text-gray-600">
-            {loading ? 'Loading product...' : 'Initializing authentication...'}
-          </p>
         </div>
       </div>
     );
