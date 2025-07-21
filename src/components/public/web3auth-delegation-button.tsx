@@ -10,6 +10,7 @@ import { createDelegation, MetaMaskSmartAccount } from '@metamask/delegation-too
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { useEnvConfig } from '@/components/env/client';
+import { useNetworkContext } from '@/contexts/network-context';
 import { Loader2, CheckCircle, ExternalLink, FileText } from 'lucide-react';
 import {
   Dialog,
@@ -128,6 +129,9 @@ export function Web3AuthDelegationButton({
 
   // Get Web3Auth instance to access the underlying smart account
   const { web3Auth } = useWeb3Auth();
+  
+  // Get current network context
+  const { currentNetwork } = useNetworkContext();
 
   const envConfig = useEnvConfig();
   const { toast } = useToast();
@@ -487,6 +491,18 @@ export function Web3AuthDelegationButton({
   }
 
   const getButtonText = () => {
+    // Debug logging to understand the state
+    console.log('🔍 [Web3AuthDelegationButton] Button state debug:', {
+      isAuthenticated,
+      isSmartAccountReady,
+      deploymentSupported,
+      isDeployed,
+      smartAccountAddress,
+      networkName,
+      currentNetworkChainId: currentNetwork?.network.chain_id,
+      web3AuthAccountAbstractionProvider: !!web3Auth?.accountAbstractionProvider,
+    });
+    
     if (!isAuthenticated) return 'Sign In to Subscribe';
     if (!isSmartAccountReady) return 'Subscribe';
     if (!deploymentSupported) return 'Network Not Supported';

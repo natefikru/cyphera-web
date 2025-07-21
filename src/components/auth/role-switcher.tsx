@@ -23,10 +23,18 @@ interface RoleSwitcherProps {
 
 export function RoleSwitcher({ currentRole, onRoleSwitch }: RoleSwitcherProps) {
   const [isLoading, setIsLoading] = useState(true);
-  const [merchantRole, setMerchantRole] = useState<UserRole>({ type: 'merchant', isAuthenticated: false, isOnboarded: false });
-  const [customerRole, setCustomerRole] = useState<UserRole>({ type: 'customer', isAuthenticated: false, isOnboarded: false });
+  const [merchantRole, setMerchantRole] = useState<UserRole>({
+    type: 'merchant',
+    isAuthenticated: false,
+    isOnboarded: false,
+  });
+  const [customerRole, setCustomerRole] = useState<UserRole>({
+    type: 'customer',
+    isAuthenticated: false,
+    isOnboarded: false,
+  });
   const [isSwitching, setIsSwitching] = useState(false);
-  
+
   const router = useRouter();
   const { toast } = useToast();
 
@@ -34,13 +42,13 @@ export function RoleSwitcher({ currentRole, onRoleSwitch }: RoleSwitcherProps) {
   useEffect(() => {
     async function checkRoleStatus() {
       setIsLoading(true);
-      
+
       try {
         // Check merchant session
         const merchantResponse = await fetch('/api/auth/me', {
           credentials: 'include',
         });
-        
+
         if (merchantResponse.ok) {
           const merchantData = await merchantResponse.json();
           setMerchantRole({
@@ -56,7 +64,7 @@ export function RoleSwitcher({ currentRole, onRoleSwitch }: RoleSwitcherProps) {
         const customerResponse = await fetch('/api/auth/customer/me', {
           credentials: 'include',
         });
-        
+
         if (customerResponse.ok) {
           const customerData = await customerResponse.json();
           setCustomerRole({
@@ -79,10 +87,10 @@ export function RoleSwitcher({ currentRole, onRoleSwitch }: RoleSwitcherProps) {
 
   const handleRoleSwitch = async (targetRole: 'merchant' | 'customer') => {
     setIsSwitching(true);
-    
+
     try {
       const role = targetRole === 'merchant' ? merchantRole : customerRole;
-      
+
       if (!role.isAuthenticated) {
         // Redirect to signin for the target role
         const signinUrl = targetRole === 'merchant' ? '/merchants/signin' : '/customers/signin';
@@ -93,15 +101,15 @@ export function RoleSwitcher({ currentRole, onRoleSwitch }: RoleSwitcherProps) {
       // Skip onboarding checks for merchants - go directly to dashboard
 
       // User is authenticated (and onboarded if merchant), redirect to dashboard
-      const dashboardUrl = targetRole === 'merchant' ? '/merchants/dashboard' : '/customers/dashboard';
-      
+      const dashboardUrl =
+        targetRole === 'merchant' ? '/merchants/dashboard' : '/customers/dashboard';
+
       // Call the callback if provided
       if (onRoleSwitch) {
         onRoleSwitch(targetRole);
       }
-      
+
       router.push(dashboardUrl);
-      
     } catch (error) {
       console.error('Error switching roles:', error);
       toast({
@@ -146,9 +154,7 @@ export function RoleSwitcher({ currentRole, onRoleSwitch }: RoleSwitcherProps) {
   return (
     <div className="space-y-6">
       <div className="text-center">
-        <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-          Choose Your Role
-        </h2>
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Choose Your Role</h2>
         <p className="text-gray-600 dark:text-gray-400">
           Switch between merchant and customer experiences
         </p>
@@ -156,7 +162,9 @@ export function RoleSwitcher({ currentRole, onRoleSwitch }: RoleSwitcherProps) {
 
       <div className="grid md:grid-cols-2 gap-6">
         {/* Merchant Role */}
-        <Card className={`transition-all ${currentRole === 'merchant' ? 'ring-2 ring-blue-500' : ''}`}>
+        <Card
+          className={`transition-all ${currentRole === 'merchant' ? 'ring-2 ring-blue-500' : ''}`}
+        >
           <CardHeader>
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
@@ -167,9 +175,7 @@ export function RoleSwitcher({ currentRole, onRoleSwitch }: RoleSwitcherProps) {
                 {getRoleStatus(merchantRole).status}
               </Badge>
             </div>
-            <CardDescription>
-              Manage your business, products, and subscriptions
-            </CardDescription>
+            <CardDescription>Manage your business, products, and subscriptions</CardDescription>
           </CardHeader>
           <CardContent>
             {merchantRole.isAuthenticated && (
@@ -178,7 +184,7 @@ export function RoleSwitcher({ currentRole, onRoleSwitch }: RoleSwitcherProps) {
                 {merchantRole.name && <p>Name: {merchantRole.name}</p>}
               </div>
             )}
-            <Button 
+            <Button
               onClick={() => handleRoleSwitch('merchant')}
               disabled={isSwitching}
               className="w-full"
@@ -195,7 +201,9 @@ export function RoleSwitcher({ currentRole, onRoleSwitch }: RoleSwitcherProps) {
         </Card>
 
         {/* Customer Role */}
-        <Card className={`transition-all ${currentRole === 'customer' ? 'ring-2 ring-purple-500' : ''}`}>
+        <Card
+          className={`transition-all ${currentRole === 'customer' ? 'ring-2 ring-purple-500' : ''}`}
+        >
           <CardHeader>
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
@@ -217,7 +225,7 @@ export function RoleSwitcher({ currentRole, onRoleSwitch }: RoleSwitcherProps) {
                 {customerRole.name && <p>Name: {customerRole.name}</p>}
               </div>
             )}
-            <Button 
+            <Button
               onClick={() => handleRoleSwitch('customer')}
               disabled={isSwitching}
               className="w-full"
@@ -235,4 +243,4 @@ export function RoleSwitcher({ currentRole, onRoleSwitch }: RoleSwitcherProps) {
       </div>
     </div>
   );
-} 
+}

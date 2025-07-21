@@ -7,11 +7,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Web3AuthProvider, type Web3AuthContextConfig } from '@web3auth/modal/react';
 import { WagmiProvider } from '@web3auth/modal/react/wagmi'; // Use Web3Auth's Wagmi provider
 import { WEB3AUTH_NETWORK } from '@web3auth/modal';
-import { sepolia, mainnet, base, baseSepolia } from 'viem/chains';
 
 import type { NetworkWithTokensResponse } from '@/types/network';
 import { NetworkProvider } from '@/contexts/network-context';
-import { getFallbackNetwork, getNetworkConfigs } from '@/lib/web3/config/networks';
+import { fetchNetworks, getAllNetworkConfigs, getPimlicoUrls } from '@/lib/web3/dynamic-networks';
 
 // Create a TanStack Query client
 const queryClient = new QueryClient();
@@ -20,269 +19,114 @@ const queryClient = new QueryClient();
 const clientId = process.env.NEXT_PUBLIC_WEB3AUTH_CLIENT_ID || '';
 const pimlicoApiKey = process.env.NEXT_PUBLIC_PIMLICO_API_KEY || '';
 
-// Account Abstraction configuration for supported chains
-const accountAbstractionConfig = pimlicoApiKey
-  ? {
-      chains: [
-        {
-          chainNamespace: 'eip155',
-          chainId: `0x${mainnet.id.toString(16)}`, // Ethereum Mainnet (0x1)
-          rpcTarget: `https://mainnet.infura.io/v3/${process.env.NEXT_PUBLIC_INFURA_API_KEY}`,
-          displayName: 'Ethereum Mainnet',
-          blockExplorerUrl: 'https://etherscan.io',
-          ticker: 'ETH',
-          tickerName: 'Ethereum',
-          logo: 'https://cryptologos.cc/logos/ethereum-eth-logo.png',
-          isTestnet: false,
-          bundlerConfig: {
-            url: `https://api.pimlico.io/v2/${mainnet.id}/rpc?apikey=${pimlicoApiKey}`,
-          },
-          paymasterConfig: {
-            url: `https://api.pimlico.io/v2/${mainnet.id}/rpc?apikey=${pimlicoApiKey}`,
-          },
-        },
-        {
-          chainNamespace: 'eip155',
-          chainId: `0x${sepolia.id.toString(16)}`, // Ethereum Sepolia (0xaa36a7)
-          rpcTarget: `https://sepolia.infura.io/v3/${process.env.NEXT_PUBLIC_INFURA_API_KEY}`,
-          displayName: 'Ethereum Sepolia',
-          blockExplorerUrl: 'https://sepolia.etherscan.io',
-          ticker: 'ETH',
-          tickerName: 'Ethereum',
-          logo: 'https://cryptologos.cc/logos/ethereum-eth-logo.png',
-          isTestnet: true,
-          bundlerConfig: {
-            url: `https://api.pimlico.io/v2/${sepolia.id}/rpc?apikey=${pimlicoApiKey}`,
-          },
-          paymasterConfig: {
-            url: `https://api.pimlico.io/v2/${sepolia.id}/rpc?apikey=${pimlicoApiKey}`,
-          },
-        },
-        {
-          chainNamespace: 'eip155',
-          chainId: `0x${base.id.toString(16)}`, // Base Mainnet (0x2105)
-          rpcTarget: 'https://mainnet.base.org',
-          displayName: 'Base',
-          blockExplorerUrl: 'https://basescan.org',
-          ticker: 'ETH',
-          tickerName: 'Ethereum',
-          logo: 'https://avatars.githubusercontent.com/u/108554348?s=280&v=4',
-          isTestnet: false,
-          bundlerConfig: {
-            url: `https://api.pimlico.io/v2/${base.id}/rpc?apikey=${pimlicoApiKey}`,
-          },
-          paymasterConfig: {
-            url: `https://api.pimlico.io/v2/${base.id}/rpc?apikey=${pimlicoApiKey}`,
-          },
-        },
-        {
-          chainNamespace: 'eip155',
-          chainId: `0x${baseSepolia.id.toString(16)}`, // Base Sepolia (0x14a34)
-          rpcTarget: 'https://sepolia.base.org',
-          displayName: 'Base Sepolia',
-          blockExplorerUrl: 'https://sepolia.basescan.org',
-          ticker: 'ETH',
-          tickerName: 'Ethereum',
-          logo: 'https://avatars.githubusercontent.com/u/108554348?s=280&v=4',
-          isTestnet: true,
-          bundlerConfig: {
-            url: `https://api.pimlico.io/v2/${baseSepolia.id}/rpc?apikey=${pimlicoApiKey}`,
-          },
-          paymasterConfig: {
-            url: `https://api.pimlico.io/v2/${baseSepolia.id}/rpc?apikey=${pimlicoApiKey}`,
-          },
-        },
-      ],
-    }
-  : undefined;
-
-const web3AuthContextConfig: Web3AuthContextConfig = {
-  web3AuthOptions: {
-    clientId,
-    web3AuthNetwork: WEB3AUTH_NETWORK.SAPPHIRE_DEVNET,
-    ssr: false,
-    // Add account abstraction configuration if Pimlico API key is available and config is defined
-    ...(accountAbstractionConfig && { accountAbstractionConfig }),
-    // Set default chain to Base Sepolia to match most common usage
-    defaultChainId: '0x14a34', // Base Sepolia
-  },
-};
-
 interface Web3ProviderProps {
   children: ReactNode;
 }
 
-// Optimized fallback networks - use centralized config directly
-function getFallbackNetworks(): NetworkWithTokensResponse[] {
-  try {
-    const fallbackNetworkConfig = getFallbackNetwork();
+export function Web3Provider({ children }: Web3ProviderProps) {
+  const [networks, setNetworks] = useState<NetworkWithTokensResponse[]>([]);
+  const [web3AuthConfig, setWeb3AuthConfig] = useState<Web3AuthContextConfig | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
 
-    return [
-      {
-        network: {
-          id: fallbackNetworkConfig.chainId.toString(),
-          object: 'network',
-          name: fallbackNetworkConfig.name,
-          type: fallbackNetworkConfig.isTestnet ? 'Testnet' : 'Mainnet',
-          chain_id: fallbackNetworkConfig.chainId,
-          network_type: 'evm',
-          circle_network_type: fallbackNetworkConfig.circleNetworkType,
-          is_testnet: fallbackNetworkConfig.isTestnet,
-          block_explorer_url: fallbackNetworkConfig.explorerUrl,
-          active: true,
-          created_at: Date.now(),
-          updated_at: Date.now(),
-        },
-        tokens: [
-          {
-            id: `${fallbackNetworkConfig.chainId}-eth`,
-            object: 'token',
-            network_id: fallbackNetworkConfig.chainId.toString(),
-            name: fallbackNetworkConfig.chain.nativeCurrency.name,
-            symbol: fallbackNetworkConfig.chain.nativeCurrency.symbol,
-            decimals: fallbackNetworkConfig.chain.nativeCurrency.decimals,
-            contract_address: '',
-            gas_token: true,
-            active: true,
-            created_at: Date.now(),
-            updated_at: Date.now(),
-          },
-        ],
-      },
-    ];
-  } catch (error) {
-    console.warn('Failed to get centralized fallback network, using hardcoded fallback:', error);
-
-    // Ultra-safe hardcoded fallback
-    return [
-      {
-        network: {
-          id: 'base-sepolia',
-          object: 'network',
-          name: 'Base Sepolia',
-          type: 'Sepolia',
-          chain_id: 84532,
-          network_type: 'evm',
-          circle_network_type: 'BASE-SEPOLIA',
-          is_testnet: true,
-          block_explorer_url: 'https://sepolia.basescan.org',
-          active: true,
-          created_at: Date.now(),
-          updated_at: Date.now(),
-        },
-        tokens: [
-          {
-            id: 'base-sepolia-eth',
-            object: 'token',
-            network_id: 'base-sepolia',
-            name: 'Ethereum',
-            symbol: 'ETH',
-            decimals: 18,
-            contract_address: '',
-            gas_token: true,
-            active: true,
-            created_at: Date.now(),
-            updated_at: Date.now(),
-          },
-        ],
-      },
-    ];
-  }
-}
-
-// Optimized network conversion
-function convertCentralizedNetworksToFormat(): NetworkWithTokensResponse[] {
-  try {
-    const networkConfigs = getNetworkConfigs();
-
-    return Object.values(networkConfigs).map((config) => ({
-      network: {
-        id: config.chainId.toString(),
-        object: 'network',
-        name: config.name,
-        type: config.isTestnet ? 'Testnet' : 'Mainnet',
-        chain_id: config.chainId,
-        network_type: 'evm',
-        circle_network_type: config.circleNetworkType,
-        is_testnet: config.isTestnet,
-        block_explorer_url: config.explorerUrl,
-        active: true,
-        created_at: Date.now(),
-        updated_at: Date.now(),
-      },
-      tokens: [
-        {
-          id: `${config.chainId}-eth`,
-          object: 'token',
-          network_id: config.chainId.toString(),
-          name: config.chain.nativeCurrency.name,
-          symbol: config.chain.nativeCurrency.symbol,
-          decimals: config.chain.nativeCurrency.decimals,
-          contract_address: '',
-          gas_token: true,
-          active: true,
-          created_at: Date.now(),
-          updated_at: Date.now(),
-        },
-      ],
-    }));
-  } catch (error) {
-    console.warn('Failed to convert centralized networks, using fallback:', error);
-    return getFallbackNetworks();
-  }
-}
-
-// Optimized network provider wrapper
-function NetworkProviderWrapper({ children }: { children: ReactNode }) {
-  const [networks, setNetworks] = useState<NetworkWithTokensResponse[]>(() => {
-    // Initialize immediately with centralized config networks
-    return convertCentralizedNetworksToFormat();
-  });
-
-  // Background API fetch (non-blocking)
   useEffect(() => {
-    // Only fetch in browser environment
-    if (typeof window === 'undefined') return;
-
-    async function fetchNetworks() {
+    async function initializeNetworks() {
       try {
-        const response = await fetch('/api/networks?active=true', {
-          headers: {
-            'Cache-Control': 'max-age=300',
-          },
-        });
+        console.log('🔄 Fetching dynamic network configuration...');
 
-        if (response.ok) {
-          const apiNetworks: NetworkWithTokensResponse[] = await response.json();
-          const validNetworks = apiNetworks.filter((n) => n.network.chain_id && n.network.active);
-          if (validNetworks.length > 0) {
-            console.log('✅ Updated to API networks:', validNetworks.length, 'networks found');
-            setNetworks(validNetworks);
-          }
-        }
+        // Fetch networks from backend
+        const networkData = await fetchNetworks();
+        setNetworks(networkData);
+
+        // Get all network configs
+        const networkConfigs = await getAllNetworkConfigs();
+
+        // Build Web3Auth account abstraction configuration
+        const accountAbstractionChains = pimlicoApiKey
+          ? Array.from(networkConfigs.values())
+              .filter((config) => {
+                const pimlicoUrls = getPimlicoUrls(config.chain.id, pimlicoApiKey);
+                return config.isPimlicoSupported && pimlicoUrls !== null;
+              })
+              .map((config) => {
+                const pimlicoUrls = getPimlicoUrls(config.chain.id, pimlicoApiKey)!;
+
+                return {
+                  chainId: `0x${config.chain.id.toString(16)}`,
+                  bundlerConfig: {
+                    url: pimlicoUrls.bundlerUrl,
+                  },
+                  paymasterConfig: {
+                    url: pimlicoUrls.paymasterUrl,
+                  },
+                };
+              })
+          : [];
+
+        // Create Web3Auth configuration
+        const web3AuthContextConfig: Web3AuthContextConfig = {
+          web3AuthOptions: {
+            clientId,
+            web3AuthNetwork: WEB3AUTH_NETWORK.SAPPHIRE_DEVNET,
+            ssr: false,
+            // Add account abstraction configuration if we have chains
+            ...(accountAbstractionChains.length > 0 && {
+              accountAbstractionConfig: {
+                chains: accountAbstractionChains,
+              },
+            }),
+            // Set default chain to first available network
+            defaultChainId: `0x${Array.from(networkConfigs.keys())[0]?.toString(16) || '1'}`,
+          },
+        };
+
+        setWeb3AuthConfig(web3AuthContextConfig);
+        console.log('✅ Dynamic network configuration loaded successfully');
       } catch (err) {
-        console.warn('⚠️ Failed to fetch networks from API, using centralized configuration:', err);
+        console.error('❌ Failed to initialize networks:', err);
+        setError(err as Error);
+
+        // Fallback to minimal configuration
+        const fallbackConfig: Web3AuthContextConfig = {
+          web3AuthOptions: {
+            clientId,
+            web3AuthNetwork: WEB3AUTH_NETWORK.SAPPHIRE_DEVNET,
+            ssr: false,
+            defaultChainId: '0x1', // Ethereum mainnet as fallback
+          },
+        };
+
+        setWeb3AuthConfig(fallbackConfig);
+      } finally {
+        setIsLoading(false);
       }
     }
 
-    // Fetch networks in background without blocking UI
-    fetchNetworks();
+    initializeNetworks();
   }, []);
 
-  return <NetworkProvider networks={networks}>{children}</NetworkProvider>;
-}
+  if (isLoading || !web3AuthConfig) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
+          <p className="text-gray-600 dark:text-gray-400">Loading network configuration...</p>
+        </div>
+      </div>
+    );
+  }
 
-export function Web3Provider({ children }: Web3ProviderProps) {
-  // Web3Auth configured with automatic smart account support
-  console.log('✅ Web3Auth configured with automatic smart account support');
+  if (error) {
+    console.warn('⚠️ Network initialization error:', error.message);
+  }
 
   return (
-    <Web3AuthProvider config={web3AuthContextConfig}>
-      <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={queryClient}>
+      <Web3AuthProvider config={web3AuthConfig}>
         <WagmiProvider>
-          <NetworkProviderWrapper>{children}</NetworkProviderWrapper>
+          <NetworkProvider networks={networks}>{children}</NetworkProvider>
         </WagmiProvider>
-      </QueryClientProvider>
-    </Web3AuthProvider>
+      </Web3AuthProvider>
+    </QueryClientProvider>
   );
 }

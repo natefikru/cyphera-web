@@ -35,7 +35,7 @@ export interface CustomerSignInRequest {
   };
   wallet_data?: {
     wallet_address: string;
-    network_type: "evm" | "solana" | "cosmos" | "bitcoin" | "polkadot";
+    network_type: 'evm' | 'solana' | 'cosmos' | 'bitcoin' | 'polkadot';
     nickname?: string;
     ens?: string;
     is_primary?: boolean;
@@ -49,7 +49,7 @@ export interface CustomerSignInRequest {
  */
 export interface CustomerWalletResponse {
   id: string;
-  object: "customer_wallet";
+  object: 'customer_wallet';
   customer_id: string;
   wallet_address: string;
   network_type: string;
@@ -70,7 +70,7 @@ export interface CustomerSignInResponse {
   data: {
     customer: {
       id: string;
-      object: "customer";
+      object: 'customer';
       external_id?: string;
       email: string;
       name?: string;

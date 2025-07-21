@@ -11,26 +11,20 @@ export async function POST(request: NextRequest) {
   try {
     // Parse the request body
     const accountData: AccountRequest = await request.json();
-    
+
     // Validate required fields
     if (!accountData.metadata?.ownerWeb3AuthId) {
-      return NextResponse.json(
-        { error: 'Missing ownerWeb3AuthId in metadata' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Missing ownerWeb3AuthId in metadata' }, { status: 400 });
     }
-    
+
     if (!accountData.metadata?.verifier) {
-      return NextResponse.json(
-        { error: 'Missing verifier in metadata' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Missing verifier in metadata' }, { status: 400 });
     }
 
     // Extract the JWT token from Web3Auth data
     const rawUserInfo = accountData.metadata?.raw_userInfo as Record<string, unknown>;
     let accessToken = rawUserInfo?.idToken as string;
-    
+
     // Handle the case where frontend sends placeholder token
     if (!accessToken || accessToken === 'web3auth_no_token') {
       // Generate a temporary session token for Web3Auth users without JWT
@@ -46,10 +40,10 @@ export async function POST(request: NextRequest) {
         nickname: accountData.wallet_data.nickname,
       });
     }
-    
+
     // Create PublicAPI instance (this will have access to server-side env vars)
     const publicAPI = new PublicAPI();
-    
+
     // Call the backend signin API with wallet data
     const response: AccountAccessResponse = await publicAPI.signInOrRegister(accountData);
 
@@ -66,7 +60,7 @@ export async function POST(request: NextRequest) {
       workspace_id: workspaceId,
       email: userEmail,
     });
-    
+
     console.log('✅ [Session Debug] Created session:', {
       sessionId: sessionId.substring(0, 20) + '...',
       email: userEmail,
@@ -76,8 +70,8 @@ export async function POST(request: NextRequest) {
       backendResponse: {
         hasAccount: !!response.account,
         hasUser: !!response.user,
-        finishedOnboarding: response.account?.finished_onboarding
-      }
+        finishedOnboarding: response.account?.finished_onboarding,
+      },
     });
     console.log('🔍 [Session Debug] Session store stats after creation:', sessionStore.getStats());
 
@@ -88,7 +82,7 @@ export async function POST(request: NextRequest) {
 
     // Create response with lightweight session cookie
     const nextResponse = NextResponse.json(response);
-    
+
     // Set only session ID in cookie (lightweight and secure)
     nextResponse.cookies.set('cyphera-session', sessionId, {
       httpOnly: true,
@@ -97,18 +91,17 @@ export async function POST(request: NextRequest) {
       maxAge: 60 * 60 * 24 * 7, // 7 days
       path: '/',
     });
-    
-    console.log('🍪 [Session Debug] Cookie set with session ID:', sessionId.substring(0, 20) + '...');
-    
+
+    console.log(
+      '🍪 [Session Debug] Cookie set with session ID:',
+      sessionId.substring(0, 20) + '...'
+    );
+
     return nextResponse;
-    
   } catch (error) {
     console.error('❌ Server-side signin failed:', error);
-    
+
     const message = error instanceof Error ? error.message : 'Failed to sign in';
-    return NextResponse.json(
-      { error: message },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: message }, { status: 500 });
   }
-} 
+}

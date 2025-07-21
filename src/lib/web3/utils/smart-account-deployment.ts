@@ -1,11 +1,29 @@
 import { type Address, type PublicClient, parseEther, formatEther } from 'viem';
 import {
   createBundlerClientForChain,
-  createPaymasterClientForChain,
   isPimlicoSupported,
   isPimlicoConfigured,
 } from '@/lib/web3/config/pimlico';
-import { getNetworkConfig } from '@/lib/web3/config/networks';
+import {
+  getNetworkConfig,
+  getGasForPriority,
+  getDeploymentGasLimit,
+} from '@/lib/web3/dynamic-networks';
+
+// Type for Web3 provider with request method
+interface Web3Provider {
+  request(args: { method: string; params?: unknown[] }): Promise<unknown>;
+}
+
+// Type for Smart Account
+interface SmartAccount {
+  address: Address;
+  isDeployed?: () => Promise<boolean>;
+  client?: {
+    account?: unknown;
+    sendTransaction?: (args: unknown) => Promise<string>;
+  };
+}
 
 /**
  * Gas configuration options for smart account deployment
@@ -33,7 +51,9 @@ export async function isSmartAccountDeployed(
     });
 
     const isDeployed = bytecode !== undefined && bytecode !== '0x';
-    console.log(`📋 Smart account ${smartAccountAddress} deployment status: ${isDeployed ? 'DEPLOYED' : 'NOT DEPLOYED'}`);
+    console.log(
+      `📋 Smart account ${smartAccountAddress} deployment status: ${isDeployed ? 'DEPLOYED' : 'NOT DEPLOYED'}`
+    );
     return isDeployed;
   } catch (error) {
     console.error('Error checking smart account deployment:', error);
@@ -43,11 +63,35 @@ export async function isSmartAccountDeployed(
 
 /**
  * Get network-optimized gas prices for smart account deployments
- * Now uses centralized network configuration
+ * Now uses gas configuration from backend
  */
-function getOptimizedGasPrices(chainId: number) {
-  const networkConfig = getNetworkConfig(chainId);
-  return networkConfig.gasConfig;
+async function getOptimizedGasPrices(chainId: number): Promise<DeploymentGasConfig> {
+  // Always use 'standard' priority from backend
+  const gasSettings = await getGasForPriority(chainId, 'standard');
+
+  if (gasSettings) {
+    return {
+      maxFeePerGas: gasSettings.maxFeePerGas,
+      maxPriorityFeePerGas: gasSettings.maxPriorityFeePerGas,
+    };
+  }
+
+  // Fallback to hardcoded values if backend doesn't provide gas config
+  const networkConfig = await getNetworkConfig(chainId);
+  const isMainnet = networkConfig && !networkConfig.chain.testnet;
+
+  if (isMainnet) {
+    return {
+      maxFeePerGas: parseEther('0.00000005'), // 50 gwei
+      maxPriorityFeePerGas: parseEther('0.000000002'), // 2 gwei
+    };
+  } else {
+    // Testnet - higher gas prices to ensure inclusion
+    return {
+      maxFeePerGas: parseEther('0.0000001'), // 100 gwei
+      maxPriorityFeePerGas: parseEther('0.000000005'), // 5 gwei
+    };
+  }
 }
 
 /**
@@ -60,8 +104,8 @@ export async function estimateSmartAccountDeploymentGas(
 ): Promise<DeploymentGasConfig> {
   try {
     // Get optimized gas prices from centralized config
-    const gasPrices = getOptimizedGasPrices(chainId);
-    
+    const gasPrices = await getOptimizedGasPrices(chainId);
+
     // Estimate gas for a simple deployment transaction
     const gasLimit = await publicClient.estimateGas({
       to: smartAccountAddress,
@@ -79,11 +123,12 @@ export async function estimateSmartAccountDeploymentGas(
     };
   } catch (error) {
     console.warn('Failed to estimate deployment gas, using defaults:', error);
-    
+
     // Fallback to default values from centralized config
-    const gasPrices = getOptimizedGasPrices(chainId);
+    const gasPrices = await getOptimizedGasPrices(chainId);
+    const deploymentGasLimit = await getDeploymentGasLimit(chainId);
     return {
-      gasLimit: BigInt(100000), // Default deployment gas limit
+      gasLimit: deploymentGasLimit || BigInt(100000), // Use backend value or default
       maxFeePerGas: gasPrices.maxFeePerGas,
       maxPriorityFeePerGas: gasPrices.maxPriorityFeePerGas,
     };
@@ -94,7 +139,7 @@ export async function estimateSmartAccountDeploymentGas(
  * Deploy a smart account using standard transaction (requires gas fees)
  */
 export async function deploySmartAccountWithGas(
-  smartAccount: any,
+  smartAccount: SmartAccount,
   chainId: number,
   publicClient: PublicClient
 ): Promise<void> {
@@ -109,12 +154,14 @@ export async function deploySmartAccountWithGas(
     }
 
     // Get gas configuration from centralized config
-    const gasConfig = getOptimizedGasPrices(chainId);
+    const gasConfig = await getOptimizedGasPrices(chainId);
 
     // Get the wallet client from the smart account
     const walletClient = smartAccount.client;
-    if (!walletClient) {
-      throw new Error('Smart account must have a wallet client for deployment');
+    if (!walletClient || !walletClient.sendTransaction) {
+      throw new Error(
+        'Smart account must have a wallet client with sendTransaction for deployment'
+      );
     }
 
     // Send deployment transaction
@@ -130,7 +177,7 @@ export async function deploySmartAccountWithGas(
 
     // Wait for confirmation
     const receipt = await publicClient.waitForTransactionReceipt({
-      hash: deploymentHash,
+      hash: deploymentHash as `0x${string}`,
       timeout: 120000, // 2 minutes
     });
 
@@ -151,10 +198,14 @@ export async function deploySmartAccountWithGas(
  * @param smartAccount - The MetaMask smart account instance
  * @param chainId - The chain ID for the deployment
  * @returns Promise<void>
+ *
+ * NOTE: This function requires a proper smart account implementation that matches
+ * the viem account abstraction types. The current SmartAccount interface is simplified
+ * and doesn't include all required methods.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function deploySmartAccountWithPimlico(
-  smartAccount: any,
+  smartAccount: any, // Changed to any until proper smart account types are implemented
   chainId: number
 ): Promise<void> {
   try {
@@ -166,15 +217,17 @@ export async function deploySmartAccountWithPimlico(
       throw new Error(`Pimlico is not supported on chain ${chainId}`);
     }
 
-    if (!isPimlicoConfigured()) {
+    if (!(await isPimlicoConfigured())) {
       throw new Error('Pimlico API key is not configured');
     }
 
     // Check if already deployed
-    const isDeployed = await smartAccount.isDeployed();
-    if (isDeployed) {
-      console.log('Smart account is already deployed');
-      return;
+    if (smartAccount.isDeployed) {
+      const isDeployed = await smartAccount.isDeployed();
+      if (isDeployed) {
+        console.log('Smart account is already deployed');
+        return;
+      }
     }
 
     console.log('Deploying smart account using Pimlico bundler...');
@@ -193,6 +246,10 @@ export async function deploySmartAccountWithPimlico(
       `Step 1: Funding smart account ${smartAccount.address} with ${formatEther(fundingAmount)} ETH for gas...`
     );
 
+    if (!walletClient.sendTransaction) {
+      throw new Error('Wallet client does not support sendTransaction');
+    }
+
     const fundingTxHash = await walletClient.sendTransaction({
       to: smartAccount.address,
       value: fundingAmount,
@@ -208,10 +265,10 @@ export async function deploySmartAccountWithPimlico(
     console.log('Step 2: Sending UserOperation to deploy smart account...');
 
     // Create bundler client using centralized config
-    const bundlerClient = createBundlerClientForChain(chainId);
+    const bundlerClient = await createBundlerClientForChain(chainId);
 
     // Get optimized gas prices from centralized config
-    const gasPrices = getOptimizedGasPrices(chainId);
+    const gasPrices = await getOptimizedGasPrices(chainId);
     const maxFeePerGas = gasPrices.maxFeePerGas;
     const maxPriorityFeePerGas = gasPrices.maxPriorityFeePerGas;
 
@@ -262,15 +319,20 @@ export async function deploySmartAccountWithPimlico(
       const errorMessage = error.message.toLowerCase();
 
       if (errorMessage.includes('insufficient funds')) {
-        enhancedErrorMessage = 'Insufficient funds for smart account deployment. Please ensure the account has enough ETH for gas fees.';
+        enhancedErrorMessage =
+          'Insufficient funds for smart account deployment. Please ensure the account has enough ETH for gas fees.';
       } else if (errorMessage.includes('user operation reverted')) {
-        enhancedErrorMessage = 'Smart account deployment transaction reverted. This may be due to network congestion or invalid parameters.';
+        enhancedErrorMessage =
+          'Smart account deployment transaction reverted. This may be due to network congestion or invalid parameters.';
       } else if (errorMessage.includes('timeout')) {
-        enhancedErrorMessage = 'Smart account deployment timed out. The transaction may still be pending on the network.';
+        enhancedErrorMessage =
+          'Smart account deployment timed out. The transaction may still be pending on the network.';
       } else if (errorMessage.includes('bundler')) {
-        enhancedErrorMessage = 'Pimlico bundler error during deployment. Please check your API key and try again.';
+        enhancedErrorMessage =
+          'Pimlico bundler error during deployment. Please check your API key and try again.';
       } else if (errorMessage.includes('paymaster')) {
-        enhancedErrorMessage = 'Paymaster error during deployment. Gas sponsorship may be unavailable.';
+        enhancedErrorMessage =
+          'Paymaster error during deployment. Gas sponsorship may be unavailable.';
       } else if (errorMessage.includes('already deployed')) {
         enhancedErrorMessage = 'Smart account is already deployed.';
       } else {
@@ -290,70 +352,69 @@ export async function deploySmartAccountWithPimlico(
 export async function deploySmartAccountWithUserOperation(
   smartAccountAddress: Address,
   chainId: number,
-  web3AuthProvider: any
+  web3AuthProvider: Web3Provider
 ): Promise<string> {
-  const networkConfig = getNetworkConfig(chainId);
+  const networkConfig = await getNetworkConfig(chainId);
 
-  if (!networkConfig.pimlico.supported) {
+  if (!networkConfig || !networkConfig.isPimlicoSupported) {
     throw new Error(`Pimlico is not supported for chain ID: ${chainId}`);
   }
 
-  if (!isPimlicoConfigured()) {
+  if (!(await isPimlicoConfigured())) {
     throw new Error('Pimlico API key is not configured');
   }
 
   console.log('🚀 Deploying smart account using UserOperation pattern...');
   console.log(`📍 Smart account address: ${smartAccountAddress}`);
   console.log(`⛓️ Chain ID: ${chainId}`);
-  console.log(`⛽ Using network gas config:`, networkConfig.gasConfig);
+  const gasPrices = await getOptimizedGasPrices(chainId);
+  console.log(`⛽ Using network gas config:`, gasPrices);
 
   try {
     // Create bundler client for the specific chain
-    const bundlerClient = createBundlerClientForChain(chainId);
-    
+    const bundlerClient = await createBundlerClientForChain(chainId);
+
     // Use network config gas prices as fallback for sponsored transactions
-    const gasPrices = {
-      maxFeePerGas: networkConfig.gasConfig.maxFeePerGas,
-      maxPriorityFeePerGas: networkConfig.gasConfig.maxPriorityFeePerGas,
+    const sponsoredGasPrices = {
+      maxFeePerGas: gasPrices.maxFeePerGas || parseEther('0.0000001'),
+      maxPriorityFeePerGas: gasPrices.maxPriorityFeePerGas || parseEther('0.000000005'),
     };
-    console.log('💰 Using network gas config:', gasPrices);
+    console.log('💰 Using network gas config:', sponsoredGasPrices);
 
     // Create a minimal UserOperation - a self-transfer of 0 ETH
     // This will trigger deployment if the smart account isn't deployed
-    const calls = [{
-      to: smartAccountAddress,    // Send to self
-      value: BigInt(0),          // 0 ETH transfer
-      data: '0x' as `0x${string}` // No calldata
-    }];
+    // Note: The calls array is not used directly in eth_sendUserOperation
 
     console.log('📤 Sending UserOperation (will include deployment if needed)...');
-    
+
     // Use Web3Auth's sendUserOperation method
     // This should work with Web3Auth's account abstraction provider
-    const userOpHash = await web3AuthProvider.request({
+    const userOpHash = (await web3AuthProvider.request({
       method: 'eth_sendUserOperation',
-      params: [{
-        sender: smartAccountAddress,
-        nonce: '0x0', // First operation
-        initCode: '0x', // Let bundler handle init code
-        callData: '0x', // Minimal call data for self-transfer
-        callGasLimit: '0x5208', // 21000 gas for basic transfer
-        verificationGasLimit: '0x1388', // 5000 gas for verification
-        preVerificationGas: '0x5208', // 21000 gas for pre-verification
-        maxFeePerGas: `0x${gasPrices.maxFeePerGas.toString(16)}`,
-        maxPriorityFeePerGas: `0x${gasPrices.maxPriorityFeePerGas.toString(16)}`,
-        paymasterAndData: '0x', // Let Pimlico handle paymaster
-        signature: '0x' // Will be filled by Web3Auth
-      }]
-    });
+      params: [
+        {
+          sender: smartAccountAddress,
+          nonce: '0x0', // First operation
+          initCode: '0x', // Let bundler handle init code
+          callData: '0x', // Minimal call data for self-transfer
+          callGasLimit: '0x5208', // 21000 gas for basic transfer
+          verificationGasLimit: '0x1388', // 5000 gas for verification
+          preVerificationGas: '0x5208', // 21000 gas for pre-verification
+          maxFeePerGas: `0x${sponsoredGasPrices.maxFeePerGas.toString(16)}`,
+          maxPriorityFeePerGas: `0x${sponsoredGasPrices.maxPriorityFeePerGas.toString(16)}`,
+          paymasterAndData: '0x', // Let Pimlico handle paymaster
+          signature: '0x', // Will be filled by Web3Auth
+        },
+      ],
+    })) as `0x${string}`;
 
     console.log(`✅ UserOperation sent: ${userOpHash}`);
     console.log('⏳ Waiting for UserOperation receipt...');
 
     // Wait for the UserOperation to be mined
-    const receipt = await bundlerClient.waitForUserOperationReceipt({ 
+    const receipt = await bundlerClient.waitForUserOperationReceipt({
       hash: userOpHash,
-      timeout: 120_000 // 2 minutes timeout
+      timeout: 120_000, // 2 minutes timeout
     });
 
     if (!receipt.success) {
@@ -362,11 +423,11 @@ export async function deploySmartAccountWithUserOperation(
 
     const transactionHash = receipt.receipt.transactionHash;
     console.log(`🎉 Smart account deployment completed! Transaction: ${transactionHash}`);
-    
+
     return transactionHash;
   } catch (error: any) {
     let errorMessage = `Error deploying smart account: ${error.message}`;
-    
+
     if (error.code === 'NETWORK_ERROR') {
       errorMessage = 'Network error during deployment. Please check your connection and try again.';
     } else if (error.code === 'INSUFFICIENT_FUNDS') {
@@ -385,17 +446,19 @@ export async function deploySmartAccountWithUserOperation(
  * @deprecated Use deploySmartAccountWithUserOperation instead
  */
 export async function deploySmartAccountWithSponsoredGas(
-  smartAccount: any,
-  chainId: number
+  _smartAccount: unknown,
+  _chainId: number
 ): Promise<void> {
-  throw new Error('This function should not be called directly. Use the UserOperation pattern through the API endpoint.');
+  throw new Error(
+    'This function should not be called directly. Use the UserOperation pattern through the API endpoint.'
+  );
 }
 
 /**
  * Estimate gas for smart account deployment
  */
 export async function estimateDeploymentGas(
-  smartAccountAddress: Address,
+  _smartAccountAddress: Address,
   chainId: number
 ): Promise<{
   gasLimit: bigint;
@@ -403,28 +466,27 @@ export async function estimateDeploymentGas(
   maxPriorityFeePerGas: bigint;
   estimatedCost: string;
 }> {
-  const networkConfig = getNetworkConfig(chainId);
-
-    if (!isPimlicoSupported(chainId)) {
+  if (!isPimlicoSupported(chainId)) {
     throw new Error(`Gas estimation not supported for chain ID: ${chainId}`);
-    }
+  }
 
   try {
-    // Use network config gas prices for estimation
-    const gasPrices = {
-      maxFeePerGas: networkConfig.gasConfig.maxFeePerGas,
-      maxPriorityFeePerGas: networkConfig.gasConfig.maxPriorityFeePerGas,
-    };
+    // Get optimized gas prices
+    const gasPrices = await getOptimizedGasPrices(chainId);
 
-    // Estimate gas for deployment UserOperation
-    const gasLimit = BigInt(100000); // Conservative estimate for deployment
-    const totalGas = gasLimit + BigInt(50000); // Add verification gas
-    const estimatedCost = formatEther(totalGas * gasPrices.maxFeePerGas);
+    // Get deployment gas limit from backend or use conservative default
+    const deploymentGasLimit = await getDeploymentGasLimit(chainId);
+    const gasLimit = deploymentGasLimit || BigInt(500000); // Use backend value or conservative default
+    const verificationGas = BigInt(50000);
+    const totalGas = gasLimit + verificationGas;
+    const maxFee = gasPrices.maxFeePerGas || parseEther('0.0000001');
+    const maxPriorityFee = gasPrices.maxPriorityFeePerGas || parseEther('0.000000005');
+    const estimatedCost = formatEther(totalGas * maxFee);
 
     return {
       gasLimit,
-      maxFeePerGas: gasPrices.maxFeePerGas,
-      maxPriorityFeePerGas: gasPrices.maxPriorityFeePerGas,
+      maxFeePerGas: maxFee,
+      maxPriorityFeePerGas: maxPriorityFee,
       estimatedCost: `${estimatedCost} ETH`,
     };
   } catch (error) {
@@ -440,32 +502,32 @@ export async function estimateDeploymentGas(
 export async function deploySmartAccountWithWeb3Auth(
   smartAccountAddress: Address,
   chainId: number,
-  web3AuthProvider: any
+  web3AuthProvider: Web3Provider
 ): Promise<string> {
-  const networkConfig = getNetworkConfig(chainId);
+  const gasPrices = await getOptimizedGasPrices(chainId);
 
   console.log('🚀 Deploying smart account using Web3Auth transaction...');
   console.log(`📍 Smart account address: ${smartAccountAddress}`);
   console.log(`⛓️ Chain ID: ${chainId}`);
-  
+
   try {
     // Get the current account (should be the smart account address)
-    const accounts = await web3AuthProvider.request({
+    const accounts = (await web3AuthProvider.request({
       method: 'eth_accounts',
-    });
-    
+    })) as string[];
+
     if (!accounts || accounts.length === 0) {
       throw new Error('No accounts available from Web3Auth');
     }
-    
+
     const currentAccount = accounts[0];
     console.log('🔑 Current account:', currentAccount);
-    
+
     // Check if the account matches the smart account address
     if (currentAccount.toLowerCase() !== smartAccountAddress.toLowerCase()) {
       console.warn('⚠️ Account mismatch, but proceeding with deployment...');
     }
-    
+
     // Send a minimal transaction to trigger deployment
     // This will be a self-transfer of 0 ETH which should trigger smart account deployment
     const transactionParams = {
@@ -474,58 +536,57 @@ export async function deploySmartAccountWithWeb3Auth(
       value: '0x0', // 0 ETH
       data: '0x', // No data
       gas: '0x5208', // 21000 gas (standard transfer)
-      gasPrice: `0x${networkConfig.gasConfig.maxFeePerGas.toString(16)}`,
+      gasPrice: `0x${(gasPrices.maxFeePerGas || parseEther('0.0000001')).toString(16)}`,
     };
 
     console.log('📤 Sending deployment transaction:', transactionParams);
-    
-    const transactionHash = await web3AuthProvider.request({
+
+    const transactionHash = (await web3AuthProvider.request({
       method: 'eth_sendTransaction',
       params: [transactionParams],
-    });
-    
+    })) as string;
+
     console.log('✅ Transaction sent:', transactionHash);
 
     // Wait for transaction confirmation
     let receipt = null;
     let attempts = 0;
     const maxAttempts = 60; // Wait up to 60 seconds
-    
+
     while (!receipt && attempts < maxAttempts) {
       try {
-        receipt = await web3AuthProvider.request({
+        receipt = (await web3AuthProvider.request({
           method: 'eth_getTransactionReceipt',
           params: [transactionHash],
-        });
-        
+        })) as { status: string } | null;
+
         if (receipt) {
           console.log('📥 Transaction confirmed:', receipt);
           break;
         }
-  } catch (error) {
+      } catch {
         // Transaction might still be pending
       }
-      
+
       attempts++;
-      await new Promise(resolve => setTimeout(resolve, 1000)); // Wait 1 second
+      await new Promise((resolve) => setTimeout(resolve, 1000)); // Wait 1 second
     }
-    
+
     if (!receipt) {
       throw new Error('Transaction confirmation timeout');
     }
-    
+
     if (receipt.status === '0x0') {
       throw new Error('Transaction failed');
     }
-    
+
     console.log('🎉 Smart account deployed successfully with Web3Auth transaction!');
     return transactionHash;
-    
   } catch (error: any) {
     console.error('❌ Web3Auth deployment failed:', error);
-    
+
     let errorMessage = 'Smart account deployment failed';
-    
+
     if (error.message?.includes('User rejected')) {
       errorMessage = 'Deployment cancelled by user';
     } else if (error.message?.includes('insufficient funds')) {
@@ -535,7 +596,7 @@ export async function deploySmartAccountWithWeb3Auth(
     } else if (error.message) {
       errorMessage = `Deployment failed: ${error.message}`;
     }
-    
+
     throw new Error(errorMessage);
   }
 }

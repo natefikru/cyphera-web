@@ -3,7 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { useSearchParams } from 'next/navigation';
 import { useCustomers } from '@/lib/hooks/use-merchant-data';
-import { TableSkeleton } from '@/components/ui/loading-skeleton';
+import { Skeleton } from '@/components/ui/skeleton';
 import dynamic from 'next/dynamic';
 import { Suspense } from 'react';
 
@@ -167,7 +167,11 @@ export default function MerchantCustomersPage() {
           <div className="h-10 w-64 bg-muted animate-pulse rounded-md" />
           <div className="h-10 w-20 bg-muted animate-pulse rounded-md" />
         </div>
-        <TableSkeleton rows={ITEMS_PER_PAGE} />
+        <div className="space-y-2">
+          {Array.from({ length: ITEMS_PER_PAGE }).map((_, i) => (
+            <Skeleton key={i} className="h-16 w-full" />
+          ))}
+        </div>
       </div>
     );
   }

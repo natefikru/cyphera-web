@@ -27,16 +27,16 @@ async function getWalletData(id: string): Promise<WalletResponse> {
   // Get session from cookies
   const cookieStore = await cookies();
   const sessionCookie = cookieStore.get('cyphera-session');
-  
+
   if (!sessionCookie) {
     throw new Error('No session cookie found');
   }
 
   const sessionId = sessionCookie.value;
-  
+
   // Look up session in store
   const session = sessionStore.getSession(sessionId);
-  
+
   if (!session) {
     throw new Error('Session not found or expired');
   }

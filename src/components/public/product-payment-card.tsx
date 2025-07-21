@@ -36,6 +36,17 @@ export function ProductPaymentCard({ product, isAuthenticated = false }: Product
 
   // Get primary payment option for display
   const primaryOption = product.product_tokens?.[0];
+  
+  // Debug logging
+  console.log('🔍 [ProductPaymentCard] Component state:', {
+    productId: product.id,
+    productName: product.name,
+    productTokens: product.product_tokens,
+    primaryOption,
+    networkName: primaryOption?.network_name,
+    tokenSymbol: primaryOption?.token_symbol,
+    isAuthenticated,
+  });
 
   // Add useEffect for fetching token price and calculating amount
   useEffect(() => {
@@ -251,20 +262,35 @@ export function ProductPaymentCard({ product, isAuthenticated = false }: Product
             // Authenticated user - show subscription button
             <div className="space-y-3">
               {primaryOption && product.price && amountBigInt && (
-                <Web3AuthDelegationButton
-                  key={`delegation-button-${isAuthenticated}`}
-                  priceId={product.price.id}
-                  productTokenId={primaryOption.product_token_id}
-                  tokenAmount={amountBigInt}
-                  disabled={isFetchingPrice || !!priceError || !amountBigInt}
-                  productName={product.name}
-                  productDescription={product.description}
-                  networkName={primaryOption.network_name}
-                  priceDisplay={formatPrice()}
-                  intervalType={product.price.interval_type}
-                  termLength={product.price.term_length}
-                  tokenDecimals={primaryOption.token_decimals}
-                />
+                <>
+                  {(() => {
+                    console.log('🔍 [ProductPaymentCard] Web3AuthDelegationButton props:', {
+                      priceId: product.price.id,
+                      productTokenId: primaryOption.product_token_id,
+                      tokenAmount: amountBigInt,
+                      productName: product.name,
+                      networkName: primaryOption.network_name,
+                      primaryOption,
+                      hasPrice: !!product.price,
+                      hasAmountBigInt: !!amountBigInt,
+                    });
+                    return null;
+                  })()}
+                  <Web3AuthDelegationButton
+                    key={`delegation-button-${isAuthenticated}`}
+                    priceId={product.price.id}
+                    productTokenId={primaryOption.product_token_id}
+                    tokenAmount={amountBigInt}
+                    disabled={isFetchingPrice || !!priceError || !amountBigInt}
+                    productName={product.name}
+                    productDescription={product.description}
+                    networkName={primaryOption.network_name}
+                    priceDisplay={formatPrice()}
+                    intervalType={product.price.interval_type}
+                    termLength={product.price.term_length}
+                    tokenDecimals={primaryOption.token_decimals}
+                  />
+                </>
               )}
             </div>
           ) : (

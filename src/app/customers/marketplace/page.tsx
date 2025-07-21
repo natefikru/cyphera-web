@@ -6,20 +6,26 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { 
-  Star, 
-  Search, 
-  Filter, 
-  Zap, 
-  Shield, 
-  Cloud, 
-  Music, 
-  Video, 
-  Code, 
-  Gamepad2, 
-  Book, 
+import {
+  Star,
+  Search,
+  Filter,
+  Zap,
+  Shield,
+  Cloud,
+  Music,
+  Video,
+  Code,
+  Gamepad2,
+  Book,
   Briefcase,
   Heart,
   TrendingUp,
@@ -27,7 +33,7 @@ import {
   Calendar,
   CreditCard,
   ExternalLink,
-  Wallet
+  Wallet,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -47,7 +53,7 @@ const featuredServices = [
     features: ['Ad-free music', 'Offline downloads', 'High-quality audio', 'Unlimited skips'],
     popular: true,
     provider: 'Spotify Inc.',
-    tags: ['Music', 'Streaming', 'Audio']
+    tags: ['Music', 'Streaming', 'Audio'],
   },
   {
     id: 2,
@@ -63,7 +69,7 @@ const featuredServices = [
     features: ['4K Ultra HD', 'Multiple screens', 'Offline viewing', 'No ads'],
     popular: true,
     provider: 'Netflix Inc.',
-    tags: ['Movies', 'TV Shows', 'Streaming']
+    tags: ['Movies', 'TV Shows', 'Streaming'],
   },
   {
     id: 3,
@@ -76,11 +82,16 @@ const featuredServices = [
     reviews: 850,
     icon: Code,
     image: '/api/placeholder/300/200',
-    features: ['Unlimited private repos', 'Advanced security', 'Priority support', 'GitHub Actions'],
+    features: [
+      'Unlimited private repos',
+      'Advanced security',
+      'Priority support',
+      'GitHub Actions',
+    ],
     popular: false,
     provider: 'GitHub Inc.',
-    tags: ['Development', 'Code', 'Git']
-  }
+    tags: ['Development', 'Code', 'Git'],
+  },
 ];
 
 const allServices = [
@@ -99,7 +110,7 @@ const allServices = [
     features: ['Photoshop', 'Illustrator', 'Premiere Pro', 'After Effects', 'Cloud storage'],
     popular: false,
     provider: 'Adobe Inc.',
-    tags: ['Design', 'Video', 'Creative']
+    tags: ['Design', 'Video', 'Creative'],
   },
   {
     id: 5,
@@ -115,7 +126,7 @@ const allServices = [
     features: ['Unlimited blocks', 'Version history', 'Advanced permissions', 'API access'],
     popular: false,
     provider: 'Notion Labs Inc.',
-    tags: ['Productivity', 'Notes', 'Collaboration']
+    tags: ['Productivity', 'Notes', 'Collaboration'],
   },
   {
     id: 6,
@@ -131,7 +142,7 @@ const allServices = [
     features: ['HD video streaming', 'Larger file uploads', 'Custom emojis', 'Server boosts'],
     popular: false,
     provider: 'Discord Inc.',
-    tags: ['Communication', 'Gaming', 'Social']
+    tags: ['Communication', 'Gaming', 'Social'],
   },
   {
     id: 7,
@@ -144,10 +155,15 @@ const allServices = [
     reviews: 650,
     icon: Shield,
     image: '/api/placeholder/300/200',
-    features: ['Advanced DDoS protection', 'Image optimization', 'Mobile optimization', 'Priority support'],
+    features: [
+      'Advanced DDoS protection',
+      'Image optimization',
+      'Mobile optimization',
+      'Priority support',
+    ],
     popular: false,
     provider: 'Cloudflare Inc.',
-    tags: ['Security', 'Performance', 'CDN']
+    tags: ['Security', 'Performance', 'CDN'],
   },
   {
     id: 8,
@@ -163,8 +179,8 @@ const allServices = [
     features: ['100+ games', 'Cloud gaming', 'Offline play', 'New releases'],
     popular: false,
     provider: 'Valve Corporation',
-    tags: ['Gaming', 'PC Games', 'Cloud']
-  }
+    tags: ['Gaming', 'PC Games', 'Cloud'],
+  },
 ];
 
 const categories = [
@@ -175,7 +191,7 @@ const categories = [
   { id: 'Productivity', name: 'Productivity', icon: Book },
   { id: 'Communication', name: 'Communication', icon: Users },
   { id: 'Infrastructure', name: 'Infrastructure', icon: Shield },
-  { id: 'Gaming', name: 'Gaming', icon: Gamepad2 }
+  { id: 'Gaming', name: 'Gaming', icon: Gamepad2 },
 ];
 
 export default function CustomerMarketplacePage() {
@@ -195,15 +211,16 @@ export default function CustomerMarketplacePage() {
 
     // Filter by category
     if (selectedCategory !== 'all') {
-      filtered = filtered.filter(service => service.category === selectedCategory);
+      filtered = filtered.filter((service) => service.category === selectedCategory);
     }
 
     // Filter by search query
     if (searchQuery) {
-      filtered = filtered.filter(service =>
-        service.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        service.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        service.tags.some(tag => tag.toLowerCase().includes(searchQuery.toLowerCase()))
+      filtered = filtered.filter(
+        (service) =>
+          service.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          service.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          service.tags.some((tag) => tag.toLowerCase().includes(searchQuery.toLowerCase()))
       );
     }
 
@@ -213,10 +230,14 @@ export default function CustomerMarketplacePage() {
         filtered.sort((a, b) => (b.popular ? 1 : 0) - (a.popular ? 1 : 0) || b.rating - a.rating);
         break;
       case 'price-low':
-        filtered.sort((a, b) => parseFloat(a.price.replace('$', '')) - parseFloat(b.price.replace('$', '')));
+        filtered.sort(
+          (a, b) => parseFloat(a.price.replace('$', '')) - parseFloat(b.price.replace('$', ''))
+        );
         break;
       case 'price-high':
-        filtered.sort((a, b) => parseFloat(b.price.replace('$', '')) - parseFloat(a.price.replace('$', '')));
+        filtered.sort(
+          (a, b) => parseFloat(b.price.replace('$', '')) - parseFloat(a.price.replace('$', ''))
+        );
         break;
       case 'rating':
         filtered.sort((a, b) => b.rating - a.rating);
@@ -304,9 +325,15 @@ export default function CustomerMarketplacePage() {
             {featuredServices.map((service) => {
               const IconComponent = service.icon;
               return (
-                <Card key={service.id} className="relative overflow-hidden border-2 border-purple-200 dark:border-purple-800">
+                <Card
+                  key={service.id}
+                  className="relative overflow-hidden border-2 border-purple-200 dark:border-purple-800"
+                >
                   <div className="absolute top-4 right-4">
-                    <Badge variant="secondary" className="bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200">
+                    <Badge
+                      variant="secondary"
+                      className="bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200"
+                    >
                       Featured
                     </Badge>
                   </div>
@@ -330,10 +357,8 @@ export default function CustomerMarketplacePage() {
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    <CardDescription className="text-sm">
-                      {service.description}
-                    </CardDescription>
-                    
+                    <CardDescription className="text-sm">{service.description}</CardDescription>
+
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-medium">Features:</span>
@@ -355,14 +380,10 @@ export default function CustomerMarketplacePage() {
 
                     <div className="flex items-center justify-between pt-4 border-t">
                       <div className="text-left">
-                        <div className="text-2xl font-bold text-purple-600">
-                          {service.price}
-                        </div>
-                        <div className="text-sm text-muted-foreground">
-                          per {service.period}
-                        </div>
+                        <div className="text-2xl font-bold text-purple-600">{service.price}</div>
+                        <div className="text-sm text-muted-foreground">per {service.period}</div>
                       </div>
-                      <Button 
+                      <Button
                         onClick={() => handleSubscribe(service)}
                         className="bg-purple-600 hover:bg-purple-700"
                       >
@@ -382,10 +403,16 @@ export default function CustomerMarketplacePage() {
             {filteredServices.map((service) => {
               const IconComponent = service.icon;
               return (
-                <Card key={service.id} className="relative overflow-hidden hover:shadow-lg transition-shadow">
+                <Card
+                  key={service.id}
+                  className="relative overflow-hidden hover:shadow-lg transition-shadow"
+                >
                   {service.popular && (
                     <div className="absolute top-4 right-4">
-                      <Badge variant="secondary" className="bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200">
+                      <Badge
+                        variant="secondary"
+                        className="bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200"
+                      >
                         Popular
                       </Badge>
                     </div>
@@ -402,9 +429,7 @@ export default function CustomerMarketplacePage() {
                             <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
                             <span className="text-sm font-medium">{service.rating}</span>
                           </div>
-                          <span className="text-sm text-muted-foreground">
-                            ({service.reviews})
-                          </span>
+                          <span className="text-sm text-muted-foreground">({service.reviews})</span>
                         </div>
                       </div>
                     </div>
@@ -413,12 +438,10 @@ export default function CustomerMarketplacePage() {
                     <CardDescription className="text-sm line-clamp-2">
                       {service.description}
                     </CardDescription>
-                    
+
                     <div className="flex items-center justify-between">
                       <Badge variant="outline">{service.category}</Badge>
-                      <span className="text-sm text-muted-foreground">
-                        by {service.provider}
-                      </span>
+                      <span className="text-sm text-muted-foreground">by {service.provider}</span>
                     </div>
 
                     <div className="flex flex-wrap gap-1">
@@ -431,18 +454,10 @@ export default function CustomerMarketplacePage() {
 
                     <div className="flex items-center justify-between pt-4 border-t">
                       <div className="text-left">
-                        <div className="text-xl font-bold">
-                          {service.price}
-                        </div>
-                        <div className="text-sm text-muted-foreground">
-                          per {service.period}
-                        </div>
+                        <div className="text-xl font-bold">{service.price}</div>
+                        <div className="text-sm text-muted-foreground">per {service.period}</div>
                       </div>
-                      <Button 
-                        onClick={() => handleSubscribe(service)}
-                        variant="outline"
-                        size="sm"
-                      >
+                      <Button onClick={() => handleSubscribe(service)} variant="outline" size="sm">
                         Subscribe
                       </Button>
                     </div>
@@ -468,25 +483,27 @@ export default function CustomerMarketplacePage() {
       <div className="space-y-4">
         <h2 className="text-2xl font-bold">Browse by Category</h2>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {categories.filter(cat => cat.id !== 'all').map((category) => {
-            const IconComponent = category.icon;
-            const serviceCount = allServices.filter(s => s.category === category.name).length;
-            return (
-              <Card 
-                key={category.id} 
-                className="hover:shadow-md transition-shadow cursor-pointer"
-                onClick={() => setSelectedCategory(category.id)}
-              >
-                <CardContent className="p-6 text-center">
-                  <IconComponent className="h-8 w-8 mx-auto mb-2 text-purple-600" />
-                  <h3 className="font-semibold">{category.name}</h3>
-                  <p className="text-sm text-muted-foreground">
-                    {serviceCount} service{serviceCount !== 1 ? 's' : ''}
-                  </p>
-                </CardContent>
-              </Card>
-            );
-          })}
+          {categories
+            .filter((cat) => cat.id !== 'all')
+            .map((category) => {
+              const IconComponent = category.icon;
+              const serviceCount = allServices.filter((s) => s.category === category.name).length;
+              return (
+                <Card
+                  key={category.id}
+                  className="hover:shadow-md transition-shadow cursor-pointer"
+                  onClick={() => setSelectedCategory(category.id)}
+                >
+                  <CardContent className="p-6 text-center">
+                    <IconComponent className="h-8 w-8 mx-auto mb-2 text-purple-600" />
+                    <h3 className="font-semibold">{category.name}</h3>
+                    <p className="text-sm text-muted-foreground">
+                      {serviceCount} service{serviceCount !== 1 ? 's' : ''}
+                    </p>
+                  </CardContent>
+                </Card>
+              );
+            })}
         </div>
       </div>
 
@@ -515,4 +532,4 @@ export default function CustomerMarketplacePage() {
       </Card>
     </div>
   );
-} 
+}

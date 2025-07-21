@@ -16,9 +16,12 @@ export interface UserRequestContext {
 export async function getAPIContextFromSession(request: NextRequest) {
   // Get session ID from cookie
   const sessionCookie = request.cookies.get('cyphera-session');
-  
-  console.log('🔍 [Session Debug] All cookies:', request.cookies.getAll().map(c => ({ name: c.name, value: c.value.substring(0, 20) + '...' })));
-  
+
+  console.log(
+    '🔍 [Session Debug] All cookies:',
+    request.cookies.getAll().map((c) => ({ name: c.name, value: c.value.substring(0, 20) + '...' }))
+  );
+
   if (!sessionCookie) {
     console.log('❌ [Session Debug] No session cookie found');
     throw new Error('No session cookie found');
@@ -26,12 +29,15 @@ export async function getAPIContextFromSession(request: NextRequest) {
 
   const sessionId = sessionCookie.value;
   console.log('🔍 [Session Debug] Found session cookie:', sessionId.substring(0, 20) + '...');
-  
+
   // Look up session in store
   const session = sessionStore.getSession(sessionId);
-  
+
   if (!session) {
-    console.log('❌ [Session Debug] Session not found in store for ID:', sessionId.substring(0, 20) + '...');
+    console.log(
+      '❌ [Session Debug] Session not found in store for ID:',
+      sessionId.substring(0, 20) + '...'
+    );
     console.log('🔍 [Session Debug] Session store stats:', sessionStore.getStats());
     throw new Error('Session not found or expired');
   }
@@ -62,7 +68,7 @@ export async function getAPIContext(request: NextRequest) {
 
   // Extract authorization header
   const authHeader = headers.get('authorization');
-  
+
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     throw new Error('No valid authorization header found');
   }

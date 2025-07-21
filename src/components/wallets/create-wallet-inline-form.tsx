@@ -1,183 +1,158 @@
-import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Plus, Loader2, Wallet } from 'lucide-react';
-import { CreateWalletRequest } from '@/types/wallet';
-import { queryKeys } from '@/lib/hooks/use-merchant-data';
+import { WalletResponse } from '@/types/wallet';
+import { useCreateWallet } from '@/lib/hooks/use-merchant-data';
+import { useToast } from '@/components/ui/use-toast';
+import { Loader2, X } from 'lucide-react';
+import { getNetworkConfigs } from '@/lib/web3/config/networks';
 
 interface CreateWalletInlineFormProps {
-  onWalletCreated?: (wallet: any) => void;
-  onCancel?: () => void;
+  onWalletCreated: (wallet: WalletResponse) => void;
+  onCancel: () => void;
+  preSelectedNetworkId?: string;
 }
 
-// EVM address validation regex
-const EVM_ADDRESS_REGEX = /^0x[a-fA-F0-9]{40}$/;
+export function CreateWalletInlineForm({
+  onWalletCreated,
+  onCancel,
+  preSelectedNetworkId,
+}: CreateWalletInlineFormProps) {
+  const [address, setAddress] = React.useState('');
+  const [networkId, setNetworkId] = React.useState(preSelectedNetworkId || '');
+  const [networks, setNetworks] = React.useState<Array<{ id: string; name: string }>>([]);
 
-export function CreateWalletInlineForm({ onWalletCreated, onCancel }: CreateWalletInlineFormProps) {
-  const queryClient = useQueryClient();
-  const [isCreating, setIsCreating] = useState(false);
-  const [nickname, setNickname] = useState('');
-  const [walletAddress, setWalletAddress] = useState('');
-  const [errors, setErrors] = useState<{ nickname?: string; walletAddress?: string }>({});
+  const { toast } = useToast();
+  const createWalletMutation = useCreateWallet();
 
-  const validateForm = () => {
-    const newErrors: { nickname?: string; walletAddress?: string } = {};
-
-    if (!nickname.trim()) {
-      newErrors.nickname = 'Nickname is required';
+  React.useEffect(() => {
+    async function loadNetworks() {
+      try {
+        const configs = await getNetworkConfigs();
+        setNetworks(
+          configs.map((c) => ({
+            id: c.chain.id.toString(),
+            name: c.chain.name,
+          }))
+        );
+      } catch (error) {
+        console.error('Failed to load networks:', error);
+      }
     }
+    loadNetworks();
+  }, []);
 
-    if (!walletAddress.trim()) {
-      newErrors.walletAddress = 'Wallet address is required';
-    } else if (!EVM_ADDRESS_REGEX.test(walletAddress.trim())) {
-      newErrors.walletAddress =
-        'Invalid EVM address format (must be 0x followed by 40 hex characters)';
-    }
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
 
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const handleCreateClick = async () => {
-    if (!validateForm()) {
+    if (!address || !networkId) {
+      toast({
+        title: 'Validation Error',
+        description: 'Please fill in all required fields',
+        variant: 'destructive',
+      });
       return;
     }
 
-    setIsCreating(true);
-
     try {
-      const walletData: CreateWalletRequest = {
-        wallet_type: 'wallet',
-        network_type: 'evm',
-        nickname: nickname.trim(),
-        wallet_address: walletAddress.trim(),
+      const wallet = await createWalletMutation.mutateAsync({
+        wallet_address: address.toLowerCase(),
+        network_id: networkId,
         is_primary: false,
-        verified: true,
-      };
-
-      const response = await fetch('/api/wallets', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(walletData),
+        verified: false,
       });
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to create wallet');
-      }
+      toast({
+        title: 'Wallet Created',
+        description: 'Your new wallet has been added successfully',
+      });
 
-      const newWallet = await response.json();
-
-      // Reset form
-      setNickname('');
-      setWalletAddress('');
-      setErrors({});
-
-      // Invalidate wallets query to refresh the list
-      queryClient.invalidateQueries({ queryKey: queryKeys.wallets() });
-
-      onWalletCreated?.(newWallet);
+      onWalletCreated(wallet);
     } catch (error) {
-      console.error('Error creating wallet:', error);
-      setErrors({
-        walletAddress: error instanceof Error ? error.message : 'Failed to create wallet',
+      toast({
+        title: 'Error',
+        description: error instanceof Error ? error.message : 'Failed to create wallet',
+        variant: 'destructive',
       });
-    } finally {
-      setIsCreating(false);
     }
   };
 
   return (
-    <Card className="border-dashed border-2">
+    <Card>
       <CardHeader className="pb-4">
-        <CardTitle className="text-base flex items-center gap-2">
-          <Wallet className="h-4 w-4" />
-          Create New Wallet
-        </CardTitle>
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-lg">Create New Wallet</CardTitle>
+          <Button type="button" variant="ghost" size="icon" onClick={onCancel} className="h-8 w-8">
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="space-y-4">
-          <div>
-            <Label htmlFor="nickname">
-              Wallet Nickname <span className="text-red-500">*</span>
-            </Label>
+      <CardContent>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="wallet-address">Wallet Address *</Label>
             <Input
-              id="nickname"
-              type="text"
-              placeholder="e.g., Main Receiving Wallet"
-              value={nickname}
-              onChange={(e) => setNickname(e.target.value)}
-              disabled={isCreating}
-              className={errors.nickname ? 'border-red-500' : ''}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleCreateClick();
-                }
-              }}
+              id="wallet-address"
+              placeholder="0x..."
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              pattern="^0x[a-fA-F0-9]{40}$"
+              title="Must be a valid Ethereum address starting with 0x"
+              required
             />
-            {errors.nickname && <p className="text-sm text-red-500 mt-1">{errors.nickname}</p>}
           </div>
 
-          <div>
-            <Label htmlFor="walletAddress">
-              Wallet Address <span className="text-red-500">*</span>
-            </Label>
-            <Input
-              id="walletAddress"
-              type="text"
-              placeholder="0x1234567890abcdef..."
-              value={walletAddress}
-              onChange={(e) => setWalletAddress(e.target.value)}
-              disabled={isCreating}
-              className={errors.walletAddress ? 'border-red-500' : ''}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleCreateClick();
-                }
-              }}
-            />
-            {errors.walletAddress && (
-              <p className="text-sm text-red-500 mt-1">{errors.walletAddress}</p>
-            )}
-            <p className="text-xs text-muted-foreground mt-1">
-              Enter a valid EVM-compatible address (42 characters starting with 0x)
-            </p>
+          <div className="space-y-2">
+            <Label htmlFor="network">Network *</Label>
+            <Select
+              value={networkId}
+              onValueChange={setNetworkId}
+              required
+              disabled={!!preSelectedNetworkId}
+            >
+              <SelectTrigger id="network">
+                <SelectValue placeholder="Select a network" />
+              </SelectTrigger>
+              <SelectContent>
+                {networks.map((network) => (
+                  <SelectItem key={network.id} value={network.id}>
+                    {network.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
-          <div className="flex gap-3 pt-2">
+          <div className="flex gap-2">
             <Button
               type="button"
-              onClick={handleCreateClick}
-              disabled={isCreating}
-              className="flex items-center gap-2"
+              variant="outline"
+              onClick={onCancel}
+              disabled={createWalletMutation.isPending}
             >
-              {isCreating ? (
+              Cancel
+            </Button>
+            <Button type="submit" disabled={createWalletMutation.isPending}>
+              {createWalletMutation.isPending ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   Creating...
                 </>
               ) : (
-                <>
-                  <Plus className="h-4 w-4" />
-                  Create Wallet
-                </>
+                'Create Wallet'
               )}
             </Button>
-
-            {onCancel && (
-              <Button type="button" variant="outline" onClick={onCancel} disabled={isCreating}>
-                Cancel
-              </Button>
-            )}
           </div>
-        </div>
+        </form>
       </CardContent>
     </Card>
   );

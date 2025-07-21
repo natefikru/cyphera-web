@@ -26,7 +26,7 @@ class APICache {
 
   get(key: string): any | null {
     const entry = this.cache.get(key);
-    
+
     if (!entry) {
       return null;
     }
@@ -84,16 +84,16 @@ export const CACHE_DURATIONS = {
 // Helper function to generate cache keys
 export function generateCacheKey(endpoint: string, params?: Record<string, any>): string {
   const baseKey = endpoint.replace(/^\/api\//, '').replace(/\//g, ':');
-  
+
   if (!params || Object.keys(params).length === 0) {
     return baseKey;
   }
 
   const sortedParams = Object.keys(params)
     .sort()
-    .map(key => `${key}=${params[key]}`)
+    .map((key) => `${key}=${params[key]}`)
     .join('&');
-    
+
   return `${baseKey}?${sortedParams}`;
 }
 
@@ -111,9 +111,9 @@ export async function withCache<T>(
 
   // Fetch fresh data
   const data = await fetchFn();
-  
+
   // Cache the result
   apiCache.set(cacheKey, data, ttlMs);
-  
+
   return data;
-} 
+}

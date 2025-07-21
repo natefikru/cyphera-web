@@ -7,16 +7,13 @@ export async function GET(
 ) {
   try {
     const { priceId } = await params;
-    
+
     const publicAPI = new PublicAPI();
     const product = await publicAPI.getPublicProductByPriceId(priceId);
-    
+
     return NextResponse.json(product);
   } catch (error) {
     console.error('Failed to fetch price:', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch price' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to fetch price' }, { status: 500 });
   }
 }

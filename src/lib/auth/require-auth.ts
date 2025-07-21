@@ -7,7 +7,7 @@
 export async function requireAuth() {
   // For now, allow all requests through during Web3Auth setup
   // TODO: Add Web3Auth JWT token validation here
-  
+
   // Return a mock user object for now
   return {
     id: 'temp-user-id',

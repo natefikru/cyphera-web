@@ -53,9 +53,7 @@ async function getCypheraDelegateAddress(envDelegateAddress?: string): Promise<`
   }
 }
 
-export function WalletDelegationButton({
-  disabled = false,
-}: WalletDelegationButtonProps) {
+export function WalletDelegationButton({ disabled = false }: WalletDelegationButtonProps) {
   const { isConnected } = useAccount();
   const { smartAccount, smartAccountAddress, isWalletCompatible, isMetaMask, createSmartAccount } =
     useSmartAccount();
@@ -190,7 +188,8 @@ export function WalletDelegationButton({
             <DialogHeader>
               <DialogTitle>Delegation Created</DialogTitle>
               <DialogDescription>
-                Your delegation has been created successfully. You can share this delegation to allow others to perform actions on behalf of your smart account.
+                Your delegation has been created successfully. You can share this delegation to
+                allow others to perform actions on behalf of your smart account.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
@@ -215,4 +214,4 @@ export function WalletDelegationButton({
       )}
     </>
   );
-} 
+}

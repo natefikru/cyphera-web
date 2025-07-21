@@ -112,23 +112,19 @@ Cyphera Web is built using Next.js 14's App Router and follows a modern, modular
 ## 🔄 Application Lifecycle
 
 1. **Authentication**:
-
    - Users authenticate through Supabase
    - Email verification is required
    - Onboarding flow to collect additional information
 
 2. **Dashboard Access**:
-
    - After authentication, users are redirected to the dashboard
    - Middleware ensures proper authentication state
 
 3. **Product Creation**:
-
    - Merchants create subscription products
    - Configure pricing, intervals, and blockchain tokens
 
 4. **Subscription Processing**:
-
    - Customers can subscribe to products
    - Delegation framework manages access rights
    - Smart contracts handle payment processing
@@ -431,17 +427,14 @@ The SDK is initialized and managed by the `CircleSDKProvider` component in `prov
 ### Testing with Circle's Testnet
 
 1. **Setup Testnet Environment**:
-
    - Ensure your Circle API credentials are configured for testnet
    - Use testnet blockchain networks (e.g., Polygon Mumbai, Ethereum Sepolia)
 
 2. **Test Wallets**:
-
    - Create test wallets on multiple testnets to verify cross-chain functionality
    - Test wallet creation, PIN setup, and recovery
 
 3. **Test Transactions**:
-
    - Use faucets to obtain testnet tokens
    - Test sending transactions with different fee levels
    - Verify transaction status updates correctly
@@ -454,19 +447,16 @@ The SDK is initialized and managed by the `CircleSDKProvider` component in `prov
 ### Troubleshooting
 
 1. **PIN Challenge Fails**:
-
    - Check if the challenge has expired
    - Verify the user token is valid
    - Check console for detailed error messages
 
 2. **Balances Not Showing**:
-
    - Verify the wallet ID is correct
    - Check that the blockchain network is supported
    - Wait for confirmation if tokens were recently sent
 
 3. **Transaction Creation Fails**:
-
    - Verify the wallet has sufficient balance
    - Check that the destination address is valid
    - Ensure the user's PIN is set up correctly

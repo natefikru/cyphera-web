@@ -37,8 +37,6 @@ export function PublicHeader({ onLoginSuccess }: PublicHeaderProps) {
     }
   };
 
-
-
   return (
     <>
       <header className="bg-white dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-700 px-6 py-4">
@@ -95,8 +93,6 @@ export function PublicHeader({ onLoginSuccess }: PublicHeaderProps) {
           </div>
         </div>
       </header>
-
-
     </>
   );
-} 
+}

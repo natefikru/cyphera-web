@@ -26,7 +26,7 @@ export class CypheraAPI {
       this.baseUrl = `${baseUrl}/api/v1`;
     }
     this.apiKey = process.env.CYPHERA_API_KEY || '';
-    
+
     if (!this.apiKey) {
       // Only warn if intending to use public headers
       console.warn('⚠️ CYPHERA_API_KEY environment variable is not set.');
@@ -75,7 +75,7 @@ export class CypheraAPI {
       'Content-Type': 'application/json',
       Accept: 'application/json',
     };
-    
+
     return headers;
   }
 

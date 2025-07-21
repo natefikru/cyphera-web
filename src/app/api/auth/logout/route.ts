@@ -9,11 +9,11 @@ export async function POST(request: NextRequest) {
   try {
     // Get session ID from cookie
     const sessionCookie = request.cookies.get('cyphera-session');
-    
+
     if (sessionCookie?.value) {
       // Remove session from memory store
       const deleted = sessionStore.deleteSession(sessionCookie.value);
-      
+
       if (deleted) {
         // Session was found and removed
       } else {
@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
 
     // Create response and clear the session cookie
     const response = NextResponse.json({ message: 'Logged out successfully' });
-    
+
     // Clear the session cookie
     response.cookies.set('cyphera-session', '', {
       httpOnly: true,
@@ -34,14 +34,10 @@ export async function POST(request: NextRequest) {
       maxAge: 0, // Expire immediately
       path: '/',
     });
-    
+
     return response;
-    
   } catch (error) {
     console.error('❌ Logout failed:', error);
-    return NextResponse.json(
-      { error: 'Failed to logout' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to logout' }, { status: 500 });
   }
 }

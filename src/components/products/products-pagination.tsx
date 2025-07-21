@@ -5,11 +5,7 @@ import { PaginationControls } from '@/components/pagination-controls';
 import { PaginatedResponse } from '@/types/common';
 import { ProductResponse } from '@/types/product';
 
-export function ProductsPagination({
-  pageData,
-}: {
-  pageData: PaginatedResponse<ProductResponse>;
-}) {
+export function ProductsPagination({ pageData }: { pageData: PaginatedResponse<ProductResponse> }) {
   const router = useRouter();
 
   const currentPage = pageData.pagination?.current_page || 1;
@@ -19,7 +15,7 @@ export function ProductsPagination({
   // Fallback: If pagination data is missing or incorrect, use the actual data length
   const actualDataLength = pageData.data?.length || 0;
   const effectiveTotalItems = totalItems > 0 ? totalItems : actualDataLength;
-  
+
   let startItem: number;
   let endItem: number;
 
@@ -34,7 +30,7 @@ export function ProductsPagination({
     endItem = Math.min(currentPage * perPage, effectiveTotalItems);
     // Adjust endItem: must be at least startItem (especially if startItem was capped).
     endItem = Math.max(startItem, endItem);
-    
+
     // If we have actual data but no pagination, show the actual count
     if (totalItems === 0 && actualDataLength > 0) {
       startItem = 1;

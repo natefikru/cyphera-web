@@ -38,10 +38,10 @@ import type { WalletResponse } from '@/types/wallet';
 import { CreateProductRequest, CreatePriceRequest } from '@/types/product';
 import { Badge } from '@/components/ui/badge';
 import { NetworkWithTokensResponse } from '@/types/network';
+import { PricingPreviewCard } from '@/components/ui/pricing-preview-card';
 import { StepNavigation } from '@/components/ui/step-navigation';
 import { CurrencyPriceInput } from '@/components/ui/currency-price-input';
-import { PricingPreviewCard } from '@/components/ui/pricing-preview-card';
-import { NetworkTokenMultiSelector } from '@/components/ui/network-token-multi-selector';
+import { NetworkTokenSelector } from '@/components/ui/network-token-selector';
 import { WalletCardSelector } from '@/components/ui/wallet-card-selector';
 import { CreateWalletInlineForm } from '@/components/wallets/create-wallet-inline-form';
 import { Package, DollarSign, CreditCard, Wallet, CheckCircle } from 'lucide-react';
@@ -53,7 +53,6 @@ interface CreateProductMultiStepDialogProps {
   wallets: WalletResponse[];
   supportedCurrencies: readonly string[];
   defaultCurrency: string;
-  onWalletCreated?: (wallet: WalletResponse) => void;
 }
 
 // Define the steps for our multi-step form
@@ -184,7 +183,6 @@ export function CreateProductMultiStepDialog({
   wallets,
   supportedCurrencies,
   defaultCurrency,
-  onWalletCreated,
 }: CreateProductMultiStepDialogProps) {
   const [open, setOpen] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
@@ -198,7 +196,7 @@ export function CreateProductMultiStepDialog({
 
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productFormSchema),
-    mode: 'onTouched',
+    mode: 'onChange',
     defaultValues: {
       name: '',
       description: '',
@@ -223,19 +221,36 @@ export function CreateProductMultiStepDialog({
 
   // Step validation functions
   const validateStep = async (stepIndex: number): Promise<boolean> => {
-    const isValid = await form.trigger();
-
     switch (stepIndex) {
       case 0: // Product Basics
         return await form.trigger(['name', 'description']);
       case 1: // Pricing & Billing
+        // Manually touch the price fields before validation
+        form.setValue('priceDetails.currency', form.getValues('priceDetails.currency'), {
+          shouldTouch: true,
+        });
+        form.setValue(
+          'priceDetails.unit_amount_in_pennies',
+          form.getValues('priceDetails.unit_amount_in_pennies'),
+          { shouldTouch: true }
+        );
+        if (form.getValues('priceDetails.type') === PRICE_TYPES.RECURRING) {
+          form.setValue(
+            'priceDetails.interval_type',
+            form.getValues('priceDetails.interval_type'),
+            { shouldTouch: true }
+          );
+          form.setValue('priceDetails.term_length', form.getValues('priceDetails.term_length'), {
+            shouldTouch: true,
+          });
+        }
         return await form.trigger(['priceDetails']);
       case 2: // Payment Methods
         return await form.trigger(['product_tokens']);
       case 3: // Payout Setup
         return await form.trigger(['wallet_id', 'new_wallet_address', 'new_wallet_network_id']);
       case 4: // Review
-        return isValid;
+        return await form.trigger();
       default:
         return true;
     }
@@ -434,9 +449,7 @@ export function CreateProductMultiStepDialog({
                 />
               )}
               {currentStep === 2 && <PaymentMethodsStep form={form} networks={networks} />}
-              {currentStep === 3 && (
-                <PayoutSetupStep form={form} wallets={wallets} onWalletCreated={onWalletCreated} />
-              )}
+              {currentStep === 3 && <PayoutSetupStep form={form} wallets={wallets} />}
               {currentStep === 4 && (
                 <ReviewCreateStep
                   form={form}
@@ -604,32 +617,42 @@ function PricingBillingStep({
         />
 
         {/* Currency and Price Input */}
-        <div className="space-y-2">
-          <FormLabel>Price *</FormLabel>
-          <CurrencyPriceInput
-            currency={currency}
-            onCurrencyChange={(currency) => form.setValue('priceDetails.currency', currency)}
-            priceInPennies={priceInPennies}
-            onPriceChange={(pennies) =>
-              form.setValue('priceDetails.unit_amount_in_pennies', pennies)
-            }
-            supportedCurrencies={supportedCurrencies}
-            placeholder="Enter price"
-          />
-          {/* Show form errors for price fields */}
-          <div>
-            {form.formState.errors?.priceDetails?.currency && (
-              <p className="text-sm font-medium text-destructive">
-                {form.formState.errors.priceDetails.currency.message}
-              </p>
-            )}
-            {form.formState.errors?.priceDetails?.unit_amount_in_pennies && (
-              <p className="text-sm font-medium text-destructive">
-                {form.formState.errors.priceDetails.unit_amount_in_pennies.message}
-              </p>
-            )}
-          </div>
-        </div>
+        <FormField
+          control={form.control}
+          name="priceDetails"
+          render={() => (
+            <FormItem>
+              <FormLabel>Price *</FormLabel>
+              <FormControl>
+                <CurrencyPriceInput
+                  currency={currency}
+                  onCurrencyChange={(currency) => form.setValue('priceDetails.currency', currency)}
+                  priceInPennies={priceInPennies}
+                  onPriceChange={(pennies) =>
+                    form.setValue('priceDetails.unit_amount_in_pennies', pennies)
+                  }
+                  supportedCurrencies={supportedCurrencies}
+                  placeholder="19.99"
+                />
+              </FormControl>
+              {/* Show form errors for price fields - only after field is touched */}
+              <div>
+                {form.formState.touchedFields?.priceDetails?.currency &&
+                  form.formState.errors?.priceDetails?.currency && (
+                    <p className="text-sm font-medium text-destructive">
+                      {form.formState.errors.priceDetails.currency.message}
+                    </p>
+                  )}
+                {form.formState.touchedFields?.priceDetails?.unit_amount_in_pennies &&
+                  form.formState.errors?.priceDetails?.unit_amount_in_pennies && (
+                    <p className="text-sm font-medium text-destructive">
+                      {form.formState.errors.priceDetails.unit_amount_in_pennies.message}
+                    </p>
+                  )}
+              </div>
+            </FormItem>
+          )}
+        />
 
         {productType === PRICE_TYPES.RECURRING && (
           <div className="grid grid-cols-2 gap-4">
@@ -695,26 +718,6 @@ function PricingBillingStep({
                           field.onChange(numValue);
                         }
                       }}
-                      onKeyDown={(e) => {
-                        // Allow: backspace, delete, tab, escape, enter
-                        if (
-                          [8, 9, 27, 13, 46].includes(e.keyCode) ||
-                          // Allow: Ctrl+A, Ctrl+C, Ctrl+V, Ctrl+X
-                          (e.keyCode === 65 && e.ctrlKey === true) ||
-                          (e.keyCode === 67 && e.ctrlKey === true) ||
-                          (e.keyCode === 86 && e.ctrlKey === true) ||
-                          (e.keyCode === 88 && e.ctrlKey === true)
-                        ) {
-                          return;
-                        }
-                        // Ensure that it's a number and stop the keypress if it's not
-                        if (
-                          (e.shiftKey || e.keyCode < 48 || e.keyCode > 57) &&
-                          (e.keyCode < 96 || e.keyCode > 105)
-                        ) {
-                          e.preventDefault();
-                        }
-                      }}
                     />
                   </FormControl>
                   <FormDescription>Number of billing intervals (e.g., 12 months)</FormDescription>
@@ -754,6 +757,9 @@ function PaymentMethodsStep({
   form: any;
   networks: NetworkWithTokensResponse[];
 }) {
+  // Initialize selected tokens from form state
+  const formTokens = form.watch('product_tokens') || [];
+
   // Handle multiple selected tokens
   const [selectedTokens, setSelectedTokens] = useState<
     Array<{
@@ -764,7 +770,23 @@ function PaymentMethodsStep({
       token_name: string;
       is_gas_token: boolean;
     }>
-  >([]);
+  >(() => {
+    // Initialize from form state if available
+    return formTokens
+      .map((token: any) => {
+        const network = networks.find((n) => n.network.id === token.network_id);
+        const tokenInfo = network?.tokens.find((t) => t.id === token.token_id);
+        return {
+          network_id: token.network_id,
+          token_id: token.token_id,
+          network_name: network?.network.name || '',
+          token_symbol: tokenInfo?.symbol || '',
+          token_name: tokenInfo?.name || '',
+          is_gas_token: tokenInfo?.gas_token || false,
+        };
+      })
+      .filter((token: any) => token.network_name && token.token_symbol);
+  });
 
   const handleTokensChange = (tokens: typeof selectedTokens) => {
     setSelectedTokens(tokens);
@@ -782,12 +804,12 @@ function PaymentMethodsStep({
       <div>
         <h3 className="text-lg font-semibold mb-2">Payment Options</h3>
         <p className="text-sm text-muted-foreground mb-4">
-          Choose which cryptocurrencies your customers can use to pay. Click multiple options to
-          give customers more flexibility. Selected tokens will show a green checkmark.
+          First select a network, then choose which tokens your customers can use to pay on that
+          network.
         </p>
       </div>
 
-      <NetworkTokenMultiSelector
+      <NetworkTokenSelector
         networks={networks}
         selectedTokens={selectedTokens}
         onTokensChange={handleTokensChange}
@@ -813,15 +835,7 @@ function PaymentMethodsStep({
   );
 }
 
-function PayoutSetupStep({
-  form,
-  wallets,
-  onWalletCreated,
-}: {
-  form: any;
-  wallets: WalletResponse[];
-  onWalletCreated?: (wallet: WalletResponse) => void;
-}) {
+function PayoutSetupStep({ form, wallets }: { form: any; wallets: WalletResponse[] }) {
   const [selectedWalletId, setSelectedWalletId] = useState<string>('');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [availableWallets, setAvailableWallets] = useState<WalletResponse[]>(wallets);
@@ -859,19 +873,9 @@ function PayoutSetupStep({
     setShowCreateForm(true);
   };
 
-  const handleWalletCreated = (newWallet: WalletResponse) => {
-    // Add the new wallet to the available wallets list
-    setAvailableWallets((prev) => [...prev, newWallet]);
-
-    // Auto-select the newly created wallet
-    setSelectedWalletId(newWallet.id);
-    form.setValue('wallet_id', newWallet.id);
-
-    // Hide the create form
+  const handleWalletCreated = (wallet: WalletResponse) => {
+    setSelectedWalletId(wallet.id);
     setShowCreateForm(false);
-
-    // Notify parent component
-    onWalletCreated?.(newWallet);
   };
 
   const handleCancelCreate = () => {

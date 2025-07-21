@@ -6,14 +6,6 @@ import dynamic from 'next/dynamic';
 
 // Dynamically import components to reduce initial bundle size
 
-const PageContainer = dynamic(
-  () => import('@/components/page-container').then((mod) => ({ default: mod.PageContainer })),
-  {
-    loading: () => <div className="h-screen w-full bg-muted animate-pulse rounded-md" />,
-    ssr: false,
-  }
-);
-
 const SettingsForm = dynamic(
   () =>
     import('@/components/settings/settings-form').then((mod) => ({ default: mod.SettingsForm })),
@@ -43,11 +35,11 @@ export default function SettingsPage() {
 
   return (
     <Suspense fallback={<div className="h-screen w-full bg-muted animate-pulse rounded-md" />}>
-      <PageContainer>
+      <div className="container mx-auto py-6 px-4">
         <Suspense fallback={<div className="h-64 w-full bg-muted animate-pulse rounded-md" />}>
           <SettingsForm user={cypheraUser} />
         </Suspense>
-      </PageContainer>
+      </div>
     </Suspense>
   );
 }

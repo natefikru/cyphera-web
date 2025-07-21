@@ -1,234 +1,96 @@
-import { type Chain } from 'viem';
-import { mainnet, sepolia, base, baseSepolia } from 'viem/chains';
+/**
+ * @deprecated This file is being replaced by dynamic network configuration
+ * Use src/lib/web3/dynamic-networks.ts instead
+ *
+ * This file is kept temporarily for backward compatibility during migration
+ */
+
+import {
+  getAllNetworkConfigs,
+  getNetworkConfig,
+  getPimlicoUrls,
+  type DynamicNetworkConfig,
+} from '@/lib/web3/dynamic-networks';
+
+// Re-export the main interface for backward compatibility
+export type NetworkConfig = DynamicNetworkConfig;
+
+// Legacy functions that now use dynamic configuration
 
 /**
- * Centralized network configuration
- * Single source of truth for all network-specific settings
+ * @deprecated Use getAllNetworkConfigs() from dynamic-networks.ts
  */
-export interface NetworkConfig {
-  // Chain information
-  chain: Chain;
-  chainId: number;
-  name: string;
-  isTestnet: boolean;
-
-  // RPC configuration
-  rpcUrl: string;
-  requiresApiKey: boolean;
-
-  // Pimlico configuration
-  pimlico: {
-    supported: boolean;
-    bundlerUrl: string;
-    paymasterUrl: string;
-  };
-
-  // Gas configuration for smart account deployments
-  gasConfig: {
-    maxFeePerGas: bigint;
-    maxPriorityFeePerGas: bigint;
-  };
-
-  // Circle integration
-  circleNetworkType: string;
-
-  // Explorer
-  explorerUrl: string;
+export async function getNetworkConfigs(): Promise<NetworkConfig[]> {
+  const configMap = await getAllNetworkConfigs();
+  return Array.from(configMap.values());
 }
 
 /**
- * Get environment-specific API keys
+ * @deprecated Use getNetworkConfig() from dynamic-networks.ts
  */
-function getApiKeys() {
-  const infuraKey = process.env.NEXT_PUBLIC_INFURA_API_KEY;
-  const pimlicoKey = process.env.NEXT_PUBLIC_PIMLICO_API_KEY || process.env.PIMLICO_API_KEY;
-
-  return { infuraKey, pimlicoKey };
+export async function getNetworkConfigByChainId(
+  chainId: number
+): Promise<NetworkConfig | undefined> {
+  const config = await getNetworkConfig(chainId);
+  return config || undefined;
 }
 
 /**
- * Build RPC URL with API key injection
+ * @deprecated Use getNetworkConfig() with chain.name from dynamic-networks.ts
  */
-function buildRpcUrl(baseUrl: string, apiKey?: string): string {
-  if (!apiKey) {
-    throw new Error('API key required for RPC URL');
-  }
-  return baseUrl.replace('{{API_KEY}}', apiKey);
-}
+export async function getNetworkConfigByName(name: string): Promise<NetworkConfig | undefined> {
+  const configs = await getAllNetworkConfigs();
 
-/**
- * Build Pimlico URLs
- */
-function buildPimlicoUrls(chainId: number, apiKey?: string) {
-  if (!apiKey) {
-    return {
-      bundlerUrl: '',
-      paymasterUrl: '',
-    };
+  for (const config of configs.values()) {
+    if (config.chain.name.toLowerCase() === name.toLowerCase()) {
+      return config;
+    }
   }
 
-  const baseUrl = `https://api.pimlico.io/v2/${chainId}/rpc?apikey=${apiKey}`;
-  return {
-    bundlerUrl: baseUrl,
-    paymasterUrl: baseUrl,
-  };
+  return undefined;
 }
 
 /**
- * Centralized network configurations
- */
-export function getNetworkConfigs(): Record<number, NetworkConfig> {
-  const { infuraKey, pimlicoKey } = getApiKeys();
-
-  return {
-    // Ethereum Mainnet
-    1: {
-      chain: mainnet,
-      chainId: 1,
-      name: 'Ethereum Mainnet',
-      isTestnet: false,
-      rpcUrl: buildRpcUrl('https://mainnet.infura.io/v3/{{API_KEY}}', infuraKey),
-      requiresApiKey: true,
-      pimlico: {
-        supported: true,
-        ...buildPimlicoUrls(1, pimlicoKey),
-      },
-      gasConfig: {
-        maxFeePerGas: BigInt(30000000000), // 30 gwei
-        maxPriorityFeePerGas: BigInt(2000000000), // 2 gwei
-      },
-      circleNetworkType: 'ETH',
-      explorerUrl: 'https://etherscan.io',
-    },
-
-    // Ethereum Sepolia (testnet)
-    11155111: {
-      chain: sepolia,
-      chainId: 11155111,
-      name: 'Ethereum Sepolia',
-      isTestnet: true,
-      rpcUrl: buildRpcUrl('https://sepolia.infura.io/v3/{{API_KEY}}', infuraKey),
-      requiresApiKey: true,
-      pimlico: {
-        supported: true,
-        ...buildPimlicoUrls(11155111, pimlicoKey),
-      },
-      gasConfig: {
-        maxFeePerGas: BigInt(30000000000), // 30 gwei
-        maxPriorityFeePerGas: BigInt(2000000000), // 2 gwei
-      },
-      circleNetworkType: 'ETH-SEPOLIA',
-      explorerUrl: 'https://sepolia.etherscan.io',
-    },
-
-    // Base Mainnet
-    8453: {
-      chain: base,
-      chainId: 8453,
-      name: 'Base',
-      isTestnet: false,
-      rpcUrl: 'https://mainnet.base.org', // No API key needed
-      requiresApiKey: false,
-      pimlico: {
-        supported: true,
-        ...buildPimlicoUrls(8453, pimlicoKey),
-      },
-      gasConfig: {
-        maxFeePerGas: BigInt(1000000000), // 1 gwei (Base has lower gas fees)
-        maxPriorityFeePerGas: BigInt(1000000000), // 1 gwei
-      },
-      circleNetworkType: 'BASE',
-      explorerUrl: 'https://basescan.org',
-    },
-
-    // Base Sepolia (testnet)
-    84532: {
-      chain: baseSepolia,
-      chainId: 84532,
-      name: 'Base Sepolia',
-      isTestnet: true,
-      rpcUrl: 'https://sepolia.base.org', // No API key needed
-      requiresApiKey: false,
-      pimlico: {
-        supported: true,
-        ...buildPimlicoUrls(84532, pimlicoKey),
-      },
-      gasConfig: {
-        maxFeePerGas: BigInt(40000000000), // 40 gwei (increased for complex deployments)
-        maxPriorityFeePerGas: BigInt(5000000000), // 5 gwei (increased)
-      },
-      circleNetworkType: 'BASE-SEPOLIA',
-      explorerUrl: 'https://sepolia.basescan.org',
-    },
-  };
-}
-
-/**
- * Get configuration for a specific chain ID
- */
-export function getNetworkConfig(chainId: number): NetworkConfig {
-  const configs = getNetworkConfigs();
-  const config = configs[chainId];
-
-  if (!config) {
-    throw new Error(`Network configuration not found for chain ID: ${chainId}`);
-  }
-
-  return config;
-}
-
-/**
- * Get all supported chain IDs
- */
-export function getSupportedChainIds(): number[] {
-  return Object.keys(getNetworkConfigs()).map(Number);
-}
-
-/**
- * Get all testnet chain IDs
- */
-export function getTestnetChainIds(): number[] {
-  return Object.values(getNetworkConfigs())
-    .filter((config) => config.isTestnet)
-    .map((config) => config.chainId);
-}
-
-/**
- * Get all mainnet chain IDs
- */
-export function getMainnetChainIds(): number[] {
-  return Object.values(getNetworkConfigs())
-    .filter((config) => !config.isTestnet)
-    .map((config) => config.chainId);
-}
-
-/**
- * Get all Pimlico-supported chain IDs
- */
-export function getPimlicoSupportedChainIds(): number[] {
-  return Object.values(getNetworkConfigs())
-    .filter((config) => config.pimlico.supported)
-    .map((config) => config.chainId);
-}
-
-/**
- * Check if a chain ID is supported
- */
-export function isChainSupported(chainId: number): boolean {
-  return chainId in getNetworkConfigs();
-}
-
-/**
- * Check if Pimlico is supported for a chain
+ * @deprecated Use isPimlicoSupported from network config
  */
 export function isPimlicoSupportedForChain(chainId: number): boolean {
-  const config = getNetworkConfigs()[chainId];
-  return config?.pimlico.supported ?? false;
+  // Import the function from dynamic-networks
+  // Note: This is a sync function that needs to access potentially async data
+  // It will use cached data if available, otherwise fall back to hardcoded list
+  const { isPimlicoSupported } = require('@/lib/web3/dynamic-networks');
+  const result = isPimlicoSupported(chainId);
+  
+  console.log('🔍 [isPimlicoSupportedForChain] Checking chain support:', {
+    chainId,
+    supported: result,
+  });
+  
+  return result;
 }
 
 /**
- * Get fallback network for development/testing
+ * @deprecated Use dynamic network configuration
  */
-export function getFallbackNetwork(): NetworkConfig {
-  return getNetworkConfig(84532); // Base Sepolia as fallback
+export async function getFallbackNetwork(): Promise<NetworkConfig> {
+  // Get all available networks
+  const configs = await getAllNetworkConfigs();
+
+  // Try to find a testnet first (testnets are commonly used for development)
+  for (const config of configs.values()) {
+    if (config.chain.testnet) {
+      return config;
+    }
+  }
+
+  // Fallback to any available network
+  const firstConfig = configs.values().next().value;
+
+  if (!firstConfig) {
+    throw new Error('No networks available from backend');
+  }
+
+  return firstConfig;
 }
+
+// Re-export utility functions
+export { getPimlicoUrls } from '@/lib/web3/dynamic-networks';

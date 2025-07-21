@@ -35,11 +35,7 @@ export function QueryProvider({ children }: { children: ReactNode }) {
   // Create client in state to ensure it's stable across renders
   const [queryClient] = useState(() => createQueryClient());
 
-  return (
-    <QueryClientProvider client={queryClient}>
-      {children}
-    </QueryClientProvider>
-  );
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 }
 
-export { CACHE_DURATIONS }; 
+export { CACHE_DURATIONS };

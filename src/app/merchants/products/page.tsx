@@ -7,7 +7,7 @@ import { ProductTokenResponse } from '@/types/product';
 import { TokenResponse } from '@/types/token';
 import { useSearchParams } from 'next/navigation';
 import { useProductsPageData } from '@/lib/hooks/use-merchant-data';
-import { ProductsGridSkeleton } from '@/components/ui/loading-skeleton';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Suspense } from 'react';
 import dynamic from 'next/dynamic';
 
@@ -79,16 +79,7 @@ const DeleteProductButton = dynamic(
   }
 );
 
-const PublishProductDialog = dynamic(
-  () =>
-    import('@/components/products/publish-product-dialog').then((mod) => ({
-      default: mod.PublishProductDialog,
-    })),
-  {
-    loading: () => <div className="h-8 w-8 bg-muted animate-pulse rounded-md" />,
-    ssr: false,
-  }
-);
+// PublishProductDialog was removed - functionality moved elsewhere
 
 const ProductsPagination = dynamic(
   () =>
@@ -136,7 +127,11 @@ export default function ProductsPage() {
         <div className="flex justify-between items-center">
           <div className="h-10 w-32 bg-muted animate-pulse rounded-md" />
         </div>
-        <ProductsGridSkeleton />
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-64 w-full rounded-lg" />
+          ))}
+        </div>
       </div>
     );
   }
@@ -168,10 +163,6 @@ export default function ProductsPage() {
               wallets={safeWallets}
               supportedCurrencies={SUPPORTED_CURRENCIES}
               defaultCurrency={DEFAULT_CURRENCY}
-              onWalletCreated={() => {
-                // Query invalidation is handled by the inline form, so no additional action needed
-                console.log('Wallet created successfully');
-              }}
             />
           </Suspense>
         </div>
@@ -191,10 +182,6 @@ export default function ProductsPage() {
                 wallets={safeWallets}
                 supportedCurrencies={SUPPORTED_CURRENCIES}
                 defaultCurrency={DEFAULT_CURRENCY}
-                onWalletCreated={() => {
-                  // Query invalidation is handled by the inline form, so no additional action needed
-                  console.log('Wallet created successfully');
-                }}
               />
             </Suspense>
           </div>
@@ -353,16 +340,7 @@ export default function ProductsPage() {
                               </div>
                             )}
 
-                            {/* Publish Button for Draft Products */}
-                            {!product.active && (
-                              <Suspense
-                                fallback={
-                                  <div className="h-8 w-20 bg-muted animate-pulse rounded-md" />
-                                }
-                              >
-                                <PublishProductDialog productId={product.id} />
-                              </Suspense>
-                            )}
+                            {/* PublishProductDialog removed - publish functionality moved elsewhere */}
 
                             {/* Dropdown Menu */}
                             <Suspense

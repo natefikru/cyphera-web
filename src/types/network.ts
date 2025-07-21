@@ -1,5 +1,29 @@
 import type { TokenResponse } from './token';
 
+// Gas priority level configuration
+export interface GasPriorityLevel {
+  max_fee_per_gas: string;
+  max_priority_fee_per_gas: string;
+}
+
+// Gas configuration for a network
+export interface GasConfig {
+  base_fee_multiplier: number;
+  priority_fee_multiplier: number;
+  deployment_gas_limit: string;
+  token_transfer_gas_limit: string;
+  supports_eip1559: boolean;
+  gas_oracle_url?: string;
+  gas_refresh_interval_ms: number;
+  gas_priority_levels: {
+    slow: GasPriorityLevel;
+    standard: GasPriorityLevel;
+    fast: GasPriorityLevel;
+  };
+  average_block_time_ms: number;
+  peak_hours_multiplier: number;
+}
+
 const NetworkType = {
   EVM: 'evm',
   SOLANA: 'solana',
@@ -21,6 +45,11 @@ export interface NetworkResponse {
   created_at: number; // int64
   updated_at: number; // int64
   tokens?: TokenResponse[];
+  // New fields from backend
+  logo_url?: string;
+  display_name?: string;
+  chain_namespace?: string;
+  gas_config?: GasConfig;
 }
 
 // CreateNetworkRequest represents the request body for creating a network

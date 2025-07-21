@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
 
     // Get the API context from session
     const { api, userContext } = await getAPIContextFromSession(request);
-    
+
     const workspaceId = userContext?.workspace_id;
     if (!workspaceId) {
       return NextResponse.json({ error: 'Workspace ID is required in context' }, { status: 400 });

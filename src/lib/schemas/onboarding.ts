@@ -28,4 +28,4 @@ export const onboardingFormSchema = z.object({
     .transform((val) => (val ? val.toLowerCase() : val)),
 });
 
-export type OnboardingFormValues = z.infer<typeof onboardingFormSchema>; 
+export type OnboardingFormValues = z.infer<typeof onboardingFormSchema>;

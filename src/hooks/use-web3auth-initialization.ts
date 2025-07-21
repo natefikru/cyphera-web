@@ -31,7 +31,12 @@ export function useWeb3AuthInitialization() {
   useEffect(() => {
     let timeoutId: NodeJS.Timeout;
 
-    console.log('🔍 Web3Auth Status:', { status, isConnected, hasUserInfo: !!userInfo, hasWeb3Auth: !!web3Auth });
+    console.log('🔍 Web3Auth Status:', {
+      status,
+      isConnected,
+      hasUserInfo: !!userInfo,
+      hasWeb3Auth: !!web3Auth,
+    });
 
     // Web3Auth is considered initialized when:
     // 1. The status is ready (not 'not_ready' or 'initializing')
@@ -54,7 +59,10 @@ export function useWeb3AuthInitialization() {
       // Give Web3Auth more time to initialize (increased from 3s to 8s)
       if (!hasInitialized) {
         timeoutId = setTimeout(() => {
-          console.log('🕐 Web3Auth initialization timeout reached after 8s, proceeding with status:', status);
+          console.log(
+            '🕐 Web3Auth initialization timeout reached after 8s, proceeding with status:',
+            status
+          );
           setIsInitializing(false);
           setHasInitialized(true);
         }, 8000);
@@ -71,13 +79,13 @@ export function useWeb3AuthInitialization() {
   }, [status, hasInitialized, isConnected, userInfo, web3Auth]);
 
   const isAuthenticated = isConnected && !!userInfo;
-  
+
   console.log('🔍 useWeb3AuthInitialization result:', {
     isInitializing,
     isAuthenticated,
     hasUserInfo: !!userInfo,
     isConnected,
-    status
+    status,
   });
 
   return {
@@ -102,4 +110,4 @@ export function useSafeCustomerAuth() {
     console.warn('⚠️ Web3Auth context not available');
     return { userInfo: null, isConnected: false };
   }
-} 
+}

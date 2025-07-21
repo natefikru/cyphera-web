@@ -38,14 +38,14 @@ export class CircleAPI extends CypheraAPI {
     try {
       const headers = this.getPublicHeaders();
       const url = `${this.baseUrl}/admin/circle/users/${workspaceId}`;
-      
+
       // Use workspaceId in path, use public headers for admin API
       const response = await fetch(url, {
         method: 'POST',
         headers,
         body: JSON.stringify(request),
       });
-      
+
       // Assuming backend returns CircleUserData directly or within a data object
       // Adjust this based on actual backend response structure if necessary
       const result = await this.handleResponse<{ data: CircleUserData } | CircleUserData>(response);

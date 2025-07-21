@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
       page: page ? Number(page) : undefined,
       limit: limit ? Number(limit) : undefined,
     });
-    
+
     return NextResponse.json(productsResponse);
   } catch (error) {
     if (error instanceof Error && error.message === 'Unauthorized') {

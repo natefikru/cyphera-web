@@ -23,7 +23,7 @@ interface CustomerSessionStats {
 class CustomerSessionStore {
   private sessions = new Map<string, CustomerSessionData>();
   private cleanupInterval: NodeJS.Timeout | null = null;
-  
+
   constructor() {
     // Start cleanup interval (hourly)
     this.startCleanup();
@@ -43,16 +43,16 @@ class CustomerSessionStore {
   }): string {
     const sessionId = this.generateSessionId();
     const now = Date.now();
-    const expiresAt = now + (7 * 24 * 60 * 60 * 1000); // 7 days
-    
+    const expiresAt = now + 7 * 24 * 60 * 60 * 1000; // 7 days
+
     const sessionData: CustomerSessionData = {
       ...data,
       created_at: now,
       expires_at: expiresAt,
     };
-    
+
     this.sessions.set(sessionId, sessionData);
-    
+
     return sessionId;
   }
 
@@ -61,17 +61,17 @@ class CustomerSessionStore {
    */
   getSession(sessionId: string): CustomerSessionData | null {
     const session = this.sessions.get(sessionId);
-    
+
     if (!session) {
       return null;
     }
-    
+
     // Check if session is expired
     if (Date.now() > session.expires_at) {
       this.sessions.delete(sessionId);
       return null;
     }
-    
+
     return session;
   }
 
@@ -80,21 +80,21 @@ class CustomerSessionStore {
    */
   updateSession(sessionId: string, updates: Partial<CustomerSessionData>): boolean {
     const session = this.sessions.get(sessionId);
-    
+
     if (!session) {
       return false;
     }
-    
+
     // Check if session is expired
     if (Date.now() > session.expires_at) {
       this.sessions.delete(sessionId);
       return false;
     }
-    
+
     // Update session data
     const updatedSession = { ...session, ...updates };
     this.sessions.set(sessionId, updatedSession);
-    
+
     return true;
   }
 
@@ -104,7 +104,7 @@ class CustomerSessionStore {
   deleteSession(sessionId: string): boolean {
     const existed = this.sessions.has(sessionId);
     this.sessions.delete(sessionId);
-    
+
     return existed;
   }
 
@@ -115,7 +115,7 @@ class CustomerSessionStore {
     const now = Date.now();
     let activeCount = 0;
     let expiredCount = 0;
-    
+
     for (const session of this.sessions.values()) {
       if (now > session.expires_at) {
         expiredCount++;
@@ -123,10 +123,10 @@ class CustomerSessionStore {
         activeCount++;
       }
     }
-    
+
     // Rough memory calculation (each session ~1KB)
     const memoryUsageKB = this.sessions.size * 1;
-    
+
     return {
       total_sessions: this.sessions.size,
       active_sessions: activeCount,
@@ -142,7 +142,7 @@ class CustomerSessionStore {
     // Use crypto.getRandomValues for secure random generation
     const array = new Uint8Array(32);
     crypto.getRandomValues(array);
-    return Array.from(array, byte => byte.toString(16).padStart(2, '0')).join('');
+    return Array.from(array, (byte) => byte.toString(16).padStart(2, '0')).join('');
   }
 
   /**
@@ -150,9 +150,12 @@ class CustomerSessionStore {
    */
   private startCleanup(): void {
     // Run cleanup every hour
-    this.cleanupInterval = setInterval(() => {
-      this.cleanupExpiredSessions();
-    }, 60 * 60 * 1000);
+    this.cleanupInterval = setInterval(
+      () => {
+        this.cleanupExpiredSessions();
+      },
+      60 * 60 * 1000
+    );
   }
 
   /**
@@ -161,13 +164,13 @@ class CustomerSessionStore {
   private cleanupExpiredSessions(): void {
     const now = Date.now();
     const expiredSessions: string[] = [];
-    
+
     for (const [sessionId, session] of this.sessions.entries()) {
       if (now > session.expires_at) {
         expiredSessions.push(sessionId);
       }
     }
-    
+
     // Remove expired sessions
     for (const sessionId of expiredSessions) {
       this.sessions.delete(sessionId);
@@ -191,13 +194,13 @@ function createGlobalCustomerSessionStore(): CustomerSessionStore {
   if (typeof globalThis !== 'undefined' && globalThis.__customerSessionStore) {
     return globalThis.__customerSessionStore;
   }
-  
+
   const store = new CustomerSessionStore();
-  
+
   if (typeof globalThis !== 'undefined') {
     globalThis.__customerSessionStore = store;
   }
-  
+
   return store;
 }
 
@@ -208,4 +211,4 @@ export const customerSessionStore = createGlobalCustomerSessionStore();
 declare global {
   // eslint-disable-next-line no-var
   var __customerSessionStore: CustomerSessionStore | undefined;
-} 
+}

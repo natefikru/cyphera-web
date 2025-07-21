@@ -14,14 +14,7 @@ import { useRouter } from 'next/navigation';
 import type { NetworkWithTokensResponse } from '@/types/network';
 import dynamic from 'next/dynamic';
 
-// Dynamically import heavy dialog components
-const AddWalletDialog = dynamic(
-  () => import('./connect-wallet-dialog').then((mod) => ({ default: mod.AddWalletDialog })),
-  {
-    loading: () => null,
-    ssr: false,
-  }
-);
+// AddWalletDialog was removed - functionality moved elsewhere
 
 const CreateCircleWalletDialog = dynamic(
   () =>
@@ -130,17 +123,7 @@ export function WalletActions({ networks }: WalletActionsProps) {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {/* Dialogs - Only loaded when needed */}
-      {showConnectWallet && (
-        <Suspense fallback={null}>
-          <AddWalletDialog
-            isOpen={showConnectWallet}
-            onOpenChange={setShowConnectWallet}
-            onWalletCreated={handleWalletCreated}
-            networks={networks}
-          />
-        </Suspense>
-      )}
+      {/* AddWalletDialog removed - connect wallet functionality moved elsewhere */}
 
       {showCreateCircle && (
         <Suspense fallback={null}>

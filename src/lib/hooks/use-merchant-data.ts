@@ -180,7 +180,7 @@ export function useInvalidateQueries() {
 // Product mutation hooks
 export function useCreateProduct() {
   const queryClient = useQueryClient();
-  
+
   return useMutation({
     mutationFn: async (productData: CreateProductRequest): Promise<ProductResponse> => {
       const response = await fetch('/api/products', {
@@ -188,12 +188,12 @@ export function useCreateProduct() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(productData),
       });
-      
+
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.error || 'Failed to create product');
       }
-      
+
       return response.json();
     },
     onSuccess: () => {
@@ -205,20 +205,26 @@ export function useCreateProduct() {
 
 export function useUpdateProduct() {
   const queryClient = useQueryClient();
-  
+
   return useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: UpdateProductRequest }): Promise<ProductResponse> => {
+    mutationFn: async ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: UpdateProductRequest;
+    }): Promise<ProductResponse> => {
       const response = await fetch(`/api/products/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       });
-      
+
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.error || 'Failed to update product');
       }
-      
+
       return response.json();
     },
     onSuccess: () => {
@@ -230,13 +236,13 @@ export function useUpdateProduct() {
 
 export function useDeleteProduct() {
   const queryClient = useQueryClient();
-  
+
   return useMutation({
     mutationFn: async (productId: string): Promise<void> => {
       const response = await fetch(`/api/products/${productId}`, {
         method: 'DELETE',
       });
-      
+
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.error || 'Failed to delete product');
@@ -252,20 +258,25 @@ export function useDeleteProduct() {
 // Wallet mutation hooks
 export function useCreateWallet() {
   const queryClient = useQueryClient();
-  
+
   return useMutation({
-    mutationFn: async (walletData: { wallet_address: string; network_id: string; is_primary: boolean; verified: boolean }): Promise<WalletResponse> => {
+    mutationFn: async (walletData: {
+      wallet_address: string;
+      network_id: string;
+      is_primary: boolean;
+      verified: boolean;
+    }): Promise<WalletResponse> => {
       const response = await fetch('/api/wallets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(walletData),
       });
-      
+
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.error || 'Failed to create wallet');
       }
-      
+
       return response.json();
     },
     onSuccess: () => {
@@ -273,4 +284,4 @@ export function useCreateWallet() {
       queryClient.invalidateQueries({ queryKey: ['wallets'] });
     },
   });
-} 
+}

@@ -9,22 +9,16 @@ export async function GET(request: NextRequest) {
   try {
     // Get session ID from cookie
     const sessionId = request.cookies.get('cyphera-customer-session')?.value;
-    
+
     if (!sessionId) {
-      return NextResponse.json(
-        { error: 'No customer session found' },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: 'No customer session found' }, { status: 401 });
     }
 
     // Get session from store
     const session = customerSessionStore.getSession(sessionId);
-    
+
     if (!session) {
-      return NextResponse.json(
-        { error: 'Invalid customer session' },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: 'Invalid customer session' }, { status: 401 });
     }
 
     // Return session data (without sensitive information)
@@ -41,9 +35,6 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error('Error checking customer session:', error);
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
-} 
+}

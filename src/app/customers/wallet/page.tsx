@@ -6,7 +6,15 @@ import { useAccount } from 'wagmi';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Wallet, Copy, ExternalLink, RefreshCw, Send, ArrowDownToLine, Settings } from 'lucide-react';
+import {
+  Wallet,
+  Copy,
+  ExternalLink,
+  RefreshCw,
+  Send,
+  ArrowDownToLine,
+  Settings,
+} from 'lucide-react';
 import Link from 'next/link';
 
 // Safe Web3Auth user hook
@@ -93,9 +101,7 @@ export default function CustomerWalletPage() {
               Connected
             </Badge>
           </CardTitle>
-          <CardDescription>
-            Your Web3Auth wallet is connected and ready to use
-          </CardDescription>
+          <CardDescription>Your Web3Auth wallet is connected and ready to use</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div>
@@ -105,22 +111,18 @@ export default function CustomerWalletPage() {
                 {walletAddress ? formatAddress(walletAddress) : 'Loading...'}
               </code>
               {walletAddress && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => copyToClipboard(walletAddress)}
-                >
+                <Button variant="outline" size="sm" onClick={() => copyToClipboard(walletAddress)}>
                   <Copy className="h-4 w-4" />
                 </Button>
               )}
             </div>
           </div>
-          
+
           <div>
             <label className="text-sm font-medium text-muted-foreground">Connected Account</label>
             <p className="text-sm mt-1">{userInfo.email || 'Not provided'}</p>
           </div>
-          
+
           <div>
             <label className="text-sm font-medium text-muted-foreground">Wallet Type</label>
             <p className="text-sm mt-1">Web3Auth Embedded Wallet</p>
@@ -137,9 +139,7 @@ export default function CustomerWalletPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">$0.00</div>
-            <p className="text-xs text-muted-foreground">
-              0.000000 USDC
-            </p>
+            <p className="text-xs text-muted-foreground">0.000000 USDC</p>
           </CardContent>
         </Card>
 
@@ -150,9 +150,7 @@ export default function CustomerWalletPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">$0.00</div>
-            <p className="text-xs text-muted-foreground">
-              0.000000 ETH
-            </p>
+            <p className="text-xs text-muted-foreground">0.000000 ETH</p>
           </CardContent>
         </Card>
 
@@ -163,9 +161,7 @@ export default function CustomerWalletPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">$0.00</div>
-            <p className="text-xs text-muted-foreground">
-              USD Value
-            </p>
+            <p className="text-xs text-muted-foreground">USD Value</p>
           </CardContent>
         </Card>
       </div>
@@ -178,9 +174,7 @@ export default function CustomerWalletPage() {
               <ArrowDownToLine className="h-5 w-5" />
               Receive Funds
             </CardTitle>
-            <CardDescription>
-              Get your wallet address to receive crypto payments
-            </CardDescription>
+            <CardDescription>Get your wallet address to receive crypto payments</CardDescription>
           </CardHeader>
           <CardContent>
             <Button className="w-full" variant="outline">
@@ -195,9 +189,7 @@ export default function CustomerWalletPage() {
               <Send className="h-5 w-5" />
               Send Funds
             </CardTitle>
-            <CardDescription>
-              Send crypto to another wallet address
-            </CardDescription>
+            <CardDescription>Send crypto to another wallet address</CardDescription>
           </CardHeader>
           <CardContent>
             <Button className="w-full" disabled>
@@ -217,8 +209,8 @@ export default function CustomerWalletPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Button 
-              className="w-full" 
+            <Button
+              className="w-full"
               variant="outline"
               onClick={handleWalletSettings}
               disabled={walletUILoading}
@@ -236,9 +228,7 @@ export default function CustomerWalletPage() {
               )}
             </Button>
             {walletUIError && (
-              <div className="mt-2 text-sm text-red-600">
-                Error: {walletUIError.message}
-              </div>
+              <div className="mt-2 text-sm text-red-600">Error: {walletUIError.message}</div>
             )}
           </CardContent>
         </Card>
@@ -248,9 +238,7 @@ export default function CustomerWalletPage() {
       <Card>
         <CardHeader>
           <CardTitle>Recent Transactions</CardTitle>
-          <CardDescription>
-            Your recent wallet activity and transactions
-          </CardDescription>
+          <CardDescription>Your recent wallet activity and transactions</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="text-center py-12">
@@ -273,9 +261,7 @@ export default function CustomerWalletPage() {
       <Card>
         <CardHeader>
           <CardTitle>Wallet Security</CardTitle>
-          <CardDescription>
-            Your wallet security and backup information
-          </CardDescription>
+          <CardDescription>Your wallet security and backup information</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
@@ -289,7 +275,7 @@ export default function CustomerWalletPage() {
               Secured
             </Badge>
           </div>
-          
+
           <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
             <div>
               <h4 className="font-medium">Social Login Recovery</h4>
@@ -305,4 +291,4 @@ export default function CustomerWalletPage() {
       </Card>
     </div>
   );
-} 
+}

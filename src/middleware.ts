@@ -41,7 +41,7 @@ const customerProtectedRoutes = [
 // API routes that need JWT injection
 const protectedAPIRoutes = [
   '/api/customers',
-  '/api/products', 
+  '/api/products',
   '/api/subscriptions',
   '/api/transactions',
   '/api/wallets',
@@ -50,7 +50,7 @@ const protectedAPIRoutes = [
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  
+
   // Skip middleware for static files and Next.js internals
   if (
     pathname.startsWith('/_next') ||
@@ -67,9 +67,13 @@ export function middleware(request: NextRequest) {
 
   // Check route types
   const isPublicRoute = publicRoutes.includes(pathname) || pathname.startsWith('/public/prices');
-  const isMerchantProtectedRoute = merchantProtectedRoutes.some(route => pathname.startsWith(route));
-  const isCustomerProtectedRoute = customerProtectedRoutes.some(route => pathname.startsWith(route));
-  const isProtectedAPI = protectedAPIRoutes.some(route => pathname.startsWith(route));
+  const isMerchantProtectedRoute = merchantProtectedRoutes.some((route) =>
+    pathname.startsWith(route)
+  );
+  const isCustomerProtectedRoute = customerProtectedRoutes.some((route) =>
+    pathname.startsWith(route)
+  );
+  const isProtectedAPI = protectedAPIRoutes.some((route) => pathname.startsWith(route));
 
   // Debug logging for merchant signin issues
   if (pathname.includes('signin') || pathname.includes('auth')) {
@@ -79,7 +83,7 @@ export function middleware(request: NextRequest) {
       hasCustomerSession: !!customerSessionCookie,
       isPublicRoute,
       isMerchantProtectedRoute,
-      isCustomerProtectedRoute
+      isCustomerProtectedRoute,
     });
   }
 

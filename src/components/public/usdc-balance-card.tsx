@@ -9,6 +9,7 @@ import { useState, useEffect } from 'react';
 import { type Address } from 'viem';
 import { PublicProductTokenResponse } from '@/types/product';
 import { useToast } from '@/components/ui/use-toast';
+import { getUSDCAddress } from '@/lib/web3/dynamic-networks';
 
 // Hook for Web3Auth wallet and USDC balance - following existing patterns
 function useWeb3AuthUSDCBalance(productNetwork?: PublicProductTokenResponse) {
@@ -24,26 +25,22 @@ function useWeb3AuthUSDCBalance(productNetwork?: PublicProductTokenResponse) {
     }
     return null;
   });
-  
+
   const { web3Auth, isConnected } = useWeb3Auth();
   const { userInfo } = useWeb3AuthUser();
   const { toast } = useToast();
 
   // Rate limiting: 5 minutes between requests (for testing)
   const FAUCET_RATE_LIMIT_MS = 5 * 60 * 1000;
-  const canRequestFaucet = !lastFaucetRequest || Date.now() - lastFaucetRequest.getTime() >= FAUCET_RATE_LIMIT_MS;
-  const timeUntilNextRequest = lastFaucetRequest ? Math.max(0, FAUCET_RATE_LIMIT_MS - (Date.now() - lastFaucetRequest.getTime())) : null;
+  const canRequestFaucet =
+    !lastFaucetRequest || Date.now() - lastFaucetRequest.getTime() >= FAUCET_RATE_LIMIT_MS;
+  const timeUntilNextRequest = lastFaucetRequest
+    ? Math.max(0, FAUCET_RATE_LIMIT_MS - (Date.now() - lastFaucetRequest.getTime()))
+    : null;
 
-  // USDC contract addresses for different networks
-  const getUsdcContractAddress = (networkName: string): Address | null => {
-    const usdcAddresses: Record<string, Address> = {
-      'Ethereum Sepolia': '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238', // Official Circle USDC on Sepolia
-      'Polygon Amoy': '0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582',
-      'Avalanche Fuji': '0x5425890298aed601595a70AB815c96711a31Bc65',
-      'Arbitrum Sepolia': '0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d',
-      'Base Sepolia': '0x036CbD53842c5426634e7929541eC2318f3dCF7e',
-    };
-    return usdcAddresses[networkName] || null;
+  // Get USDC contract address dynamically from network configuration
+  const getUsdcContractAddress = async (chainId: number): Promise<Address | null> => {
+    return await getUSDCAddress(chainId);
   };
 
   // Get wallet address effect
@@ -56,10 +53,10 @@ function useWeb3AuthUSDCBalance(productNetwork?: PublicProductTokenResponse) {
 
       try {
         setIsLoadingWallet(true);
-        const accounts = await web3Auth.provider.request({
-          method: "eth_accounts",
-        }) as string[];
-        
+        const accounts = (await web3Auth.provider.request({
+          method: 'eth_accounts',
+        })) as string[];
+
         if (accounts && Array.isArray(accounts) && accounts.length > 0) {
           setWalletAddress(accounts[0] as Address);
         }
@@ -80,46 +77,57 @@ function useWeb3AuthUSDCBalance(productNetwork?: PublicProductTokenResponse) {
       console.log('❌ Missing requirements for balance fetch:', {
         walletAddress: !!walletAddress,
         productNetwork: !!productNetwork,
-        provider: !!web3Auth?.provider
+        provider: !!web3Auth?.provider,
       });
       return;
     }
 
-    const usdcAddress = getUsdcContractAddress(productNetwork.network_name);
+    const chainIdString = productNetwork.network_chain_id;
+    if (!chainIdString) {
+      console.log('❌ Chain ID not found for network:', productNetwork.network_name);
+      return;
+    }
+
+    const chainId = parseInt(chainIdString, 10);
+    if (isNaN(chainId)) {
+      console.log('❌ Invalid chain ID:', chainIdString);
+      return;
+    }
+
+    const usdcAddress = await getUsdcContractAddress(chainId);
     if (!usdcAddress) {
-      console.log('❌ USDC contract address not found for network:', productNetwork.network_name);
+      console.log('❌ USDC contract address not found for chain ID:', chainId);
       return;
     }
 
     try {
       setIsLoading(true);
-      
+
       // First, check what network we're currently connected to
-      const currentChainId = await web3Auth.provider.request({
+      const currentChainId = (await web3Auth.provider.request({
         method: 'eth_chainId',
-      }) as string;
-      
+      })) as string;
+
       console.log('🔍 Current network details:', {
         productNetworkName: productNetwork.network_name,
         productChainId: productNetwork.network_chain_id,
         currentChainId: currentChainId,
         currentChainIdDecimal: parseInt(currentChainId, 16),
         usdcContractAddress: usdcAddress,
-        walletAddress: walletAddress
+        walletAddress: walletAddress,
       });
 
       // Get the expected chain ID for this network
-      const expectedChainId = productNetwork.network_chain_id;
       const currentChainIdDecimal = parseInt(currentChainId, 16);
-      
+
       // Switch network if needed
-      if (expectedChainId && currentChainIdDecimal !== Number(expectedChainId)) {
-        console.log(`🔄 Switching from chain ${currentChainIdDecimal} to ${expectedChainId}`);
-        
+      if (currentChainIdDecimal !== chainId) {
+        console.log(`🔄 Switching from chain ${currentChainIdDecimal} to ${chainId}`);
+
         try {
           await web3Auth.provider.request({
             method: 'wallet_switchEthereumChain',
-            params: [{ chainId: `0x${Number(expectedChainId).toString(16)}` }],
+            params: [{ chainId: `0x${chainId.toString(16)}` }],
           });
           console.log('✅ Network switched successfully');
         } catch (switchError) {
@@ -127,42 +135,47 @@ function useWeb3AuthUSDCBalance(productNetwork?: PublicProductTokenResponse) {
           // Continue with current network for now
         }
       }
-      
+
       // Create contract call data for balanceOf function
       const data = `0x70a08231000000000000000000000000${walletAddress.slice(2)}`;
-      
+
       console.log('📞 Making balance call:', {
         to: usdcAddress,
         data: data,
-        network: productNetwork.network_name
+        network: productNetwork.network_name,
       });
-      
-      const result = await web3Auth.provider.request({
+
+      const result = (await web3Auth.provider.request({
         method: 'eth_call',
         params: [
           {
             to: usdcAddress,
             data: data,
           },
-          'latest'
+          'latest',
         ],
-      }) as string;
+      })) as string;
 
       console.log('📞 Raw balance result:', result);
 
       // Convert hex result to decimal and format (USDC has 6 decimals)
       const hexResult = result === '0x' || !result ? '0x0' : result;
-      
+
       try {
         const balanceWei = BigInt(hexResult);
         const balanceFormatted = (Number(balanceWei) / 1000000).toFixed(2);
         setFormattedBalance(balanceFormatted);
-        console.log('✅ USDC balance fetched successfully:', balanceFormatted, 'USDC', 'on', productNetwork.network_name);
+        console.log(
+          '✅ USDC balance fetched successfully:',
+          balanceFormatted,
+          'USDC',
+          'on',
+          productNetwork.network_name
+        );
       } catch (conversionError) {
         console.error('❌ Failed to convert balance result:', hexResult, conversionError);
         setFormattedBalance('0.00');
       }
-      
     } catch (error) {
       console.error('❌ Failed to fetch USDC balance:', error);
       setFormattedBalance('0.00');
@@ -195,7 +208,7 @@ function useWeb3AuthUSDCBalance(productNetwork?: PublicProductTokenResponse) {
         'Polygon Amoy': 'MATIC-AMOY',
         'Ethereum Sepolia': 'ETH-SEPOLIA',
         'Avalanche Fuji': 'AVAX-FUJI',
-        'Arbitrum Sepolia': 'ARB-SEPOLIA', 
+        'Arbitrum Sepolia': 'ARB-SEPOLIA',
         'Base Sepolia': 'BASE-SEPOLIA',
         'Unichain Sepolia': 'UNI-SEPOLIA',
         'Optimism Sepolia': 'OP-SEPOLIA',
@@ -206,7 +219,7 @@ function useWeb3AuthUSDCBalance(productNetwork?: PublicProductTokenResponse) {
     const blockchainIdentifier = getBlockchainIdentifier(productNetwork.network_name);
     if (!blockchainIdentifier) {
       toast({
-        title: 'Error', 
+        title: 'Error',
         description: `Faucet not available for ${productNetwork.network_name}`,
         variant: 'destructive',
       });
@@ -215,7 +228,9 @@ function useWeb3AuthUSDCBalance(productNetwork?: PublicProductTokenResponse) {
 
     if (!canRequestFaucet) {
       const timeLeft = lastFaucetRequest
-        ? Math.ceil((FAUCET_RATE_LIMIT_MS - (Date.now() - lastFaucetRequest.getTime())) / (60 * 1000))
+        ? Math.ceil(
+            (FAUCET_RATE_LIMIT_MS - (Date.now() - lastFaucetRequest.getTime())) / (60 * 1000)
+          )
         : 0;
       toast({
         title: 'Rate Limited',
@@ -226,7 +241,7 @@ function useWeb3AuthUSDCBalance(productNetwork?: PublicProductTokenResponse) {
     }
 
     setIsRequestingFaucet(true);
-    
+
     try {
       const response = await fetch('/api/faucet', {
         method: 'POST',
@@ -361,8 +376,9 @@ export function USDCBalanceCard({ productNetwork }: USDCBalanceCardProps) {
                 )}
               </div>
 
-              {/* Only show faucet for USDC tokens */}
-              {productNetwork?.token_symbol === 'USDC' && (
+              {/* Only show faucet for USDC tokens and in development mode */}
+              {productNetwork?.token_symbol === 'USDC' && 
+               process.env.NODE_ENV === 'development' && (
                 <Button
                   className="w-full"
                   onClick={handleRequestFaucet}
@@ -381,7 +397,7 @@ export function USDCBalanceCard({ productNetwork }: USDCBalanceCardProps) {
                 </Button>
               )}
 
-              {lastFaucetRequest && (
+              {lastFaucetRequest && process.env.NODE_ENV === 'development' && (
                 <div className="text-xs text-muted-foreground text-center">
                   Last request: {formatDistanceToNow(lastFaucetRequest, { addSuffix: true })}
                 </div>

@@ -20,7 +20,7 @@ function useSafeCustomerAuth() {
 export default function CustomerSettingsPage() {
   const [isClient, setIsClient] = useState(false);
   const { userInfo, isConnected } = useSafeCustomerAuth();
-  
+
   // Settings state
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [marketingEmails, setMarketingEmails] = useState(false);
@@ -94,9 +94,7 @@ export default function CustomerSettingsPage() {
                 <User className="h-5 w-5" />
                 Profile Information
               </CardTitle>
-              <CardDescription>
-                Update your personal information and preferences
-              </CardDescription>
+              <CardDescription>Update your personal information and preferences</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
@@ -122,19 +120,14 @@ export default function CustomerSettingsPage() {
                   </p>
                 </div>
               </div>
-              
+
               <div>
                 <Label htmlFor="bio">Bio</Label>
-                <Input
-                  id="bio"
-                  placeholder="Tell us about yourself"
-                />
+                <Input id="bio" placeholder="Tell us about yourself" />
               </div>
 
               <div className="pt-4">
-                <Button onClick={handleSaveProfile}>
-                  Save Profile
-                </Button>
+                <Button onClick={handleSaveProfile}>Save Profile</Button>
               </div>
             </CardContent>
           </Card>
@@ -146,9 +139,7 @@ export default function CustomerSettingsPage() {
                 <Bell className="h-5 w-5" />
                 Notification Preferences
               </CardTitle>
-              <CardDescription>
-                Choose what notifications you want to receive
-              </CardDescription>
+              <CardDescription>Choose what notifications you want to receive</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="flex items-center justify-between">
@@ -158,10 +149,7 @@ export default function CustomerSettingsPage() {
                     Receive email updates about your account and subscriptions
                   </p>
                 </div>
-                <Switch
-                  checked={emailNotifications}
-                  onCheckedChange={setEmailNotifications}
-                />
+                <Switch checked={emailNotifications} onCheckedChange={setEmailNotifications} />
               </div>
 
               <div className="flex items-center justify-between">
@@ -171,10 +159,7 @@ export default function CustomerSettingsPage() {
                     Get notified about important security events
                   </p>
                 </div>
-                <Switch
-                  checked={securityAlerts}
-                  onCheckedChange={setSecurityAlerts}
-                />
+                <Switch checked={securityAlerts} onCheckedChange={setSecurityAlerts} />
               </div>
 
               <div className="flex items-center justify-between">
@@ -184,10 +169,7 @@ export default function CustomerSettingsPage() {
                     Receive promotional emails and product updates
                   </p>
                 </div>
-                <Switch
-                  checked={marketingEmails}
-                  onCheckedChange={setMarketingEmails}
-                />
+                <Switch checked={marketingEmails} onCheckedChange={setMarketingEmails} />
               </div>
             </CardContent>
           </Card>
@@ -199,9 +181,7 @@ export default function CustomerSettingsPage() {
                 <Shield className="h-5 w-5" />
                 Security & Privacy
               </CardTitle>
-              <CardDescription>
-                Manage your account security and privacy settings
-              </CardDescription>
+              <CardDescription>Manage your account security and privacy settings</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4">
@@ -255,18 +235,16 @@ export default function CustomerSettingsPage() {
             <CardContent className="space-y-4">
               <div>
                 <Label className="text-sm font-medium text-muted-foreground">Account ID</Label>
-                <p className="text-sm font-mono">
-                  {userInfo.email?.split('@')[0] || 'customer'}
-                </p>
+                <p className="text-sm font-mono">{userInfo.email?.split('@')[0] || 'customer'}</p>
               </div>
-              
+
               <div>
                 <Label className="text-sm font-medium text-muted-foreground">Member Since</Label>
                 <p className="text-sm">
                   {new Date().toLocaleDateString()} {/* This would be actual join date */}
                 </p>
               </div>
-              
+
               <div>
                 <Label className="text-sm font-medium text-muted-foreground">Account Type</Label>
                 <p className="text-sm">Customer</p>
@@ -286,14 +264,14 @@ export default function CustomerSettingsPage() {
                   View Wallet
                 </Link>
               </Button>
-              
+
               <Button variant="outline" className="w-full justify-start" asChild>
                 <Link href="/customers/subscriptions">
                   <User className="mr-2 h-4 w-4" />
                   Manage Subscriptions
                 </Link>
               </Button>
-              
+
               <Button variant="outline" className="w-full justify-start" asChild>
                 <Link href="/customers/dashboard">
                   <User className="mr-2 h-4 w-4" />
@@ -307,9 +285,7 @@ export default function CustomerSettingsPage() {
           <Card className="border-destructive/50">
             <CardHeader>
               <CardTitle className="text-destructive">Danger Zone</CardTitle>
-              <CardDescription>
-                Irreversible and destructive actions
-              </CardDescription>
+              <CardDescription>Irreversible and destructive actions</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
               <Button
@@ -320,7 +296,7 @@ export default function CustomerSettingsPage() {
                 <LogOut className="mr-2 h-4 w-4" />
                 Sign Out
               </Button>
-              
+
               <Button
                 variant="destructive"
                 className="w-full justify-start"
@@ -335,4 +311,4 @@ export default function CustomerSettingsPage() {
       </div>
     </div>
   );
-} 
+}

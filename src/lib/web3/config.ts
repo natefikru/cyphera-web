@@ -5,7 +5,7 @@ import type { Chain } from 'viem';
 import { injected } from 'wagmi/connectors';
 import type { NetworkWithTokensResponse } from '@/types/network';
 import { TokenResponse } from '@/types/token';
-import { getNetworkConfigs, getNetworkConfig } from '@/lib/web3/config/networks';
+import { getNetworkConfigByChainId, getNetworkConfigs } from '@/lib/web3/config/networks';
 
 // Keep this function for non-Ethereum networks
 function formatNetworkNameForRpc(name: string): string {
@@ -14,9 +14,12 @@ function formatNetworkNameForRpc(name: string): string {
 }
 
 // Helper function to transform backend network data to Wagmi Chain format
-function transformNetworkToWagmiChain(network: NetworkWithTokensResponse): Chain | null {
-
-  let nativeCurrencyToken: TokenResponse | undefined = network.tokens?.find(
+async function transformNetworkToWagmiChain(
+  network: NetworkWithTokensResponse
+): Promise<Chain | null> {
+  // Ensure network.tokens exists and is an array
+  const tokens = network.tokens || [];
+  let nativeCurrencyToken: TokenResponse | undefined = tokens.find(
     (token) => token.gas_token === true
   );
 
@@ -24,9 +27,9 @@ function transformNetworkToWagmiChain(network: NetworkWithTokensResponse): Chain
   if (!nativeCurrencyToken) {
     // Create a default ETH token for the network
     nativeCurrencyToken = {
-      id: `${network.network.id}-eth-fallback`,
+      id: `${network.network.id || network.network.chain_id}-eth-fallback`,
       object: 'token',
-      network_id: network.network.id,
+      network_id: network.network.id || network.network.chain_id.toString(),
       name: 'Ethereum',
       symbol: 'ETH',
       decimals: 18,
@@ -40,13 +43,12 @@ function transformNetworkToWagmiChain(network: NetworkWithTokensResponse): Chain
 
   // Get RPC URL from centralized config
   let rpcUrl: string;
-  try {
-    const networkConfig = getNetworkConfig(network.network.chain_id);
-    rpcUrl = networkConfig.rpcUrl;
-  } catch (error) {
-    console.warn(`Failed to get RPC URL for chain ${network.network.chain_id}:`, error);
-        return null;
+  const networkConfig = await getNetworkConfigByChainId(network.network.chain_id);
+  if (!networkConfig) {
+    console.warn(`Failed to get network config for chain ${network.network.chain_id}`);
+    return null;
   }
+  rpcUrl = networkConfig.rpcUrl;
 
   const chainResult = {
     id: network.network.chain_id,
@@ -73,17 +75,21 @@ function transformNetworkToWagmiChain(network: NetworkWithTokensResponse): Chain
 }
 
 // Helper to create chains and transports for Wagmi config
-export function createWagmiConfigFromNetworks(networks: NetworkWithTokensResponse[]): {
+export async function createWagmiConfigFromNetworks(
+  networks: NetworkWithTokensResponse[]
+): Promise<{
   chains: readonly [Chain, ...Chain[]];
   transports: Record<number, ReturnType<typeof http>>;
-} {
+}> {
   if (!networks || networks.length === 0) {
     throw new Error('No networks provided for Wagmi config');
   }
 
-  const chains = networks
-    .map((n) => transformNetworkToWagmiChain(n as NetworkWithTokensResponse))
-    .filter((chain): chain is Chain => chain !== null);
+  const chainPromises = networks.map((n) =>
+    transformNetworkToWagmiChain(n as NetworkWithTokensResponse)
+  );
+  const chainResults = await Promise.all(chainPromises);
+  const chains = chainResults.filter((chain): chain is Chain => chain !== null);
 
   if (chains.length === 0) {
     throw new Error(
@@ -92,18 +98,20 @@ export function createWagmiConfigFromNetworks(networks: NetworkWithTokensRespons
   }
 
   const transports: Record<number, ReturnType<typeof http>> = {};
-  chains.forEach((chain) => {
+  for (const chain of chains) {
     // Get the RPC URL from centralized config
     try {
-      const networkConfig = getNetworkConfig(chain.id);
-      transports[chain.id] = http(networkConfig.rpcUrl);
+      const networkConfig = await getNetworkConfigByChainId(chain.id);
+      if (networkConfig) {
+        transports[chain.id] = http(networkConfig.rpcUrl);
+      }
     } catch (error) {
       console.warn(
         `[createWagmiConfigFromNetworks] Failed to get RPC URL for chain ${chain.name}, transport not created:`,
         error
       );
     }
-  });
+  }
 
   const finalChains = chains as [Chain, ...Chain[]];
 
@@ -114,50 +122,52 @@ export function createWagmiConfigFromNetworks(networks: NetworkWithTokensRespons
 }
 
 // Fallback Wagmi config using centralized network configuration
-export function createFallbackWagmiConfig() {
-  const networkConfigs = getNetworkConfigs();
-  
+export async function createFallbackWagmiConfig() {
+  const networkConfigs = await getNetworkConfigs();
+
   // Convert centralized config to the format expected by createWagmiConfigFromNetworks
-  const fallbackNetworks: NetworkWithTokensResponse[] = Object.values(networkConfigs).map(config => ({
+  const fallbackNetworks: NetworkWithTokensResponse[] = networkConfigs.map((config) => ({
     network: {
-      id: config.chainId.toString(),
+      id: config.chain.id.toString(),
       object: 'network',
-      name: config.name,
-      type: config.isTestnet ? 'Testnet' : 'Mainnet',
-      chain_id: config.chainId,
+      name: config.chain.name,
+      type: config.chain.testnet ? 'Testnet' : 'Mainnet',
+      chain_id: config.chain.id,
       network_type: 'evm',
       circle_network_type: config.circleNetworkType,
-      is_testnet: config.isTestnet,
-      block_explorer_url: config.explorerUrl,
+      is_testnet: config.chain.testnet || false,
+      block_explorer_url: config.chain.blockExplorers?.default?.url,
       active: true,
       created_at: Date.now(),
       updated_at: Date.now(),
     },
-    tokens: [{
-      id: `${config.chainId}-eth`,
+    tokens: config.tokens.map((token) => ({
+      id: `${config.chain.id}-${token.symbol}`,
       object: 'token',
-      network_id: config.chainId.toString(),
-      name: config.chain.nativeCurrency.name,
-      symbol: config.chain.nativeCurrency.symbol,
-      decimals: config.chain.nativeCurrency.decimals,
-      contract_address: '',
-      gas_token: true,
+      network_id: config.chain.id.toString(),
+      name: token.name,
+      symbol: token.symbol,
+      decimals: token.decimals,
+      contract_address: token.address,
+      gas_token: token.isGasToken,
       active: true,
       created_at: Date.now(),
       updated_at: Date.now(),
-    }]
+    })),
   }));
 
   return createWagmiConfigFromNetworks(fallbackNetworks);
 }
 
 // Default Wagmi config factory
-export function createDefaultWagmiConfig() {
+export async function createDefaultWagmiConfig() {
   try {
     return createFallbackWagmiConfig();
   } catch (error) {
     console.error('Failed to create Wagmi config:', error);
-    throw new Error('Unable to initialize Web3 configuration. Please check your environment setup.');
+    throw new Error(
+      'Unable to initialize Web3 configuration. Please check your environment setup.'
+    );
   }
 }
 

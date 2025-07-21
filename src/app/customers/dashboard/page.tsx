@@ -68,9 +68,7 @@ export default function CustomerDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-blue-600">Connected</div>
-            <p className="text-xs text-muted-foreground">
-              Web3Auth Wallet
-            </p>
+            <p className="text-xs text-muted-foreground">Web3Auth Wallet</p>
           </CardContent>
         </Card>
 
@@ -81,9 +79,7 @@ export default function CustomerDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">0</div>
-            <p className="text-xs text-muted-foreground">
-              Active subscriptions
-            </p>
+            <p className="text-xs text-muted-foreground">Active subscriptions</p>
           </CardContent>
         </Card>
 
@@ -94,9 +90,7 @@ export default function CustomerDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-gray-600">Setup</div>
-            <p className="text-xs text-muted-foreground">
-              Complete your profile
-            </p>
+            <p className="text-xs text-muted-foreground">Complete your profile</p>
           </CardContent>
         </Card>
       </div>
@@ -109,9 +103,7 @@ export default function CustomerDashboard() {
               <Wallet className="h-5 w-5" />
               Wallet Management
             </CardTitle>
-            <CardDescription>
-              View balances and manage your crypto wallet
-            </CardDescription>
+            <CardDescription>View balances and manage your crypto wallet</CardDescription>
           </CardHeader>
           <CardContent>
             <Button asChild className="w-full">
@@ -128,9 +120,7 @@ export default function CustomerDashboard() {
               <CreditCard className="h-5 w-5" />
               Subscription Management
             </CardTitle>
-            <CardDescription>
-              View and manage your active subscriptions
-            </CardDescription>
+            <CardDescription>View and manage your active subscriptions</CardDescription>
           </CardHeader>
           <CardContent>
             <Button asChild className="w-full">
@@ -159,15 +149,21 @@ export default function CustomerDashboard() {
               <p className="text-sm font-mono">{userInfo?.email || 'Not provided'}</p>
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-600 dark:text-gray-400">Provider</label>
+              <label className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                Provider
+              </label>
               <p className="text-sm font-mono">{(userInfo as any)?.typeOfLogin || 'Web3Auth'}</p>
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-600 dark:text-gray-400">Verification Status</label>
-              <Badge variant="outline" className="text-green-600">Verified</Badge>
+              <label className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                Verification Status
+              </label>
+              <Badge variant="outline" className="text-green-600">
+                Verified
+              </Badge>
             </div>
           </div>
-          
+
           <div className="pt-4 border-t">
             <Button asChild variant="outline">
               <Link href="/customers/settings">
@@ -180,4 +176,4 @@ export default function CustomerDashboard() {
       </Card>
     </div>
   );
-} 
+}

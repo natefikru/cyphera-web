@@ -37,11 +37,28 @@ export function NetworkProvider({ children, networks = [] }: NetworkProviderProp
 
   // Find the network config that matches the current chainId
   const currentNetwork = useMemo(() => {
+    console.log('🔍 [NetworkProvider] Current network lookup:', {
+      chainId,
+      networksCount: networks.length,
+      availableChainIds: networks.map(n => n.network.chain_id),
+      accountStatus,
+      isWalletConnected,
+    });
+    
     if (!chainId || networks.length === 0) {
+      console.log('🔍 [NetworkProvider] No chainId or networks available');
       return null;
     }
-    return networks.find((network) => network.network.chain_id === chainId) || null;
-  }, [chainId, networks]);
+    
+    const found = networks.find((network) => network.network.chain_id === chainId);
+    console.log('🔍 [NetworkProvider] Network found:', {
+      chainId,
+      found: !!found,
+      foundNetwork: found?.network.name,
+    });
+    
+    return found || null;
+  }, [chainId, networks, accountStatus, isWalletConnected]);
 
   // Wrap the helper in useCallback
   const getUsdcContractAddress = useCallback((): Address | undefined => {

@@ -23,7 +23,6 @@ import Script from 'next/script';
 import dynamic from 'next/dynamic';
 import { useEnvConfig } from '@/components/env/client';
 
-
 // Dynamically import the GooglePlacesAutocomplete with no SSR
 const DynamicGooglePlacesAutocomplete = dynamic(() => import('react-google-places-autocomplete'), {
   ssr: false,
@@ -165,7 +164,7 @@ export function OnboardingForm() {
         ...data,
         finished_onboarding: true,
       };
-      
+
       // Authentication headers will be automatically injected by middleware
       const headers = {
         'Content-Type': 'application/json',
@@ -220,8 +219,6 @@ export function OnboardingForm() {
       setIsSubmitting(false);
     }
   };
-
-
 
   return (
     <>
