@@ -63,7 +63,7 @@ export class PublicAPI extends CypheraAPI {
         console.log('🚀 Sending Web3Auth wallet data to backend:', {
           wallet_type: accountData.wallet_data.wallet_type,
           wallet_address: accountData.wallet_data.wallet_address,
-          network_id: accountData.wallet_data.network_id,
+          network_type: accountData.wallet_data.network_type,
           nickname: accountData.wallet_data.nickname,
         });
       }

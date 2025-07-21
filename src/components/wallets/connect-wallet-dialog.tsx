@@ -134,7 +134,6 @@ export function AddWalletDialog({
       const fullData: CreateWalletRequest = {
         wallet_address: data.wallet_address,
         nickname: data.nickname || undefined,
-        network_id: data.network_id,
         network_type: selectedNetwork.network.network_type.toLowerCase() as NetworkType,
         wallet_type: 'wallet',
         is_primary: false,

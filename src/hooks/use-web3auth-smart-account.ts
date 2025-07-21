@@ -12,7 +12,7 @@ interface Web3AuthSmartAccountState {
   isSmartAccountReady: boolean;
   isLoading: boolean;
   error: Error | null;
-  
+
   // Deployment state
   isDeployed: boolean | null; // null = unknown, true = deployed, false = not deployed
   isDeploying: boolean;
@@ -31,14 +31,17 @@ interface UseWeb3AuthSmartAccountReturn extends Web3AuthSmartAccountState {
  * Uses AccountAbstractionProvider for seamless smart account management
  */
 export function useWeb3AuthSmartAccount(): UseWeb3AuthSmartAccountReturn {
-  const { web3Auth, isConnected: isWeb3AuthConnected } = (() => {
-    try {
-      return useWeb3Auth();
-    } catch (error) {
-      console.warn('⚠️ Web3Auth context not available');
-      return { web3Auth: null, isConnected: false };
-    }
-  })();
+  // Safe Web3Auth hooks - call directly to comply with React Hook rules
+  let web3Auth: any = null;
+  let isWeb3AuthConnected = false;
+
+  try {
+    const web3AuthResult = useWeb3Auth();
+    web3Auth = web3AuthResult.web3Auth;
+    isWeb3AuthConnected = web3AuthResult.isConnected;
+  } catch {
+    console.warn('⚠️ Web3Auth context not available');
+  }
 
   const { address: wagmiAddress, isConnected: isWagmiConnected } = useAccount();
   const { currentNetwork } = useNetworkContext();
@@ -59,14 +62,16 @@ export function useWeb3AuthSmartAccount(): UseWeb3AuthSmartAccountReturn {
   // Requires both network support AND AccountAbstractionProvider availability
   const deploymentSupported = useMemo(() => {
     if (!currentNetwork?.network.chain_id) return false;
-    
+
     const networkSupported = isPimlicoSupportedForChain(currentNetwork.network.chain_id);
     const hasAAProvider = !!web3Auth?.accountAbstractionProvider;
-    
+
     if (networkSupported && !hasAAProvider) {
-      console.log(`ℹ️ Network ${currentNetwork.network.chain_id} supports AA but AccountAbstractionProvider not available`);
+      console.log(
+        `ℹ️ Network ${currentNetwork.network.chain_id} supports AA but AccountAbstractionProvider not available`
+      );
     }
-    
+
     return networkSupported && hasAAProvider;
   }, [currentNetwork?.network.chain_id, web3Auth?.accountAbstractionProvider]);
 
@@ -79,17 +84,19 @@ export function useWeb3AuthSmartAccount(): UseWeb3AuthSmartAccountReturn {
     try {
       console.log('🔍 Checking smart account deployment status via bytecode...');
       const isDeployed = await isSmartAccountDeployed(state.smartAccountAddress, publicClient);
-      
-      setState(prev => ({ ...prev, isDeployed }));
-      
-      console.log(`✅ Smart account deployment status: ${isDeployed ? 'DEPLOYED' : 'NOT DEPLOYED'}`);
+
+      setState((prev) => ({ ...prev, isDeployed }));
+
+      console.log(
+        `✅ Smart account deployment status: ${isDeployed ? 'DEPLOYED' : 'NOT DEPLOYED'}`
+      );
       return isDeployed;
     } catch (error) {
       console.error('❌ Failed to check deployment status:', error);
-      setState(prev => ({ 
-        ...prev, 
+      setState((prev) => ({
+        ...prev,
         isDeployed: false,
-        deploymentError: error as Error
+        deploymentError: error as Error,
       }));
       return false;
     }
@@ -114,22 +121,20 @@ export function useWeb3AuthSmartAccount(): UseWeb3AuthSmartAccountReturn {
       throw new Error('AccountAbstractionProvider not available. Check console for details.');
     }
 
-    const chainId = currentNetwork.network.chain_id;
-    
-    setState(prev => ({ 
-      ...prev, 
-      isDeploying: true, 
-      deploymentError: null 
+    setState((prev) => ({
+      ...prev,
+      isDeploying: true,
+      deploymentError: null,
     }));
 
     try {
       console.log('🚀 Starting smart account deployment via AccountAbstractionProvider...');
-      
+
       // Check if already deployed first (safety check with bytecode)
       const alreadyDeployed = await checkDeploymentStatus();
       if (alreadyDeployed) {
         console.log('✅ Smart account is already deployed (verified via bytecode)');
-        setState(prev => ({ ...prev, isDeploying: false }));
+        setState((prev) => ({ ...prev, isDeploying: false }));
         return;
       }
 
@@ -138,52 +143,56 @@ export function useWeb3AuthSmartAccount(): UseWeb3AuthSmartAccountReturn {
       const smartAccount = web3Auth.accountAbstractionProvider.smartAccount;
 
       if (!bundlerClient || !smartAccount) {
-        throw new Error('BundlerClient or SmartAccount not available from AccountAbstractionProvider');
+        throw new Error(
+          'BundlerClient or SmartAccount not available from AccountAbstractionProvider'
+        );
       }
 
       console.log('🔄 Sending deployment transaction via bundler...');
-      
+
       // Send a minimal self-transfer to trigger deployment
       // The AccountAbstractionProvider will automatically include deployment
       const userOpHash = await bundlerClient.sendUserOperation({
         account: smartAccount,
-        calls: [{
-          to: state.smartAccountAddress,
-          value: BigInt(0), // 0 ETH self-transfer
-          data: '0x', // No data needed
-        }],
+        calls: [
+          {
+            to: state.smartAccountAddress,
+            value: BigInt(0), // 0 ETH self-transfer
+            data: '0x', // No data needed
+          },
+        ],
       });
 
       console.log('✅ Deployment UserOperation sent:', userOpHash);
-      
+
       // Wait for UserOperation receipt
       console.log('⏳ Waiting for UserOperation receipt...');
       const receipt = await bundlerClient.waitForUserOperationReceipt({
         hash: userOpHash,
         timeout: 120000, // 2 minutes timeout
       });
-      
+
       console.log('📥 UserOperation confirmed:', receipt.receipt.transactionHash);
-      
+
       // Verify deployment with bytecode check
       const verifyDeployed = await checkDeploymentStatus();
       if (!verifyDeployed) {
         console.warn('⚠️ UserOperation completed but bytecode check shows not deployed');
       }
-      
-      setState(prev => ({ 
-        ...prev, 
+
+      setState((prev) => ({
+        ...prev,
         isDeploying: false,
         isDeployed: verifyDeployed,
-        deploymentError: null
+        deploymentError: null,
       }));
 
       console.log('🎉 Smart account deployed successfully via AccountAbstractionProvider!');
     } catch (error) {
       console.error('❌ Smart account deployment failed:', error);
-      
+
       let errorMessage = 'Smart account deployment failed';
-      
+
       if (error instanceof Error) {
         if (error.message?.includes('User rejected')) {
           errorMessage = 'Deployment cancelled by user';
@@ -197,28 +206,28 @@ export function useWeb3AuthSmartAccount(): UseWeb3AuthSmartAccountReturn {
           errorMessage = `Deployment failed: ${error.message}`;
         }
       }
-      
-      setState(prev => ({ 
-        ...prev, 
+
+      setState((prev) => ({
+        ...prev,
         isDeploying: false,
-        deploymentError: new Error(errorMessage)
+        deploymentError: new Error(errorMessage),
       }));
       throw new Error(errorMessage);
     }
   }, [
-    state.smartAccountAddress, 
+    state.smartAccountAddress,
     state.isDeploying,
-    currentNetwork, 
+    currentNetwork,
     deploymentSupported,
     web3Auth?.accountAbstractionProvider,
-    checkDeploymentStatus
+    checkDeploymentStatus,
   ]);
 
   const refreshSmartAccount = useCallback(async () => {
     if (state.isLoading) return;
 
     try {
-      setState(prev => ({ ...prev, isLoading: true, error: null }));
+      setState((prev) => ({ ...prev, isLoading: true, error: null }));
 
       if (!web3Auth || !isWeb3AuthConnected || !isWagmiConnected) {
         console.log('🔍 Web3Auth smart account requirements not met:', {
@@ -226,7 +235,7 @@ export function useWeb3AuthSmartAccount(): UseWeb3AuthSmartAccountReturn {
           isWeb3AuthConnected,
           isWagmiConnected,
         });
-        
+
         setState({
           smartAccountAddress: null,
           isSmartAccountReady: false,
@@ -241,12 +250,15 @@ export function useWeb3AuthSmartAccount(): UseWeb3AuthSmartAccountReturn {
       }
 
       console.log('[DEBUG useWeb3AuthSmartAccount] Web3Auth connected, checking smart account...');
-      
+
       // With AccountAbstractionProvider, the wagmiAddress IS the smart account address
       if (wagmiAddress) {
-        console.log('[DEBUG useWeb3AuthSmartAccount] ✅ Smart account address found:', wagmiAddress);
-        
-        setState(prev => ({
+        console.log(
+          '[DEBUG useWeb3AuthSmartAccount] ✅ Smart account address found:',
+          wagmiAddress
+        );
+
+        setState((prev) => ({
           ...prev,
           smartAccountAddress: wagmiAddress,
           isSmartAccountReady: true,
@@ -254,11 +266,11 @@ export function useWeb3AuthSmartAccount(): UseWeb3AuthSmartAccountReturn {
           error: null,
           deploymentSupported,
         }));
-        
-        console.log('[DEBUG useWeb3AuthSmartAccount] Smart account ready:', { 
+
+        console.log('[DEBUG useWeb3AuthSmartAccount] Smart account ready:', {
           smartAccountAddress: wagmiAddress,
           deploymentSupported,
-          hasAccountAbstractionProvider: !!web3Auth?.accountAbstractionProvider
+          hasAccountAbstractionProvider: !!web3Auth?.accountAbstractionProvider,
         });
       } else {
         console.log('[DEBUG useWeb3AuthSmartAccount] ❌ No address found from Wagmi');
@@ -286,7 +298,14 @@ export function useWeb3AuthSmartAccount(): UseWeb3AuthSmartAccountReturn {
         deploymentSupported,
       });
     }
-  }, [web3Auth, isWeb3AuthConnected, isWagmiConnected, wagmiAddress, state.isLoading, deploymentSupported]);
+  }, [
+    web3Auth,
+    isWeb3AuthConnected,
+    isWagmiConnected,
+    wagmiAddress,
+    state.isLoading,
+    deploymentSupported,
+  ]);
 
   // Auto-refresh smart account when Web3Auth connects
   useEffect(() => {
@@ -294,20 +313,37 @@ export function useWeb3AuthSmartAccount(): UseWeb3AuthSmartAccountReturn {
       console.log('🔄 Auto-refreshing Web3Auth smart account...');
       refreshSmartAccount();
     }
-  }, [isWeb3AuthConnected, isWagmiConnected, state.isSmartAccountReady, state.isLoading, refreshSmartAccount]);
+  }, [
+    isWeb3AuthConnected,
+    isWagmiConnected,
+    state.isSmartAccountReady,
+    state.isLoading,
+    refreshSmartAccount,
+  ]);
 
   // Auto-check deployment status when smart account becomes ready
   useEffect(() => {
-    if (state.isSmartAccountReady && state.smartAccountAddress && state.isDeployed === null && !state.isDeploying) {
+    if (
+      state.isSmartAccountReady &&
+      state.smartAccountAddress &&
+      state.isDeployed === null &&
+      !state.isDeploying
+    ) {
       console.log('🔄 Auto-checking deployment status via bytecode...');
       checkDeploymentStatus();
     }
-  }, [state.isSmartAccountReady, state.smartAccountAddress, state.isDeployed, state.isDeploying, checkDeploymentStatus]);
+  }, [
+    state.isSmartAccountReady,
+    state.smartAccountAddress,
+    state.isDeployed,
+    state.isDeploying,
+    checkDeploymentStatus,
+  ]);
 
   // Reset deployment state when disconnected
   useEffect(() => {
     if (!isWeb3AuthConnected || !isWagmiConnected) {
-      setState(prev => ({
+      setState((prev) => ({
         ...prev,
         smartAccountAddress: null,
         isSmartAccountReady: false,
@@ -323,7 +359,7 @@ export function useWeb3AuthSmartAccount(): UseWeb3AuthSmartAccountReturn {
 
   // Update deployment support when network changes
   useEffect(() => {
-    setState(prev => ({ ...prev, deploymentSupported }));
+    setState((prev) => ({ ...prev, deploymentSupported }));
   }, [deploymentSupported]);
 
   return {
@@ -332,4 +368,4 @@ export function useWeb3AuthSmartAccount(): UseWeb3AuthSmartAccountReturn {
     checkDeploymentStatus,
     deploySmartAccount,
   };
-} 
+}

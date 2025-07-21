@@ -1,9 +1,9 @@
-import { http, type Chain } from 'viem';
+import { http } from 'viem';
 import { createBundlerClient, createPaymasterClient } from 'viem/account-abstraction';
-import { 
-  getNetworkConfig, 
-  isPimlicoSupportedForChain, 
-  getPimlicoSupportedChainIds 
+import {
+  getNetworkConfig,
+  isPimlicoSupportedForChain,
+  getPimlicoSupportedChainIds,
 } from '@/lib/web3/config/networks';
 
 /**
@@ -12,15 +12,15 @@ import {
  */
 export function getPimlicoConfig(chainId: number) {
   const networkConfig = getNetworkConfig(chainId);
-  
+
   if (!networkConfig.pimlico.supported) {
     throw new Error(`Pimlico is not supported for chain ID: ${chainId}`);
   }
-  
+
   if (!networkConfig.pimlico.bundlerUrl || !networkConfig.pimlico.paymasterUrl) {
     throw new Error(`Pimlico configuration incomplete for chain ID: ${chainId} (missing API key)`);
   }
-  
+
   return {
     bundlerUrl: networkConfig.pimlico.bundlerUrl,
     paymasterUrl: networkConfig.pimlico.paymasterUrl,

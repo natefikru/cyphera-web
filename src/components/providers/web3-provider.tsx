@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Web3AuthProvider, type Web3AuthContextConfig } from '@web3auth/modal/react';
 import { WagmiProvider } from '@web3auth/modal/react/wagmi'; // Use Web3Auth's Wagmi provider
 import { WEB3AUTH_NETWORK } from '@web3auth/modal';
-// Account abstraction is handled automatically by web3auth/wagmi integration
+import { sepolia, mainnet, base, baseSepolia } from 'viem/chains';
 
 import type { NetworkWithTokensResponse } from '@/types/network';
 import { NetworkProvider } from '@/contexts/network-context';
@@ -18,15 +18,91 @@ const queryClient = new QueryClient();
 
 // Web3Auth configuration
 const clientId = process.env.NEXT_PUBLIC_WEB3AUTH_CLIENT_ID || '';
+const pimlicoApiKey = process.env.NEXT_PUBLIC_PIMLICO_API_KEY || '';
 
-// Note: Account Abstraction is handled automatically by web3auth/wagmi integration
-// No explicit configuration needed in the provider
+// Account Abstraction configuration for supported chains
+const accountAbstractionConfig = pimlicoApiKey
+  ? {
+      chains: [
+        {
+          chainNamespace: 'eip155',
+          chainId: `0x${mainnet.id.toString(16)}`, // Ethereum Mainnet (0x1)
+          rpcTarget: `https://mainnet.infura.io/v3/${process.env.NEXT_PUBLIC_INFURA_API_KEY}`,
+          displayName: 'Ethereum Mainnet',
+          blockExplorerUrl: 'https://etherscan.io',
+          ticker: 'ETH',
+          tickerName: 'Ethereum',
+          logo: 'https://cryptologos.cc/logos/ethereum-eth-logo.png',
+          isTestnet: false,
+          bundlerConfig: {
+            url: `https://api.pimlico.io/v2/${mainnet.id}/rpc?apikey=${pimlicoApiKey}`,
+          },
+          paymasterConfig: {
+            url: `https://api.pimlico.io/v2/${mainnet.id}/rpc?apikey=${pimlicoApiKey}`,
+          },
+        },
+        {
+          chainNamespace: 'eip155',
+          chainId: `0x${sepolia.id.toString(16)}`, // Ethereum Sepolia (0xaa36a7)
+          rpcTarget: `https://sepolia.infura.io/v3/${process.env.NEXT_PUBLIC_INFURA_API_KEY}`,
+          displayName: 'Ethereum Sepolia',
+          blockExplorerUrl: 'https://sepolia.etherscan.io',
+          ticker: 'ETH',
+          tickerName: 'Ethereum',
+          logo: 'https://cryptologos.cc/logos/ethereum-eth-logo.png',
+          isTestnet: true,
+          bundlerConfig: {
+            url: `https://api.pimlico.io/v2/${sepolia.id}/rpc?apikey=${pimlicoApiKey}`,
+          },
+          paymasterConfig: {
+            url: `https://api.pimlico.io/v2/${sepolia.id}/rpc?apikey=${pimlicoApiKey}`,
+          },
+        },
+        {
+          chainNamespace: 'eip155',
+          chainId: `0x${base.id.toString(16)}`, // Base Mainnet (0x2105)
+          rpcTarget: 'https://mainnet.base.org',
+          displayName: 'Base',
+          blockExplorerUrl: 'https://basescan.org',
+          ticker: 'ETH',
+          tickerName: 'Ethereum',
+          logo: 'https://avatars.githubusercontent.com/u/108554348?s=280&v=4',
+          isTestnet: false,
+          bundlerConfig: {
+            url: `https://api.pimlico.io/v2/${base.id}/rpc?apikey=${pimlicoApiKey}`,
+          },
+          paymasterConfig: {
+            url: `https://api.pimlico.io/v2/${base.id}/rpc?apikey=${pimlicoApiKey}`,
+          },
+        },
+        {
+          chainNamespace: 'eip155',
+          chainId: `0x${baseSepolia.id.toString(16)}`, // Base Sepolia (0x14a34)
+          rpcTarget: 'https://sepolia.base.org',
+          displayName: 'Base Sepolia',
+          blockExplorerUrl: 'https://sepolia.basescan.org',
+          ticker: 'ETH',
+          tickerName: 'Ethereum',
+          logo: 'https://avatars.githubusercontent.com/u/108554348?s=280&v=4',
+          isTestnet: true,
+          bundlerConfig: {
+            url: `https://api.pimlico.io/v2/${baseSepolia.id}/rpc?apikey=${pimlicoApiKey}`,
+          },
+          paymasterConfig: {
+            url: `https://api.pimlico.io/v2/${baseSepolia.id}/rpc?apikey=${pimlicoApiKey}`,
+          },
+        },
+      ],
+    }
+  : undefined;
 
 const web3AuthContextConfig: Web3AuthContextConfig = {
   web3AuthOptions: {
     clientId,
     web3AuthNetwork: WEB3AUTH_NETWORK.SAPPHIRE_DEVNET,
     ssr: false,
+    // Add account abstraction configuration if Pimlico API key is available and config is defined
+    ...(accountAbstractionConfig && { accountAbstractionConfig }),
   },
 };
 

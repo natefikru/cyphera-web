@@ -11,27 +11,27 @@ export interface NetworkConfig {
   chainId: number;
   name: string;
   isTestnet: boolean;
-  
+
   // RPC configuration
   rpcUrl: string;
   requiresApiKey: boolean;
-  
+
   // Pimlico configuration
   pimlico: {
     supported: boolean;
     bundlerUrl: string;
     paymasterUrl: string;
   };
-  
+
   // Gas configuration for smart account deployments
   gasConfig: {
     maxFeePerGas: bigint;
     maxPriorityFeePerGas: bigint;
   };
-  
+
   // Circle integration
   circleNetworkType: string;
-  
+
   // Explorer
   explorerUrl: string;
 }
@@ -42,7 +42,7 @@ export interface NetworkConfig {
 function getApiKeys() {
   const infuraKey = process.env.NEXT_PUBLIC_INFURA_API_KEY;
   const pimlicoKey = process.env.NEXT_PUBLIC_PIMLICO_API_KEY || process.env.PIMLICO_API_KEY;
-  
+
   return { infuraKey, pimlicoKey };
 }
 
@@ -66,7 +66,7 @@ function buildPimlicoUrls(chainId: number, apiKey?: string) {
       paymasterUrl: '',
     };
   }
-  
+
   const baseUrl = `https://api.pimlico.io/v2/${chainId}/rpc?apikey=${apiKey}`;
   return {
     bundlerUrl: baseUrl,
@@ -79,7 +79,7 @@ function buildPimlicoUrls(chainId: number, apiKey?: string) {
  */
 export function getNetworkConfigs(): Record<number, NetworkConfig> {
   const { infuraKey, pimlicoKey } = getApiKeys();
-  
+
   return {
     // Ethereum Mainnet
     1: {
@@ -100,7 +100,7 @@ export function getNetworkConfigs(): Record<number, NetworkConfig> {
       circleNetworkType: 'ETH',
       explorerUrl: 'https://etherscan.io',
     },
-    
+
     // Ethereum Sepolia (testnet)
     11155111: {
       chain: sepolia,
@@ -120,12 +120,12 @@ export function getNetworkConfigs(): Record<number, NetworkConfig> {
       circleNetworkType: 'ETH-SEPOLIA',
       explorerUrl: 'https://sepolia.etherscan.io',
     },
-    
+
     // Base Mainnet
     8453: {
       chain: base,
       chainId: 8453,
-      name: 'Base Mainnet',
+      name: 'Base',
       isTestnet: false,
       rpcUrl: 'https://mainnet.base.org', // No API key needed
       requiresApiKey: false,
@@ -134,13 +134,13 @@ export function getNetworkConfigs(): Record<number, NetworkConfig> {
         ...buildPimlicoUrls(8453, pimlicoKey),
       },
       gasConfig: {
-        maxFeePerGas: BigInt(2000000000), // 2 gwei (Base is low cost)
-        maxPriorityFeePerGas: BigInt(100000000), // 0.1 gwei
+        maxFeePerGas: BigInt(1000000000), // 1 gwei (Base has lower gas fees)
+        maxPriorityFeePerGas: BigInt(1000000000), // 1 gwei
       },
       circleNetworkType: 'BASE',
       explorerUrl: 'https://basescan.org',
     },
-    
+
     // Base Sepolia (testnet)
     84532: {
       chain: baseSepolia,
@@ -169,11 +169,11 @@ export function getNetworkConfigs(): Record<number, NetworkConfig> {
 export function getNetworkConfig(chainId: number): NetworkConfig {
   const configs = getNetworkConfigs();
   const config = configs[chainId];
-  
+
   if (!config) {
     throw new Error(`Network configuration not found for chain ID: ${chainId}`);
   }
-  
+
   return config;
 }
 
@@ -189,8 +189,8 @@ export function getSupportedChainIds(): number[] {
  */
 export function getTestnetChainIds(): number[] {
   return Object.values(getNetworkConfigs())
-    .filter(config => config.isTestnet)
-    .map(config => config.chainId);
+    .filter((config) => config.isTestnet)
+    .map((config) => config.chainId);
 }
 
 /**
@@ -198,8 +198,8 @@ export function getTestnetChainIds(): number[] {
  */
 export function getMainnetChainIds(): number[] {
   return Object.values(getNetworkConfigs())
-    .filter(config => !config.isTestnet)
-    .map(config => config.chainId);
+    .filter((config) => !config.isTestnet)
+    .map((config) => config.chainId);
 }
 
 /**
@@ -207,8 +207,8 @@ export function getMainnetChainIds(): number[] {
  */
 export function getPimlicoSupportedChainIds(): number[] {
   return Object.values(getNetworkConfigs())
-    .filter(config => config.pimlico.supported)
-    .map(config => config.chainId);
+    .filter((config) => config.pimlico.supported)
+    .map((config) => config.chainId);
 }
 
 /**
@@ -231,4 +231,4 @@ export function isPimlicoSupportedForChain(chainId: number): boolean {
  */
 export function getFallbackNetwork(): NetworkConfig {
   return getNetworkConfig(84532); // Base Sepolia as fallback
-} 
+}
