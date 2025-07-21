@@ -24,7 +24,7 @@ export default function ProductByPriceIdPage({ params }: ProductByPriceIdPagePro
   );
 
   // Web3Auth initialization tracking
-  const { isInitializing, isAuthenticated } = useWeb3AuthInitialization();
+  const { isInitializing, isAuthenticated, isConnected } = useWeb3AuthInitialization();
 
   // Resolve params first
   useEffect(() => {
@@ -80,6 +80,11 @@ export default function ProductByPriceIdPage({ params }: ProductByPriceIdPagePro
 
     fetchProduct();
   }, [resolvedParams]);
+
+  // Force re-render when authentication state changes
+  useEffect(() => {
+    console.log('🔄 Authentication state changed:', { isAuthenticated, isConnected });
+  }, [isAuthenticated, isConnected]);
 
   // Show loading state for product data OR Web3Auth initialization
   if (loading || isInitializing) {
@@ -144,7 +149,11 @@ export default function ProductByPriceIdPage({ params }: ProductByPriceIdPagePro
           {/* Call to Action */}
           <div className="text-center space-y-6">
             <div className="max-w-md mx-auto">
-              <ProductPaymentCard product={product} isAuthenticated={isAuthenticated} />
+              <ProductPaymentCard
+                key={`payment-card-${isAuthenticated}-${isConnected}`}
+                product={product}
+                isAuthenticated={isAuthenticated}
+              />
             </div>
 
             {/* USDC Balance & Faucet - Only show when authenticated */}

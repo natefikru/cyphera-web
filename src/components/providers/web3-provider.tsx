@@ -103,6 +103,8 @@ const web3AuthContextConfig: Web3AuthContextConfig = {
     ssr: false,
     // Add account abstraction configuration if Pimlico API key is available and config is defined
     ...(accountAbstractionConfig && { accountAbstractionConfig }),
+    // Set default chain to Base Sepolia to match most common usage
+    defaultChainId: '0x14a34', // Base Sepolia
   },
 };
 

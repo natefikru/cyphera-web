@@ -252,6 +252,7 @@ export function ProductPaymentCard({ product, isAuthenticated = false }: Product
             <div className="space-y-3">
               {primaryOption && product.price && amountBigInt && (
                 <Web3AuthDelegationButton
+                  key={`delegation-button-${isAuthenticated}`}
                   priceId={product.price.id}
                   productTokenId={primaryOption.product_token_id}
                   tokenAmount={amountBigInt}

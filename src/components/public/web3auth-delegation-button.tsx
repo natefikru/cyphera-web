@@ -147,6 +147,52 @@ export function Web3AuthDelegationButton({
 
   useEffect(() => setMounted(true), []);
 
+  // Auto-switch network on mount if authenticated and network is specified
+  useEffect(() => {
+    if (!isAuthenticated || !networkName || !web3Auth?.provider || !mounted) return;
+
+    const checkAndSwitchNetwork = async () => {
+      try {
+        const requiredChainId = await getChainIdFromNetworkName(networkName);
+        if (!requiredChainId) return;
+
+        // Small delay to ensure provider is ready
+        await new Promise((resolve) => setTimeout(resolve, 500));
+
+        let currentChainIdDecimal: number;
+        try {
+          const currentChainId = (await web3Auth.provider!.request({
+            method: 'eth_chainId',
+          })) as string;
+          currentChainIdDecimal = parseInt(currentChainId, 16);
+        } catch (error) {
+          console.error('Failed to get current chain ID on mount:', error);
+          return;
+        }
+
+        if (currentChainIdDecimal !== requiredChainId) {
+          console.log(
+            `🔄 Auto-switching from chain ${currentChainIdDecimal} to ${requiredChainId} on mount`
+          );
+
+          try {
+            await switchToNetwork(web3Auth.provider, requiredChainId);
+            console.log('✅ Auto-switched to correct network on mount');
+          } catch (error) {
+            console.warn(
+              '⚠️ Auto-switch failed on mount, user will need to switch manually:',
+              error
+            );
+          }
+        }
+      } catch (error) {
+        console.error('Error in auto-switch network check:', error);
+      }
+    };
+
+    checkAndSwitchNetwork();
+  }, [isAuthenticated, networkName, web3Auth?.provider, mounted]);
+
   async function handleCreateDelegation() {
     if (status !== 'idle') {
       toast({
@@ -208,11 +254,21 @@ export function Web3AuthDelegationButton({
 
         const requiredChainId = await getChainIdFromNetworkName(networkName);
         if (requiredChainId) {
+          // Add a small delay to ensure Web3Auth provider is fully initialized
+          await new Promise((resolve) => setTimeout(resolve, 500));
+
           // Get current chain ID
-          const currentChainId = (await web3Auth.provider.request({
-            method: 'eth_chainId',
-          })) as string;
-          const currentChainIdDecimal = parseInt(currentChainId, 16);
+          let currentChainIdDecimal: number;
+          try {
+            const currentChainId = (await web3Auth.provider.request({
+              method: 'eth_chainId',
+            })) as string;
+            currentChainIdDecimal = parseInt(currentChainId, 16);
+          } catch (error) {
+            console.error('❌ Failed to get current chain ID:', error);
+            // Default to mainnet if we can't get the chain ID
+            currentChainIdDecimal = 1;
+          }
 
           console.log('🔍 Network check:', {
             networkName,
@@ -233,7 +289,7 @@ export function Web3AuthDelegationButton({
               });
 
               // Give a moment for the network switch to propagate
-              await new Promise((resolve) => setTimeout(resolve, 1000));
+              await new Promise((resolve) => setTimeout(resolve, 1500));
             } catch (switchError) {
               console.error('❌ Failed to switch network:', switchError);
               toast({

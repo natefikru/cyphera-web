@@ -233,9 +233,19 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
       // 8. Force a small delay to ensure cleanup completes
       await new Promise((resolve) => setTimeout(resolve, 500));
 
-      // 9. Redirect to signin page (force full page reload to clear all state)
-      console.log('🔄 Redirecting to signin page...');
-      window.location.href = '/customers/signin';
+      // 9. Determine where to redirect based on current page
+      const currentPath = window.location.pathname;
+
+      // Check if we're on a public product page (e.g., /public/prices/[priceId])
+      if (currentPath.startsWith('/public/prices/')) {
+        console.log('🔄 Staying on product page after logout...');
+        // Force reload to update the UI state
+        window.location.reload();
+      } else {
+        // For all other pages (customer dashboard, etc), redirect to signin
+        console.log('🔄 Redirecting to signin page...');
+        window.location.href = '/customers/signin';
+      }
 
       console.log('✅ Customer logged out successfully');
     } catch (error) {
@@ -245,8 +255,14 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
         description: 'Please try again',
         variant: 'destructive',
       });
-      // Even if logout fails, redirect to signin page to clear the UI state
-      window.location.href = '/customers/signin';
+
+      // On failure, check current path for redirect logic
+      const currentPath = window.location.pathname;
+      if (currentPath.startsWith('/public/prices/')) {
+        window.location.reload();
+      } else {
+        window.location.href = '/customers/signin';
+      }
     }
   }, [disconnect, queryClient, toast]);
 
