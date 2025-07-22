@@ -4,23 +4,23 @@ import { useState } from 'react';
 import { useForm, FormProvider } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
-import { TextField, TextAreaField, SelectField, CheckboxField, RadioGroupField } from '@/components/ui/form-field';
-import { 
-  LoadingSpinner, 
-  TableSkeleton, 
-  CardSkeleton, 
+import {
+  TextField,
+  TextAreaField,
+  SelectField,
+  CheckboxField,
+  RadioGroupField,
+} from '@/components/ui/form-field';
+import {
+  LoadingSpinner,
+  TableSkeleton,
+  CardSkeleton,
   ProductCardSkeleton,
   ListSkeleton,
-  FormSkeleton
+  FormSkeleton,
 } from '@/components/ui/loading-states';
 import { PageErrorBoundary } from '@/components/ui/error-boundary';
 import { useLoadingState } from '@/lib/utils/loading-manager';
@@ -62,9 +62,7 @@ const columns: ColumnDef<ExampleData>[] = [
   {
     accessorKey: 'role',
     header: 'Role',
-    cell: ({ row }) => (
-      <span className="capitalize">{row.getValue('role')}</span>
-    ),
+    cell: ({ row }) => <span className="capitalize">{row.getValue('role')}</span>,
   },
   {
     accessorKey: 'status',
@@ -133,8 +131,8 @@ export function ComponentShowcase() {
       newItem,
       async () => {
         // Simulate API call
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        setData(prev => [newItem, ...prev]);
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        setData((prev) => [newItem, ...prev]);
         return [...data, newItem];
       }
     );
@@ -157,13 +155,8 @@ export function ComponentShowcase() {
         <CardContent>
           <FormProvider {...methods}>
             <form onSubmit={methods.handleSubmit(onSubmit)} className="space-y-4">
-              <TextField
-                name="name"
-                label="Name"
-                placeholder="Enter your name"
-                required
-              />
-              
+              <TextField name="name" label="Name" placeholder="Enter your name" required />
+
               <TextField
                 name="email"
                 label="Email"
@@ -171,14 +164,9 @@ export function ComponentShowcase() {
                 placeholder="email@example.com"
                 required
               />
-              
-              <TextAreaField
-                name="bio"
-                label="Bio"
-                placeholder="Tell us about yourself"
-                rows={3}
-              />
-              
+
+              <TextAreaField name="bio" label="Bio" placeholder="Tell us about yourself" rows={3} />
+
               <SelectField
                 name="role"
                 label="Role"
@@ -189,7 +177,7 @@ export function ComponentShowcase() {
                   { label: 'Guest', value: 'guest' },
                 ]}
               />
-              
+
               <RadioGroupField
                 name="plan"
                 label="Subscription Plan"
@@ -200,13 +188,13 @@ export function ComponentShowcase() {
                   { label: 'Enterprise', value: 'enterprise', description: 'Custom pricing' },
                 ]}
               />
-              
+
               <CheckboxField
                 name="newsletter"
                 label="Subscribe to newsletter"
                 description="Get updates about new features"
               />
-              
+
               <Button type="submit" disabled={isLoading}>
                 {isLoading ? 'Submitting...' : 'Submit Form'}
               </Button>
@@ -246,27 +234,27 @@ export function ComponentShowcase() {
               <h3 className="font-medium mb-2">Loading Spinner</h3>
               <LoadingSpinner message="Loading data..." />
             </div>
-            
+
             <div>
               <h3 className="font-medium mb-2">Card Skeleton</h3>
               <CardSkeleton />
             </div>
-            
+
             <div>
               <h3 className="font-medium mb-2">Product Card Skeleton</h3>
               <ProductCardSkeleton />
             </div>
-            
+
             <div>
               <h3 className="font-medium mb-2">List Skeleton</h3>
               <ListSkeleton items={3} />
             </div>
-            
+
             <div className="md:col-span-2">
               <h3 className="font-medium mb-2">Table Skeleton</h3>
               <TableSkeleton rows={3} columns={4} />
             </div>
-            
+
             <div>
               <h3 className="font-medium mb-2">Form Skeleton</h3>
               <FormSkeleton fields={3} />
@@ -282,10 +270,7 @@ export function ComponentShowcase() {
           <CardDescription>Error handling with fallback UI</CardDescription>
         </CardHeader>
         <CardContent>
-          <Button
-            onClick={() => setShowError(true)}
-            variant="destructive"
-          >
+          <Button onClick={() => setShowError(true)} variant="destructive">
             Trigger Error
           </Button>
           <p className="text-sm text-muted-foreground mt-2">

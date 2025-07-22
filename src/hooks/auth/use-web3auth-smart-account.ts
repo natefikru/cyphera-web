@@ -31,7 +31,12 @@ interface UseWeb3AuthSmartAccountReturn extends Web3AuthSmartAccountState {
  */
 export function useWeb3AuthSmartAccount(): UseWeb3AuthSmartAccountReturn {
   // Safe Web3Auth hooks - call directly to comply with React Hook rules
-  let web3Auth: { provider: { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> } | null; accountAbstractionProvider?: unknown } | null = null;
+  let web3Auth: {
+    provider: {
+      request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
+    } | null;
+    accountAbstractionProvider?: unknown;
+  } | null = null;
   let isWeb3AuthConnected = false;
 
   try {
@@ -44,7 +49,9 @@ export function useWeb3AuthSmartAccount(): UseWeb3AuthSmartAccountReturn {
 
   // Remove Wagmi dependencies - we'll get everything from Web3Auth
   const [, setCurrentChainId] = useState<number | null>(null);
-  const [publicClient, setPublicClient] = useState<ReturnType<typeof createPublicClient> | null>(null);
+  const [publicClient, setPublicClient] = useState<ReturnType<typeof createPublicClient> | null>(
+    null
+  );
 
   const [state, setState] = useState<Web3AuthSmartAccountState>({
     smartAccountAddress: null,
@@ -73,18 +80,18 @@ export function useWeb3AuthSmartAccount(): UseWeb3AuthSmartAccountReturn {
 
       try {
         // Get current chain ID from Web3Auth provider
-        const chainIdHex = await web3Auth.provider.request({
+        const chainIdHex = (await web3Auth.provider.request({
           method: 'eth_chainId',
-        }) as string;
+        })) as string;
         const chainIdDecimal = parseInt(chainIdHex, 16);
-        
+
         logger.log('🔍 [useWeb3AuthSmartAccount] Got chain ID from Web3Auth:', {
           chainIdHex,
           chainIdDecimal,
         });
-        
+
         setCurrentChainId(chainIdDecimal);
-        
+
         // Create public client for this network
         const networkConfig = await getNetworkConfig(chainIdDecimal);
         if (networkConfig) {
@@ -93,13 +100,13 @@ export function useWeb3AuthSmartAccount(): UseWeb3AuthSmartAccountReturn {
             transport: http(networkConfig.rpcUrl),
           });
           setPublicClient(client);
-          
+
           logger.log('🔍 [useWeb3AuthSmartAccount] Created public client for network:', {
             chainId: chainIdDecimal,
             networkName: networkConfig.chain.name,
           });
         }
-        
+
         // Check deployment support
         const networkSupported = isPimlicoSupportedForChain(chainIdDecimal);
         const hasAAProvider = !!web3Auth?.accountAbstractionProvider;
@@ -119,7 +126,10 @@ export function useWeb3AuthSmartAccount(): UseWeb3AuthSmartAccountReturn {
 
         setDeploymentSupported(networkSupported && hasAAProvider);
       } catch (error) {
-        logger.error('🔍 [useWeb3AuthSmartAccount] Failed to get network info from Web3Auth:', error);
+        logger.error(
+          '🔍 [useWeb3AuthSmartAccount] Failed to get network info from Web3Auth:',
+          error
+        );
         setCurrentChainId(null);
         setPublicClient(null);
         setDeploymentSupported(false);
@@ -137,13 +147,14 @@ export function useWeb3AuthSmartAccount(): UseWeb3AuthSmartAccountReturn {
 
     try {
       logger.log('🔍 Checking smart account deployment status via bytecode...');
-      const isDeployed = await isSmartAccountDeployed(state.smartAccountAddress, publicClient as any);
+      const isDeployed = await isSmartAccountDeployed(
+        state.smartAccountAddress,
+        publicClient as any
+      );
 
       setState((prev) => ({ ...prev, isDeployed }));
 
-      logger.log(
-        `✅ Smart account deployment status: ${isDeployed ? 'DEPLOYED' : 'NOT DEPLOYED'}`
-      );
+      logger.log(`✅ Smart account deployment status: ${isDeployed ? 'DEPLOYED' : 'NOT DEPLOYED'}`);
       return isDeployed;
     } catch (error) {
       logger.error('❌ Failed to check deployment status:', error);
@@ -301,17 +312,19 @@ export function useWeb3AuthSmartAccount(): UseWeb3AuthSmartAccountReturn {
         return;
       }
 
-      logger.log('[DEBUG useWeb3AuthSmartAccount] Web3Auth connected, getting smart account address...');
+      logger.log(
+        '[DEBUG useWeb3AuthSmartAccount] Web3Auth connected, getting smart account address...'
+      );
 
       // Get smart account address directly from Web3Auth provider
       try {
-        const accounts = await web3Auth.provider!.request({
+        const accounts = (await web3Auth.provider!.request({
           method: 'eth_accounts',
-        }) as string[];
+        })) as string[];
 
         if (accounts && accounts.length > 0) {
           const smartAccountAddress = accounts[0] as Address;
-          
+
           logger.log(
             '[DEBUG useWeb3AuthSmartAccount] ✅ Smart account address found:',
             smartAccountAddress
@@ -345,7 +358,10 @@ export function useWeb3AuthSmartAccount(): UseWeb3AuthSmartAccountReturn {
           });
         }
       } catch (providerError) {
-        logger.error('[DEBUG useWeb3AuthSmartAccount] Error getting accounts from Web3Auth provider:', providerError);
+        logger.error(
+          '[DEBUG useWeb3AuthSmartAccount] Error getting accounts from Web3Auth provider:',
+          providerError
+        );
         setState({
           smartAccountAddress: null,
           isSmartAccountReady: false,
@@ -370,12 +386,7 @@ export function useWeb3AuthSmartAccount(): UseWeb3AuthSmartAccountReturn {
         deploymentSupported,
       });
     }
-  }, [
-    web3Auth,
-    isWeb3AuthConnected,
-    state.isLoading,
-    deploymentSupported,
-  ]);
+  }, [web3Auth, isWeb3AuthConnected, state.isLoading, deploymentSupported]);
 
   // Auto-refresh smart account when Web3Auth connects
   useEffect(() => {
@@ -383,12 +394,7 @@ export function useWeb3AuthSmartAccount(): UseWeb3AuthSmartAccountReturn {
       logger.log('🔄 Auto-refreshing Web3Auth smart account...');
       refreshSmartAccount();
     }
-  }, [
-    isWeb3AuthConnected,
-    state.isSmartAccountReady,
-    state.isLoading,
-    refreshSmartAccount,
-  ]);
+  }, [isWeb3AuthConnected, state.isSmartAccountReady, state.isLoading, refreshSmartAccount]);
 
   // Auto-check deployment status when smart account becomes ready
   useEffect(() => {

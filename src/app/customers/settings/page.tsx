@@ -190,7 +190,8 @@ export default function CustomerSettingsPage() {
                   <div>
                     <h4 className="font-medium">Web3Auth Provider</h4>
                     <p className="text-sm text-muted-foreground">
-                      Connected via {(userInfo as { typeOfLogin?: string })?.typeOfLogin || 'Social Login'}
+                      Connected via{' '}
+                      {(userInfo as { typeOfLogin?: string })?.typeOfLogin || 'Social Login'}
                     </p>
                   </div>
                   <Button variant="outline" size="sm" disabled>

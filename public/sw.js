@@ -4,11 +4,7 @@ const STATIC_CACHE = 'cyphera-static-v1';
 const DYNAMIC_CACHE = 'cyphera-dynamic-v1';
 
 // Assets to cache on install
-const STATIC_ASSETS = [
-  '/',
-  '/offline.html',
-  '/manifest.json',
-];
+const STATIC_ASSETS = ['/', '/offline.html', '/manifest.json'];
 
 // Cache strategies
 const CACHE_STRATEGIES = {
@@ -26,12 +22,12 @@ const CACHE_STRATEGIES = {
       return cached || new Response('Offline', { status: 503 });
     }
   },
-  
+
   // Cache first, fallback to network
   CACHE_FIRST: async (request) => {
     const cached = await caches.match(request);
     if (cached) return cached;
-    
+
     try {
       const response = await fetch(request);
       if (response.ok) {
@@ -43,19 +39,19 @@ const CACHE_STRATEGIES = {
       return new Response('Offline', { status: 503 });
     }
   },
-  
+
   // Stale while revalidate
   STALE_WHILE_REVALIDATE: async (request) => {
     const cached = await caches.match(request);
-    
-    const fetchPromise = fetch(request).then(response => {
+
+    const fetchPromise = fetch(request).then((response) => {
       if (response.ok) {
         const cache = caches.open(DYNAMIC_CACHE);
-        cache.then(c => c.put(request, response.clone()));
+        cache.then((c) => c.put(request, response.clone()));
       }
       return response;
     });
-    
+
     return cached || fetchPromise;
   },
 };
@@ -63,7 +59,7 @@ const CACHE_STRATEGIES = {
 // Install event
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(STATIC_CACHE).then(cache => {
+    caches.open(STATIC_CACHE).then((cache) => {
       return cache.addAll(STATIC_ASSETS);
     })
   );
@@ -73,11 +69,11 @@ self.addEventListener('install', (event) => {
 // Activate event
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then(cacheNames => {
+    caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames
-          .filter(name => name !== CACHE_NAME && name !== STATIC_CACHE && name !== DYNAMIC_CACHE)
-          .map(name => caches.delete(name))
+          .filter((name) => name !== CACHE_NAME && name !== STATIC_CACHE && name !== DYNAMIC_CACHE)
+          .map((name) => caches.delete(name))
       );
     })
   );
@@ -88,31 +84,31 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
-  
+
   // Skip non-GET requests
   if (request.method !== 'GET') return;
-  
+
   // Skip Chrome extensions and external requests
   if (!url.origin.includes(self.location.origin)) return;
-  
+
   // API routes - network first
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(CACHE_STRATEGIES.NETWORK_FIRST(request));
     return;
   }
-  
+
   // Static assets - cache first
   if (url.pathname.match(/\.(js|css|png|jpg|jpeg|svg|ico|woff2?)$/)) {
     event.respondWith(CACHE_STRATEGIES.CACHE_FIRST(request));
     return;
   }
-  
+
   // HTML pages - stale while revalidate
   if (request.headers.get('accept').includes('text/html')) {
     event.respondWith(CACHE_STRATEGIES.STALE_WHILE_REVALIDATE(request));
     return;
   }
-  
+
   // Default - network first
   event.respondWith(CACHE_STRATEGIES.NETWORK_FIRST(request));
 });

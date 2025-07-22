@@ -2,7 +2,12 @@ import { getAPIContextFromSession } from '@/lib/api/server/server-api';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/guards/require-auth';
 import logger from '@/lib/core/logger/logger';
-import { createCachedResponse, CACHE_CONFIGS, checkETag, notModifiedResponse } from '@/lib/cache/cache-headers';
+import {
+  createCachedResponse,
+  CACHE_CONFIGS,
+  checkETag,
+  notModifiedResponse,
+} from '@/lib/cache/cache-headers';
 import { withCache, generateCacheKey, CACHE_DURATIONS } from '@/lib/cache/api-cache';
 
 /**
@@ -13,10 +18,10 @@ export async function GET(request: NextRequest) {
   try {
     await requireAuth();
     const { api, userContext } = await getAPIContextFromSession(request);
-    
+
     // Generate cache key based on user
     const cacheKey = generateCacheKey(`wallets:${userContext.account_id}`);
-    
+
     // Use server-side caching
     const wallets = await withCache(
       cacheKey,
@@ -25,12 +30,12 @@ export async function GET(request: NextRequest) {
       },
       CACHE_DURATIONS.WALLETS
     );
-    
+
     // Check ETag for client-side caching
     if (checkETag(request, wallets)) {
       return notModifiedResponse();
     }
-    
+
     // Return cached response with appropriate headers
     return createCachedResponse(wallets, CACHE_CONFIGS.USER_DATA);
   } catch (error) {

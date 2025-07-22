@@ -3,7 +3,14 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { logger } from '@/lib/core/logger/logger-utils';
 
 interface Props {
@@ -30,13 +37,13 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    logger.error('ErrorBoundary caught an error:', { 
-      error: error.toString(), 
-      errorInfo: errorInfo.componentStack 
+    logger.error('ErrorBoundary caught an error:', {
+      error: error.toString(),
+      errorInfo: errorInfo.componentStack,
     });
-    
+
     this.setState({ errorInfo });
-    
+
     // Call custom error handler if provided
     this.props.onError?.(error, errorInfo);
   }
@@ -105,9 +112,7 @@ interface AsyncErrorBoundaryProps {
 export function AsyncErrorBoundary({ children, fallback }: AsyncErrorBoundaryProps) {
   return (
     <ErrorBoundary fallback={fallback}>
-      <React.Suspense fallback={<LoadingFallback />}>
-        {children}
-      </React.Suspense>
+      <React.Suspense fallback={<LoadingFallback />}>{children}</React.Suspense>
     </ErrorBoundary>
   );
 }

@@ -12,7 +12,7 @@ export function useWeb3AuthInitialization() {
   // Web3Auth hooks - must be called unconditionally at the top level
   const userResult = useWeb3AuthUser();
   const authResult = useWeb3Auth();
-  
+
   // Extract values with proper error handling
   const userInfo = userResult?.userInfo || null;
   const isConnected = authResult?.isConnected || false;
@@ -96,10 +96,10 @@ export function useSafeCustomerAuth() {
   // Web3Auth hooks - must be called unconditionally at the top level
   const userResult = useWeb3AuthUser();
   const authResult = useWeb3Auth();
-  
+
   // Extract values with proper error handling
   const userInfo = userResult?.userInfo || null;
   const isConnected = authResult?.isConnected || false;
-  
+
   return { userInfo, isConnected };
 }

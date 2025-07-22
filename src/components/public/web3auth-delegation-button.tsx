@@ -10,7 +10,7 @@ import { createDelegation, MetaMaskSmartAccount } from '@metamask/delegation-too
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { useEnvConfig } from '@/components/env/client';
-import { useNetworkContext } from '@/contexts/network-context';
+import { useNetworkStore } from '@/store/network';
 import { Loader2, CheckCircle, ExternalLink, FileText } from 'lucide-react';
 import {
   Dialog,
@@ -66,7 +66,10 @@ async function getChainIdFromNetworkName(networkName: string): Promise<number | 
 }
 
 // Helper function to switch network using Web3Auth
-async function switchToNetwork(web3AuthProvider: Web3AuthProvider, targetChainId: number): Promise<void> {
+async function switchToNetwork(
+  web3AuthProvider: Web3AuthProvider,
+  targetChainId: number
+): Promise<void> {
   try {
     const hexChainId = `0x${targetChainId.toString(16)}`;
 
@@ -134,9 +137,9 @@ export function Web3AuthDelegationButton({
 
   // Get Web3Auth instance to access the underlying smart account
   const { web3Auth } = useWeb3Auth();
-  
+
   // Get current network context
-  const { currentNetwork } = useNetworkContext();
+  const currentNetwork = useNetworkStore((state) => state.currentNetwork);
 
   const envConfig = useEnvConfig();
   const { toast } = useToast();
@@ -200,10 +203,9 @@ export function Web3AuthDelegationButton({
             await switchToNetwork(web3Auth.provider as Web3AuthProvider, requiredChainId);
             logger.log('✅ Auto-switched to correct network on mount');
           } catch (error) {
-            logger.warn(
-              '⚠️ Auto-switch failed on mount, user will need to switch manually:',
-              { error }
-            );
+            logger.warn('⚠️ Auto-switch failed on mount, user will need to switch manually:', {
+              error,
+            });
           }
         }
       } catch (error) {
@@ -516,7 +518,7 @@ export function Web3AuthDelegationButton({
       currentNetworkChainId: currentNetwork?.network.chain_id,
       web3AuthAccountAbstractionProvider: !!web3Auth?.accountAbstractionProvider,
     });
-    
+
     if (!isAuthenticated) return 'Sign In to Subscribe';
     if (!isSmartAccountReady) return 'Subscribe';
     if (!deploymentSupported) return 'Network Not Supported';

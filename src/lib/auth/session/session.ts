@@ -41,20 +41,20 @@ export interface CypheraSession {
 export async function getSession(): Promise<CypheraSession | null> {
   try {
     const cookieStore = await cookies();
-    
+
     // Try merchant session first, then customer session
     const merchantSessionCookie = cookieStore.get('cyphera-session');
     const customerSessionCookie = cookieStore.get('cyphera-customer-session');
-    
+
     const sessionCookie = merchantSessionCookie || customerSessionCookie;
-    
+
     if (!sessionCookie) {
       return null;
     }
 
     // Decode session data from cookie
     const isCustomerSession = !!customerSessionCookie;
-    
+
     // Define session data types
     interface MerchantSessionData {
       user_id: string;
@@ -64,7 +64,7 @@ export async function getSession(): Promise<CypheraSession | null> {
       access_token: string;
       expires_at?: number;
     }
-    
+
     interface CustomerSessionData {
       customer_id: string;
       customer_email: string;
@@ -73,26 +73,28 @@ export async function getSession(): Promise<CypheraSession | null> {
       expires_at?: number;
       finished_onboarding?: boolean;
     }
-    
+
     let sessionData: MerchantSessionData | CustomerSessionData;
     try {
       // Decode base64 encoded session data
       const decodedSession = Buffer.from(sessionCookie.value, 'base64').toString('utf-8');
       sessionData = JSON.parse(decodedSession);
-      
+
       // Check if session is expired
       if (sessionData.expires_at && sessionData.expires_at < Date.now() / 1000) {
         logger.debug('Session expired');
         return null;
       }
     } catch (error) {
-      logger.debug('Failed to decode session data', { error: error instanceof Error ? error.message : error });
+      logger.debug('Failed to decode session data', {
+        error: error instanceof Error ? error.message : error,
+      });
       return null;
     }
 
     // Convert session data to CypheraSession format
     let session: CypheraSession;
-    
+
     if (isCustomerSession) {
       // Handle customer session format
       const customerData = sessionData as CustomerSessionData;
@@ -135,7 +137,9 @@ export async function getSession(): Promise<CypheraSession | null> {
 
     return session;
   } catch (error) {
-    logger.error('Error getting session', { error: error instanceof Error ? error.message : error });
+    logger.error('Error getting session', {
+      error: error instanceof Error ? error.message : error,
+    });
     return null;
   }
 }
@@ -169,7 +173,7 @@ export async function getUserProfileById(userId: string): Promise<UserProfileRes
     // Make API call to backend with JWT token
     const response = await fetch(`/api/users/${userId}`, {
       headers: {
-        'Authorization': `Bearer ${session.access_token}`,
+        Authorization: `Bearer ${session.access_token}`,
         'Content-Type': 'application/json',
       },
     });
@@ -181,7 +185,9 @@ export async function getUserProfileById(userId: string): Promise<UserProfileRes
     const data = await response.json();
     return { data, error: null };
   } catch (error) {
-    logger.error('Error fetching user profile', { error: error instanceof Error ? error.message : error });
+    logger.error('Error fetching user profile', {
+      error: error instanceof Error ? error.message : error,
+    });
     return { data: null, error: error instanceof Error ? error.message : 'Unknown error' };
   }
 }
@@ -199,7 +205,9 @@ export async function getCurrentUserProfile(): Promise<CypheraUser | null> {
     const result = await getUserProfileById(user.id);
     return result.data;
   } catch (error) {
-    logger.error('Error getting current user profile', { error: error instanceof Error ? error.message : error });
+    logger.error('Error getting current user profile', {
+      error: error instanceof Error ? error.message : error,
+    });
     return null;
   }
 }
@@ -209,12 +217,12 @@ export async function getCurrentUserProfile(): Promise<CypheraUser | null> {
  */
 export function isSessionValid(session: CypheraSession | null): boolean {
   if (!session) return false;
-  
+
   // Check if session has expired
   if (session.expires_at && session.expires_at < Date.now() / 1000) {
     return false;
   }
-  
+
   // Check required fields
   return !!(session.user && session.access_token && session.user.id && session.user.email);
 }
@@ -224,7 +232,7 @@ export function isSessionValid(session: CypheraSession | null): boolean {
  */
 export function clearSession(sessionType: 'merchant' | 'customer' = 'merchant'): void {
   const cookieName = sessionType === 'merchant' ? 'cyphera-session' : 'cyphera-customer-session';
-  
+
   if (typeof window !== 'undefined') {
     // Client-side cookie clearing
     document.cookie = `${cookieName}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; samesite=strict; secure`;

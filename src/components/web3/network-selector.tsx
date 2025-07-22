@@ -11,13 +11,13 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useAccount, useSwitchChain } from 'wagmi';
-import { useNetworkContext } from '@/contexts/network-context';
+import { useNetworkStore } from '@/store/network';
 import { Check, ChevronsUpDown, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export function NetworkSelector() {
   const { isConnected } = useAccount();
-  const { currentNetwork } = useNetworkContext(); // Get current network details from our context
+  const currentNetwork = useNetworkStore((state) => state.currentNetwork); // Get current network from store
   const { chains, switchChain, isPending, error } = useSwitchChain(); // Wagmi hook for switching
 
   const handleSwitchNetwork = (chainId: number) => {

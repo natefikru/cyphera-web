@@ -24,7 +24,9 @@ export class PublicAPI extends CypheraAPI {
       });
       return await this.handleResponse<PriceResponse>(response);
     } catch (error) {
-      clientLogger.error('Public price fetch failed', { error: error instanceof Error ? error.message : error });
+      clientLogger.error('Public price fetch failed', {
+        error: error instanceof Error ? error.message : error,
+      });
       throw error;
     }
   }
@@ -45,7 +47,9 @@ export class PublicAPI extends CypheraAPI {
       const data = await this.handleResponse<PublicProductResponse>(response);
       return data;
     } catch (error) {
-      clientLogger.error('Public product fetch failed', { error: error instanceof Error ? error.message : error });
+      clientLogger.error('Public product fetch failed', {
+        error: error instanceof Error ? error.message : error,
+      });
       throw error;
     }
   }
@@ -76,7 +80,9 @@ export class PublicAPI extends CypheraAPI {
       });
       return await this.handleResponse<AccountAccessResponse>(response);
     } catch (error) {
-      clientLogger.error('Account signin failed', { error: error instanceof Error ? error.message : error });
+      clientLogger.error('Account signin failed', {
+        error: error instanceof Error ? error.message : error,
+      });
       throw error;
     }
   }
@@ -117,7 +123,9 @@ export class PublicAPI extends CypheraAPI {
 
       return await this.handleResponse<CustomerSignInResponse>(response);
     } catch (error) {
-      clientLogger.error('Customer signin failed', { error: error instanceof Error ? error.message : error });
+      clientLogger.error('Customer signin failed', {
+        error: error instanceof Error ? error.message : error,
+      });
       throw error;
     }
   }

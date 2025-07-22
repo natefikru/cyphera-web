@@ -18,7 +18,7 @@ export type WithFeaturesProps = WithAuthProps & WithLoadingProps;
 
 /**
  * Composite HOC that combines multiple features
- * 
+ *
  * @example
  * // Enable all features with defaults
  * export default withFeatures(MyComponent, {
@@ -27,7 +27,7 @@ export type WithFeaturesProps = WithAuthProps & WithLoadingProps;
  *   loading: true,
  *   suspense: true
  * });
- * 
+ *
  * // Custom configuration
  * export default withFeatures(MyComponent, {
  *   auth: { userType: 'merchant', checkOnboarding: true },
@@ -35,7 +35,7 @@ export type WithFeaturesProps = WithAuthProps & WithLoadingProps;
  *   loading: { showGlobalProgress: true, delay: 200 },
  *   suspense: { showPageSkeleton: true }
  * });
- * 
+ *
  * // Partial features
  * export default withFeatures(MyComponent, {
  *   auth: { userType: 'customer' },
@@ -90,12 +90,20 @@ export const withProtectedPage = <P extends object>(
   Component: ComponentType<P & Partial<WithFeaturesProps>>,
   userType: UserType,
   options?: Partial<WithFeaturesOptions>
-) => withFeatures(Component, {
-  auth: { userType, ...((options?.auth as WithAuthOptions) || {}) },
-  errorBoundary: { isolate: false, ...(options?.errorBoundary as WithErrorBoundaryOptions || {}) },
-  loading: { fullScreen: true, showGlobalProgress: true, ...(options?.loading as WithLoadingOptions || {}) },
-  suspense: { showPageSkeleton: true, ...(options?.suspense as WithSuspenseOptions || {}) },
-});
+) =>
+  withFeatures(Component, {
+    auth: { userType, ...((options?.auth as WithAuthOptions) || {}) },
+    errorBoundary: {
+      isolate: false,
+      ...((options?.errorBoundary as WithErrorBoundaryOptions) || {}),
+    },
+    loading: {
+      fullScreen: true,
+      showGlobalProgress: true,
+      ...((options?.loading as WithLoadingOptions) || {}),
+    },
+    suspense: { showPageSkeleton: true, ...((options?.suspense as WithSuspenseOptions) || {}) },
+  });
 
 /**
  * Merchant dashboard page
@@ -119,11 +127,12 @@ export const withCustomerPage = <P extends object>(
 export const withPublicPage = <P extends object>(
   Component: ComponentType<P & Partial<WithFeaturesProps>>,
   options?: Partial<WithFeaturesOptions>
-) => withFeatures(Component, {
-  errorBoundary: true,
-  loading: { showGlobalProgress: true, ...(options?.loading as WithLoadingOptions || {}) },
-  suspense: options?.suspense,
-});
+) =>
+  withFeatures(Component, {
+    errorBoundary: true,
+    loading: { showGlobalProgress: true, ...((options?.loading as WithLoadingOptions) || {}) },
+    suspense: options?.suspense,
+  });
 
 /**
  * Async component with all safety features
@@ -131,12 +140,16 @@ export const withPublicPage = <P extends object>(
 export const withAsyncSafeComponent = <P extends object>(
   Component: ComponentType<P & Partial<WithFeaturesProps>>,
   options?: Partial<WithFeaturesOptions>
-) => withFeatures(Component, {
-  errorBoundary: { isolate: true, ...(options?.errorBoundary as WithErrorBoundaryOptions || {}) },
-  loading: { delay: 200, minDuration: 500, ...(options?.loading as WithLoadingOptions || {}) },
-  suspense: true,
-  ...options,
-});
+) =>
+  withFeatures(Component, {
+    errorBoundary: {
+      isolate: true,
+      ...((options?.errorBoundary as WithErrorBoundaryOptions) || {}),
+    },
+    loading: { delay: 200, minDuration: 500, ...((options?.loading as WithLoadingOptions) || {}) },
+    suspense: true,
+    ...options,
+  });
 
 /**
  * Data table or list component
@@ -144,12 +157,13 @@ export const withAsyncSafeComponent = <P extends object>(
 export const withDataComponent = <P extends object>(
   Component: ComponentType<P & Partial<WithFeaturesProps>>,
   options?: Partial<WithFeaturesOptions>
-) => withFeatures(Component, {
-  errorBoundary: { isolate: true, enableRecovery: true },
-  loading: { 
-    transparentOverlay: true, 
-    delay: 100,
-    ...(options?.loading as WithLoadingOptions || {}) 
-  },
-  ...options,
-});
+) =>
+  withFeatures(Component, {
+    errorBoundary: { isolate: true, enableRecovery: true },
+    loading: {
+      transparentOverlay: true,
+      delay: 100,
+      ...((options?.loading as WithLoadingOptions) || {}),
+    },
+    ...options,
+  });

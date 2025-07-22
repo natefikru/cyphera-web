@@ -54,7 +54,7 @@ export class UnifiedSessionService {
    * Create a new session
    */
   static async create<T extends UserType>(
-    data: T extends 'merchant' 
+    data: T extends 'merchant'
       ? Omit<MerchantSession, 'expires_at' | 'created_at'>
       : Omit<CustomerSession, 'expires_at' | 'created_at'>
   ): Promise<T extends 'merchant' ? MerchantSession : CustomerSession> {
@@ -62,14 +62,14 @@ export class UnifiedSessionService {
     const session: Session = {
       ...data,
       created_at: now,
-      expires_at: now + (COOKIE_OPTIONS.maxAge * 1000),
+      expires_at: now + COOKIE_OPTIONS.maxAge * 1000,
     } as Session;
 
     const cookieName = COOKIE_CONFIG[session.user_type];
     const cookieValue = this.encode(session);
 
     (await cookies()).set(cookieName, cookieValue, COOKIE_OPTIONS);
-    
+
     logger.info(`Session created for ${session.user_type}`, {
       userType: session.user_type,
       userId: isMerchantSession(session) ? session.user_id : session.customer_id,
@@ -83,7 +83,7 @@ export class UnifiedSessionService {
    */
   static async get(): Promise<Session | null> {
     const cookieStore = await cookies();
-    
+
     // Check merchant session first
     const merchantCookie = cookieStore.get(COOKIE_CONFIG.merchant);
     if (merchantCookie?.value) {
@@ -166,7 +166,7 @@ export class UnifiedSessionService {
     const cookieValue = this.encode(updated);
 
     (await cookies()).set(cookieName, cookieValue, COOKIE_OPTIONS);
-    
+
     logger.info(`Session updated for ${current.user_type}`, {
       userType: current.user_type,
       updates: Object.keys(updates),
@@ -181,7 +181,7 @@ export class UnifiedSessionService {
   static async clearByType(userType: UserType): Promise<void> {
     const cookieName = COOKIE_CONFIG[userType];
     (await cookies()).delete(cookieName);
-    
+
     logger.info(`Session cleared for ${userType}`);
   }
 
@@ -192,7 +192,7 @@ export class UnifiedSessionService {
     const cookieStore = await cookies();
     cookieStore.delete(COOKIE_CONFIG.merchant);
     cookieStore.delete(COOKIE_CONFIG.customer);
-    
+
     logger.info('All sessions cleared');
   }
 
@@ -228,10 +228,13 @@ export class UnifiedSessionService {
   /**
    * Get all active sessions
    */
-  static async getAllSessions(): Promise<{ merchant?: MerchantSession; customer?: CustomerSession }> {
+  static async getAllSessions(): Promise<{
+    merchant?: MerchantSession;
+    customer?: CustomerSession;
+  }> {
     const merchant = await this.getByType('merchant');
     const customer = await this.getByType('customer');
-    
+
     return {
       ...(merchant && { merchant }),
       ...(customer && { customer }),

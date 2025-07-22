@@ -1,7 +1,7 @@
 'use client';
 
-import { useAccount } from 'wagmi';
-import { useNetworkContext } from '@/contexts/network-context';
+import { useAccount, useSwitchChain } from 'wagmi';
+import { useNetworkStore } from '@/store/network';
 import dynamic from 'next/dynamic';
 import {
   DropdownMenu,
@@ -22,19 +22,17 @@ const ConnectWalletButton = dynamic(
 
 export function HeaderConnectionInfo() {
   const { isConnected } = useAccount();
-  const {
-    currentNetwork,
-    networks, // All available networks
-    switchChainAsync,
-    isSwitchingNetwork,
-  } = useNetworkContext();
+  const currentNetwork = useNetworkStore((state) => state.currentNetwork);
+  const networks = useNetworkStore((state) => state.networks);
+  const isSwitchingNetwork = useNetworkStore((state) => state.isSwitchingNetwork);
+  const { switchChainAsync } = useSwitchChain();
 
   const handleNetworkSwitch = async (chainId: number) => {
     if (!switchChainAsync) return;
     try {
       await switchChainAsync({ chainId });
     } catch (error) {
-      logger.error('[DEBUG HeaderConnectionInfo] Network switch failed:', error);
+      logger.error('Network switch failed:', error);
       // Optionally add a toast notification here for the user
     }
   };

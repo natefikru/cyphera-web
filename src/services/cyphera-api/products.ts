@@ -38,7 +38,9 @@ export class ProductsAPI extends CypheraAPI {
       const data = await this.handleResponse<PaginatedResponse<ProductResponse>>(response);
       return data;
     } catch (error) {
-      clientLogger.error('Products fetch failed', { error: error instanceof Error ? error.message : error });
+      clientLogger.error('Products fetch failed', {
+        error: error instanceof Error ? error.message : error,
+      });
       throw error;
     }
   }
@@ -58,7 +60,9 @@ export class ProductsAPI extends CypheraAPI {
       });
       return await this.handleResponse<ProductResponse>(response);
     } catch (error) {
-      clientLogger.error('Product fetch failed', { error: error instanceof Error ? error.message : error });
+      clientLogger.error('Product fetch failed', {
+        error: error instanceof Error ? error.message : error,
+      });
       throw error;
     }
   }
@@ -86,7 +90,9 @@ export class ProductsAPI extends CypheraAPI {
       const data = await this.handleResponse<ProductResponse>(response);
       return data;
     } catch (error) {
-      clientLogger.error('Product creation failed', { error: error instanceof Error ? error.message : error });
+      clientLogger.error('Product creation failed', {
+        error: error instanceof Error ? error.message : error,
+      });
       throw error;
     }
   }
@@ -113,7 +119,9 @@ export class ProductsAPI extends CypheraAPI {
       const data = await this.handleResponse<ProductResponse>(response);
       return data;
     } catch (error) {
-      clientLogger.error('Product update failed', { error: error instanceof Error ? error.message : error });
+      clientLogger.error('Product update failed', {
+        error: error instanceof Error ? error.message : error,
+      });
       throw error;
     }
   }
@@ -146,7 +154,9 @@ export class ProductsAPI extends CypheraAPI {
       );
       return await this.handleResponse<ProductTokenResponse>(response);
     } catch (error) {
-      clientLogger.error('Product token update failed', { error: error instanceof Error ? error.message : error });
+      clientLogger.error('Product token update failed', {
+        error: error instanceof Error ? error.message : error,
+      });
       throw error;
     }
   }
@@ -166,7 +176,9 @@ export class ProductsAPI extends CypheraAPI {
       });
       await this.handleResponse<void>(response);
     } catch (error) {
-      clientLogger.error('Product deletion failed', { error: error instanceof Error ? error.message : error });
+      clientLogger.error('Product deletion failed', {
+        error: error instanceof Error ? error.message : error,
+      });
       throw error;
     }
   }
@@ -196,7 +208,9 @@ export class ProductsAPI extends CypheraAPI {
       );
       return await this.handleResponse<ProductTokenResponse>(response);
     } catch (error) {
-      clientLogger.error('Product token fetch failed', { error: error instanceof Error ? error.message : error });
+      clientLogger.error('Product token fetch failed', {
+        error: error instanceof Error ? error.message : error,
+      });
       throw error;
     }
   }
@@ -226,7 +240,9 @@ export class ProductsAPI extends CypheraAPI {
       );
       await this.handleResponse<void>(response);
     } catch (error) {
-      clientLogger.error('Product token deletion failed', { error: error instanceof Error ? error.message : error });
+      clientLogger.error('Product token deletion failed', {
+        error: error instanceof Error ? error.message : error,
+      });
       throw error;
     }
   }

@@ -502,7 +502,9 @@ export class CircleAPI extends CypheraAPI {
         medium: { amount: string; amountInUSD: string };
         high: { amount: string; amountInUSD: string };
       };
-      const result = await this.handleResponse<{ data: FeeEstimateResponse } | FeeEstimateResponse>(response);
+      const result = await this.handleResponse<{ data: FeeEstimateResponse } | FeeEstimateResponse>(
+        response
+      );
       return 'data' in result ? result.data : result;
     } catch (error) {
       logger.error('Failed to estimate fee:', error);

@@ -21,7 +21,9 @@ export async function POST(_request: NextRequest) {
       message: 'API cache cleared successfully',
     });
   } catch (error) {
-    logger.error('Failed to clear API cache', { error: error instanceof Error ? error.message : error });
+    logger.error('Failed to clear API cache', {
+      error: error instanceof Error ? error.message : error,
+    });
 
     const message = error instanceof Error ? error.message : 'Failed to clear API cache';
     return NextResponse.json({ error: message }, { status: 500 });

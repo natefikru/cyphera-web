@@ -61,12 +61,12 @@ export function isPimlicoSupportedForChain(chainId: number): boolean {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { isPimlicoSupported } = require('@/lib/web3/dynamic-networks');
   const result = isPimlicoSupported(chainId);
-  
+
   logger.log('🔍 [isPimlicoSupportedForChain] Checking chain support:', {
     chainId,
     supported: result,
   });
-  
+
   return result;
 }
 

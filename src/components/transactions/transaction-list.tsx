@@ -83,7 +83,9 @@ export function TransactionList() {
           <div className="flex-1">
             <Input placeholder="Search transactions..." className="max-w-sm" disabled />
           </div>
-          <Button variant="outline" disabled>Filter</Button>
+          <Button variant="outline" disabled>
+            Filter
+          </Button>
         </div>
         <TableSkeleton rows={5} columns={8} />
       </div>

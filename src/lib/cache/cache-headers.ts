@@ -30,28 +30,28 @@ export const CACHE_CONFIGS = {
     maxAge: CACHE_DURATIONS.SHORT,
     staleWhileRevalidate: CACHE_DURATIONS.MEDIUM,
   },
-  
+
   // User-specific data
   USER_DATA: {
     strategy: 'private' as CacheStrategy,
     maxAge: CACHE_DURATIONS.MEDIUM,
     staleWhileRevalidate: CACHE_DURATIONS.LONG,
   },
-  
+
   // Shared data that changes occasionally
   SHARED_DATA: {
     strategy: 'public' as CacheStrategy,
     maxAge: CACHE_DURATIONS.LONG,
     staleWhileRevalidate: CACHE_DURATIONS.VERY_LONG,
   },
-  
+
   // Static configuration data
   CONFIG_DATA: {
     strategy: 'public' as CacheStrategy,
     maxAge: CACHE_DURATIONS.VERY_LONG,
     staleWhileRevalidate: CACHE_DURATIONS.HOUR,
   },
-  
+
   // No caching for sensitive data
   SENSITIVE: {
     strategy: 'no-cache' as CacheStrategy,
@@ -88,22 +88,22 @@ export function setCacheHeaders(
 
   if (strategy !== 'no-cache') {
     directives.push(`max-age=${maxAge}`);
-    
+
     if (staleWhileRevalidate) {
       directives.push(`stale-while-revalidate=${staleWhileRevalidate}`);
     }
-    
+
     if (mustRevalidate) {
       directives.push('must-revalidate');
     }
-    
+
     if (immutable) {
       directives.push('immutable');
     }
   }
 
   response.headers.set('Cache-Control', directives.join(', '));
-  
+
   return response;
 }
 
@@ -115,14 +115,14 @@ export function createCachedResponse<T>(
   options: CacheOptions = CACHE_CONFIGS.DYNAMIC
 ): NextResponse<T> {
   const response = NextResponse.json(data);
-  
+
   // Set cache headers
   setCacheHeaders(response, options);
-  
+
   // Set ETag
   const etag = generateETag(data);
   response.headers.set('ETag', etag);
-  
+
   return response;
 }
 
@@ -132,7 +132,7 @@ export function createCachedResponse<T>(
 export function checkETag(request: Request, data: unknown): boolean {
   const clientETag = request.headers.get('If-None-Match');
   if (!clientETag) return false;
-  
+
   const currentETag = generateETag(data);
   return clientETag === currentETag;
 }

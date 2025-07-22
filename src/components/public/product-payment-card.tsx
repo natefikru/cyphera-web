@@ -36,7 +36,7 @@ export function ProductPaymentCard({ product, isAuthenticated = false }: Product
 
   // Get primary payment option for display
   const primaryOption = product.product_tokens?.[0];
-  
+
   // Debug logging
   logger.log('🔍 [ProductPaymentCard] Component state:', {
     productId: product.id,

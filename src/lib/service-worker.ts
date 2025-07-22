@@ -29,7 +29,7 @@ export async function registerServiceWorker() {
         if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
           // New service worker available
           logger.info('New service worker available, reload to update');
-          
+
           // You could show a toast here to prompt user to reload
           if (window.confirm('A new version is available. Reload to update?')) {
             window.location.reload();
@@ -49,11 +49,11 @@ export async function unregisterServiceWorker() {
 
   try {
     const registrations = await navigator.serviceWorker.getRegistrations();
-    
+
     for (const registration of registrations) {
       await registration.unregister();
     }
-    
+
     logger.info('Service workers unregistered');
   } catch (error) {
     logger.error('Service worker unregistration failed', error);

@@ -18,7 +18,7 @@ import Link from 'next/link';
 import { useWeb3AuthConnect, useWeb3AuthUser, useWeb3Auth } from '@web3auth/modal/react';
 import { useAccount } from 'wagmi';
 import { CustomerSignInRequest } from '@/types/customer';
-import { useAuth } from '@/contexts/auth-context';
+import { useAuthStore } from '@/store/auth';
 import { logger } from '@/lib/core/logger/logger-utils';
 
 // Status steps for better system visibility
@@ -61,8 +61,8 @@ export default function CustomerSignInPage() {
   const { web3Auth, isConnected } = useWeb3Auth();
   const { address } = useAccount();
 
-  // Auth context for refreshing state after signin
-  const { refreshAuth } = useAuth();
+  // Auth store for refreshing state after signin
+  const refreshAuth = useAuthStore((state) => state.refreshAuth);
 
   // Client-side check to prevent SSR issues
   useEffect(() => {

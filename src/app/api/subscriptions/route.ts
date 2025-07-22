@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAPIContextFromSession } from '@/lib/api/server/server-api';
 import { requireAuth } from '@/lib/auth/guards/require-auth';
 import logger from '@/lib/core/logger/logger';
-import { createCachedResponse, CACHE_CONFIGS, checkETag, notModifiedResponse } from '@/lib/cache/cache-headers';
+import {
+  createCachedResponse,
+  CACHE_CONFIGS,
+  checkETag,
+  notModifiedResponse,
+} from '@/lib/cache/cache-headers';
 import { withCache, generateCacheKey, CACHE_DURATIONS } from '@/lib/cache/api-cache';
 
 /**
@@ -18,13 +23,13 @@ export async function GET(request: NextRequest) {
     const limit = searchParams.get('limit') || undefined;
 
     const { api, userContext } = await getAPIContextFromSession(request);
-    
+
     // Generate cache key based on user and pagination
     const cacheKey = generateCacheKey(`subscriptions:${userContext.account_id}`, {
       page: page || 'default',
       limit: limit || 'default',
     });
-    
+
     // Use server-side caching
     const result = await withCache(
       cacheKey,
@@ -36,12 +41,12 @@ export async function GET(request: NextRequest) {
       },
       CACHE_DURATIONS.SUBSCRIPTIONS
     );
-    
+
     // Check ETag for client-side caching
     if (checkETag(request, result)) {
       return notModifiedResponse();
     }
-    
+
     // Return cached response with appropriate headers
     return createCachedResponse(result, CACHE_CONFIGS.DYNAMIC);
   } catch (error) {

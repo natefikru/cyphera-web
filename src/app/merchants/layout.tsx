@@ -3,12 +3,16 @@
 import { useEffect, ReactNode } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { MainSidebar } from '@/components/layout/main-sidebar';
-import { AuthProvider, useAuth } from '@/contexts/auth-context';
+import { AuthProvider } from '@/contexts/auth-context';
+import { useAuthStore } from '@/store/auth';
+import { AuthSyncProvider } from '@/components/providers/auth-sync-provider';
 import { QueryProvider } from '@/lib/query/query-client';
 
 // Merchant authentication wrapper component
 function MerchantAuthWrapper({ children }: { children: ReactNode }) {
-  const { auth, loading } = useAuth();
+  // Using Zustand store instead of context
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const loading = useAuthStore((state) => state.loading);
   const pathname = usePathname();
   const router = useRouter();
 
@@ -39,18 +43,18 @@ function MerchantAuthWrapper({ children }: { children: ReactNode }) {
 
     if (PUBLIC_ROUTES.includes(pathname)) {
       // If user is authenticated and visits signin page, redirect to dashboard
-      if (auth.isAuthenticated && pathname === '/merchants/signin') {
+      if (isAuthenticated && pathname === '/merchants/signin') {
         router.push('/merchants/dashboard');
       }
       return;
     }
 
-    if (!auth.isAuthenticated) {
+    if (!isAuthenticated) {
       router.push('/merchants/signin');
     } else if (pathname === '/merchants') {
       router.push('/merchants/dashboard');
     }
-  }, [loading, auth.isAuthenticated, pathname, router]);
+  }, [loading, isAuthenticated, pathname, router]);
 
   if (loading) {
     return (
@@ -66,7 +70,7 @@ function MerchantAuthWrapper({ children }: { children: ReactNode }) {
     return <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900">{children}</div>;
   }
 
-  if (!auth.isAuthenticated) {
+  if (!isAuthenticated) {
     return null; // Redirect will handle
   }
 
@@ -99,7 +103,9 @@ export default function MerchantsLayout({ children }: { children: ReactNode }) {
   return (
     <QueryProvider>
       <AuthProvider>
-        <MerchantAuthWrapper>{children}</MerchantAuthWrapper>
+        <AuthSyncProvider>
+          <MerchantAuthWrapper>{children}</MerchantAuthWrapper>
+        </AuthSyncProvider>
       </AuthProvider>
     </QueryProvider>
   );

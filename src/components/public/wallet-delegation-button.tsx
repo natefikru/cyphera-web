@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/use-toast';
-import { useSmartAccount } from '@/hooks/web3';
+import { useSmartAccount } from '@/hooks/store/use-wallet-sync';
 import { createAndSignDelegation, formatDelegation } from '@/lib/web3/utils/delegation';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useEnvConfig } from '@/components/env/client';

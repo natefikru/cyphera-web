@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAPIContextFromSession } from '@/lib/api/server/server-api';
 import logger from '@/lib/core/logger/logger';
-import { createCachedResponse, CACHE_CONFIGS, checkETag, notModifiedResponse } from '@/lib/cache/cache-headers';
+import {
+  createCachedResponse,
+  CACHE_CONFIGS,
+  checkETag,
+  notModifiedResponse,
+} from '@/lib/cache/cache-headers';
 import { withCache, generateCacheKey, CACHE_DURATIONS } from '@/lib/cache/api-cache';
 
 /**

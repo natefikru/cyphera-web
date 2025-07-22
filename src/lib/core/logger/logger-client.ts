@@ -33,10 +33,12 @@ class ClientLogger {
 
     const errorContext = {
       ...context,
-      ...(error instanceof Error ? { 
-        errorMessage: error.message, 
-        errorStack: error.stack 
-      } : { error }),
+      ...(error instanceof Error
+        ? {
+            errorMessage: error.message,
+            errorStack: error.stack,
+          }
+        : { error }),
     };
 
     if (this.isDevelopment) {

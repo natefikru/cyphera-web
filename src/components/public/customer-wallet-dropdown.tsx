@@ -186,7 +186,9 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
         });
         logger.log('✅ API cache cleared');
       } catch (apiCacheError) {
-        logger.warn('⚠️ API cache clear failed (endpoint may not exist):', { error: apiCacheError });
+        logger.warn('⚠️ API cache clear failed (endpoint may not exist):', {
+          error: apiCacheError,
+        });
       }
 
       // 5. Disconnect from Web3Auth
@@ -194,7 +196,9 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
         await disconnect();
         logger.log('✅ Web3Auth disconnected');
       } catch (web3AuthError) {
-        logger.warn('⚠️ Web3Auth disconnect failed (may already be disconnected):', { error: web3AuthError });
+        logger.warn('⚠️ Web3Auth disconnect failed (may already be disconnected):', {
+          error: web3AuthError,
+        });
       }
 
       // 6. Clear local storage and session storage

@@ -1,7 +1,7 @@
 import { CypheraAPI, UserRequestContext } from './api';
 import type { PaginatedResponse, PaginationParams } from '@/types/common';
 import type { SubscriptionEventResponse } from '@/types/subscription-event';
-import { logger } from '@/lib/core/logger/logger-utils';/**
+import { logger } from '@/lib/core/logger/logger-utils'; /**
  * Transactions API class for handling transaction-related API requests
  * Extends the base CypheraAPI class (STATELESS regarding user)
  */

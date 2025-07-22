@@ -16,7 +16,10 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { onboardingFormSchema, type OnboardingFormValues } from '@/lib/core/validation/schemas/onboarding';
+import {
+  onboardingFormSchema,
+  type OnboardingFormValues,
+} from '@/lib/core/validation/schemas/onboarding';
 import { Loader2 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import Script from 'next/script';

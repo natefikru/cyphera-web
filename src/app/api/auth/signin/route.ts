@@ -30,7 +30,9 @@ export async function POST(request: NextRequest) {
     if (!accessToken || accessToken === 'web3auth_no_token') {
       // Generate a temporary session token for Web3Auth users without JWT
       accessToken = `web3auth_session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-      logger.warn('No valid JWT token from Web3Auth, using temporary session token', { accountId: accountData.metadata?.ownerWeb3AuthId });
+      logger.warn('No valid JWT token from Web3Auth, using temporary session token', {
+        accountId: accountData.metadata?.ownerWeb3AuthId,
+      });
     }
 
     // Log wallet data if present
@@ -77,12 +79,16 @@ export async function POST(request: NextRequest) {
 
     // Log wallet creation status for new users
     if (isNewUser && accountData.wallet_data) {
-      logger.info('Web3Auth wallet data sent to backend for processing during signin', { accountId: response.account?.id });
+      logger.info('Web3Auth wallet data sent to backend for processing during signin', {
+        accountId: response.account?.id,
+      });
     }
 
     return NextResponse.json(response);
   } catch (error) {
-    logger.error('Server-side signin failed', { error: error instanceof Error ? error.message : error });
+    logger.error('Server-side signin failed', {
+      error: error instanceof Error ? error.message : error,
+    });
 
     const message = error instanceof Error ? error.message : 'Failed to sign in';
     return NextResponse.json({ error: message }, { status: 500 });

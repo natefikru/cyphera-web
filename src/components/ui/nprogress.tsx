@@ -51,7 +51,11 @@ export function NavigationProgress() {
     };
   }, [pathname, searchParams]);
 
-  return <style jsx global>{styles}</style>;
+  return (
+    <style jsx global>
+      {styles}
+    </style>
+  );
 }
 
 // Utility functions for manual control

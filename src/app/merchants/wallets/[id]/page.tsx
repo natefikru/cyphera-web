@@ -39,13 +39,13 @@ async function getWalletData(id: string): Promise<WalletResponse> {
     workspace_id?: string;
     expires_at?: number;
   }
-  
+
   // Decode session data from cookie
   let sessionData: SessionData;
   try {
     const decodedSession = Buffer.from(sessionCookie.value, 'base64').toString('utf-8');
     sessionData = JSON.parse(decodedSession) as SessionData;
-    
+
     // Check if session is expired
     if (sessionData.expires_at && sessionData.expires_at < Date.now() / 1000) {
       throw new Error('Session expired');

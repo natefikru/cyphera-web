@@ -19,7 +19,7 @@ import { useWeb3AuthConnect, useWeb3AuthUser, useWeb3Auth } from '@web3auth/moda
 import { useAccount } from 'wagmi';
 import { AccountRequest, AccountType } from '@/types/account';
 import { CreateWalletRequest } from '@/types/wallet';
-import { useAuth } from '@/contexts/auth-context';
+import { useAuthStore } from '@/store/auth';
 import { logger } from '@/lib/core/logger/logger-utils';
 
 // Status steps for better system visibility
@@ -46,8 +46,8 @@ export default function MerchantSignInPage() {
   const { web3Auth, isConnected } = useWeb3Auth();
   const { address } = useAccount();
 
-  // Auth context for refreshing state after signin
-  const { refreshAuth } = useAuth();
+  // Auth store for refreshing state after signin
+  const refreshAuth = useAuthStore((state) => state.refreshAuth);
 
   // Debug logging
   const addDebugInfo = useCallback((info: string) => {

@@ -100,9 +100,10 @@ export function DataTable<TData, TValue>({
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder={searchPlaceholder}
-              value={searchKey 
-                ? (table.getColumn(searchKey)?.getFilterValue() as string) ?? ''
-                : globalFilter ?? ''
+              value={
+                searchKey
+                  ? ((table.getColumn(searchKey)?.getFilterValue() as string) ?? '')
+                  : (globalFilter ?? '')
               }
               onChange={(event) => {
                 const value = event.target.value;
@@ -114,10 +115,7 @@ export function DataTable<TData, TValue>({
               }}
               className="pl-9 pr-9"
             />
-            {(searchKey 
-              ? !!table.getColumn(searchKey)?.getFilterValue()
-              : !!globalFilter
-            ) && (
+            {(searchKey ? !!table.getColumn(searchKey)?.getFilterValue() : !!globalFilter) && (
               <Button
                 variant="ghost"
                 size="icon"
@@ -239,4 +237,3 @@ export function DataTable<TData, TValue>({
     </div>
   );
 }
-

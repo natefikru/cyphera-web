@@ -238,9 +238,7 @@ function Web3AuthLoginClient({ redirectTo, autoConnect = false }: Web3AuthLoginP
       // If walletAddress is not available, try to get it directly from Web3Auth
       if (!currentWalletAddress && web3Auth?.provider) {
         try {
-          logger.log(
-            '🔍 Wallet address not available, trying to get it directly from Web3Auth...'
-          );
+          logger.log('🔍 Wallet address not available, trying to get it directly from Web3Auth...');
           const accounts = (await web3Auth.provider.request({
             method: 'eth_accounts',
           })) as string[];

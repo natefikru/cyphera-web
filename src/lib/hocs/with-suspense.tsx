@@ -18,23 +18,23 @@ export interface WithSuspenseOptions {
 /**
  * Higher-Order Component that wraps a component with Suspense and Error Boundaries
  * Perfect for components that use React's suspend mechanism (like React Query with suspense: true)
- * 
+ *
  * @example
  * // Basic usage
  * export default withSuspense(MyAsyncComponent);
- * 
+ *
  * // With custom fallback
  * export default withSuspense(MyAsyncComponent, {
  *   fallback: <CustomLoadingSkeleton />,
  *   loadingMessage: 'Loading user data...'
  * });
- * 
+ *
  * // With error handling
  * export default withSuspense(MyAsyncComponent, {
  *   errorFallback: <CustomErrorComponent />,
  *   onError: (error) => console.error('Async component failed:', error)
  * });
- * 
+ *
  * // Page-level suspense
  * export default withSuspense(MyPage, {
  *   showPageSkeleton: true,
@@ -58,22 +58,22 @@ export function withSuspense<P extends object>(
   const WrappedComponent = (props: P) => {
     // Create a key based on resetKeys for resetting the boundaries
     const resetKey = resetKeys
-      .map(key => {
+      .map((key) => {
         const value = (props as Record<string, unknown>)[key];
         return value !== undefined ? String(value) : '';
       })
       .join('-');
 
     // Determine loading fallback
-    const loadingFallback = fallback || (
-      showPageSkeleton ? (
+    const loadingFallback =
+      fallback ||
+      (showPageSkeleton ? (
         <PageLoadingSkeleton title={loadingMessage} />
       ) : (
         <div className="flex items-center justify-center min-h-[400px]">
           <LoadingSpinner message={loadingMessage} />
         </div>
-      )
-    );
+      ));
 
     // Error handler
     const handleError = (error: Error, errorInfo: React.ErrorInfo) => {
@@ -93,9 +93,7 @@ export function withSuspense<P extends object>(
     const defaultErrorFallback = (
       <div className="flex flex-col items-center justify-center min-h-[400px] p-8">
         <div className="text-center max-w-md">
-          <h2 className="text-2xl font-semibold text-destructive mb-4">
-            Failed to Load
-          </h2>
+          <h2 className="text-2xl font-semibold text-destructive mb-4">Failed to Load</h2>
           <p className="text-muted-foreground mb-6">
             We couldn&apos;t load this content. Please try refreshing the page.
           </p>
@@ -138,11 +136,12 @@ export const withPageSuspense = <P extends object>(
 export const withAsyncComponent = <P extends object>(
   Component: ComponentType<P>,
   options?: WithSuspenseOptions
-) => withSuspense(Component, { 
-  ...options, 
-  isolate: true,
-  fallback: options?.fallback || <LoadingSpinner message="Loading component..." />,
-});
+) =>
+  withSuspense(Component, {
+    ...options,
+    isolate: true,
+    fallback: options?.fallback || <LoadingSpinner message="Loading component..." />,
+  });
 
 /**
  * Suspense wrapper component for inline usage
@@ -186,9 +185,7 @@ export function SuspenseBoundary({
         onError?.(error, errorInfo);
       }}
     >
-      <Suspense fallback={fallback || defaultFallback}>
-        {children}
-      </Suspense>
+      <Suspense fallback={fallback || defaultFallback}>{children}</Suspense>
     </ErrorBoundary>
   );
 }

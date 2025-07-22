@@ -114,14 +114,16 @@ export function CircleWalletBalances({ wallet, workspaceId, networks }: CircleWa
       );
 
       if (balancesResponse?.data?.balances) {
-        const sortedBalances = balancesResponse.data.balances.sort((a: WalletBalance, b: WalletBalance) => {
-          const aIsUsdc = a.token?.symbol?.toLowerCase() === 'usdc';
-          const bIsUsdc = b.token?.symbol?.toLowerCase() === 'usdc';
-          if (aIsUsdc && !bIsUsdc) return -1;
-          if (!aIsUsdc && bIsUsdc) return 1;
-          // TODO: Add secondary sort (e.g., native first, then value)
-          return 0;
-        });
+        const sortedBalances = balancesResponse.data.balances.sort(
+          (a: WalletBalance, b: WalletBalance) => {
+            const aIsUsdc = a.token?.symbol?.toLowerCase() === 'usdc';
+            const bIsUsdc = b.token?.symbol?.toLowerCase() === 'usdc';
+            if (aIsUsdc && !bIsUsdc) return -1;
+            if (!aIsUsdc && bIsUsdc) return 1;
+            // TODO: Add secondary sort (e.g., native first, then value)
+            return 0;
+          }
+        );
 
         setBalanceData({ tokens: sortedBalances, lastUpdated: new Date() });
       } else {

@@ -40,23 +40,23 @@ export function NetworkProvider({ children, networks = [] }: NetworkProviderProp
     logger.log('🔍 [NetworkProvider] Current network lookup:', {
       chainId,
       networksCount: networks.length,
-      availableChainIds: networks.map(n => n.network.chain_id),
+      availableChainIds: networks.map((n) => n.network.chain_id),
       accountStatus,
       isWalletConnected,
     });
-    
+
     if (!chainId || networks.length === 0) {
       logger.log('🔍 [NetworkProvider] No chainId or networks available');
       return null;
     }
-    
+
     const found = networks.find((network) => network.network.chain_id === chainId);
     logger.log('🔍 [NetworkProvider] Network found:', {
       chainId,
       found: !!found,
       foundNetwork: found?.network.name,
     });
-    
+
     return found || null;
   }, [chainId, networks, accountStatus, isWalletConnected]);
 

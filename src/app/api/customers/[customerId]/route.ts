@@ -28,13 +28,13 @@ export async function PUT(
       expires_at?: number;
       [key: string]: unknown;
     }
-    
+
     // Decode session data from cookie
     let sessionData: CustomerSessionData;
     try {
       const decodedSession = Buffer.from(sessionCookie, 'base64').toString('utf-8');
       sessionData = JSON.parse(decodedSession) as CustomerSessionData;
-      
+
       // Check if session is expired
       if (sessionData.expires_at && sessionData.expires_at < Date.now() / 1000) {
         return NextResponse.json({ error: 'Session expired' }, { status: 401 });
@@ -74,7 +74,8 @@ export async function PUT(
         name: updateData.name || sessionData.customer_name,
         phone: updateData.phone,
         description: updateData.description,
-        finished_onboarding: updateData.finished_onboarding ?? sessionData.finished_onboarding ?? false,
+        finished_onboarding:
+          updateData.finished_onboarding ?? sessionData.finished_onboarding ?? false,
         updated_at: Math.floor(Date.now() / 1000),
       };
 
@@ -89,7 +90,7 @@ export async function PUT(
 
       // Create response and update the session cookie with new data
       const response = NextResponse.json(mockResponse);
-      
+
       // Update session cookie with new data
       const encodedSession = Buffer.from(JSON.stringify(updatedSessionData)).toString('base64');
       response.cookies.set('cyphera-customer-session', encodedSession, {
@@ -104,11 +105,15 @@ export async function PUT(
       logger.debug('Mock customer update response', { mockResponse });
       return response;
     } catch (backendError) {
-      logger.error('Customer update failed', { error: backendError instanceof Error ? backendError.message : backendError });
+      logger.error('Customer update failed', {
+        error: backendError instanceof Error ? backendError.message : backendError,
+      });
       return NextResponse.json({ error: 'Failed to update customer' }, { status: 500 });
     }
   } catch (error) {
-    logger.error('Customer update API error', { error: error instanceof Error ? error.message : error });
+    logger.error('Customer update API error', {
+      error: error instanceof Error ? error.message : error,
+    });
     const message = error instanceof Error ? error.message : 'Failed to update customer';
     return NextResponse.json({ error: message }, { status: 500 });
   }

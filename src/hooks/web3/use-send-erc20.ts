@@ -2,8 +2,14 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useAccount, useWriteContract, useWaitForTransactionReceipt } from 'wagmi';
-import { type Address, type Hash, type WriteContractErrorType, type TransactionReceipt, erc20Abi } from 'viem';
-import { useNetworkContext } from '@/contexts/network-context';
+import {
+  type Address,
+  type Hash,
+  type WriteContractErrorType,
+  type TransactionReceipt,
+  erc20Abi,
+} from 'viem';
+import { useNetworkStore } from '@/store/network';
 import { useToast } from '@/components/ui/use-toast';
 import { logger } from '@/lib/core/logger/logger-utils';
 interface UseSendErc20Args {
@@ -34,7 +40,7 @@ interface UseSendErc20Return {
  */
 export function useSendErc20({ onSuccess, onError }: UseSendErc20Args = {}): UseSendErc20Return {
   const { isConnected } = useAccount();
-  const { currentNetwork } = useNetworkContext();
+  const currentNetwork = useNetworkStore((state) => state.currentNetwork);
   const { toast } = useToast();
 
   const {

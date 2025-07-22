@@ -17,7 +17,9 @@ export async function getNetworksWithTokens(): Promise<NetworkWithTokensResponse
 
     return networks || []; // Ensure it returns an empty array on null/undefined
   } catch (error) {
-    logger.error('Failed to fetch networks directly from service', { error: error instanceof Error ? error.message : error });
+    logger.error('Failed to fetch networks directly from service', {
+      error: error instanceof Error ? error.message : error,
+    });
     return [];
   }
 }

@@ -329,7 +329,7 @@ export async function getUSDCAddress(chainId: number): Promise<Address | null> {
     });
     return hardcodedAddress;
   }
-  
+
   // Fallback to dynamic network config
   try {
     const config = await getNetworkConfig(chainId);
@@ -337,9 +337,9 @@ export async function getUSDCAddress(chainId: number): Promise<Address | null> {
       logger.log('🔍 [getUSDCAddress] No network config found for chain:', chainId);
       return null;
     }
-    
+
     const usdcToken = config.tokens.find((token) => token.symbol.toUpperCase() === 'USDC');
-    
+
     if (usdcToken?.address) {
       logger.log('🔍 [getUSDCAddress] Using dynamic USDC address:', {
         chainId,
@@ -347,7 +347,7 @@ export async function getUSDCAddress(chainId: number): Promise<Address | null> {
       });
       return usdcToken.address;
     }
-    
+
     logger.log('🔍 [getUSDCAddress] No USDC token found in config for chain:', chainId);
     return null;
   } catch (error) {

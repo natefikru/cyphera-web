@@ -15,22 +15,25 @@ export function getSessionFromCookie(): CypheraSession | null {
 
   try {
     // Parse cookies from document.cookie
-    const cookies = document.cookie.split(';').reduce((acc, cookie) => {
-      const [key, value] = cookie.trim().split('=');
-      acc[key] = value;
-      return acc;
-    }, {} as Record<string, string>);
+    const cookies = document.cookie.split(';').reduce(
+      (acc, cookie) => {
+        const [key, value] = cookie.trim().split('=');
+        acc[key] = value;
+        return acc;
+      },
+      {} as Record<string, string>
+    );
 
     // Try merchant session first, then customer session
     const sessionCookie = cookies['cyphera-session'] || cookies['cyphera-customer-session'];
-    
+
     if (!sessionCookie) {
       return null;
     }
 
     // Decode URI component and parse JSON
     const sessionData = JSON.parse(decodeURIComponent(sessionCookie));
-    
+
     // Validate session hasn't expired
     if (sessionData.expires_at && sessionData.expires_at < Date.now() / 1000) {
       clientLogger.debug('Session expired, returning null');
@@ -45,7 +48,9 @@ export function getSessionFromCookie(): CypheraSession | null {
 
     return sessionData as CypheraSession;
   } catch (error) {
-    clientLogger.error('Error getting session from cookie', { error: error instanceof Error ? error.message : error });
+    clientLogger.error('Error getting session from cookie', {
+      error: error instanceof Error ? error.message : error,
+    });
     return null;
   }
 }
@@ -71,11 +76,11 @@ export function isAuthenticated(): boolean {
  */
 export function clearClientSession(sessionType: 'merchant' | 'customer' = 'merchant'): void {
   const cookieName = sessionType === 'merchant' ? 'cyphera-session' : 'cyphera-customer-session';
-  
+
   // Clear the cookie
   document.cookie = `${cookieName}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; samesite=strict; secure`;
   clientLogger.info(`Cleared ${sessionType} session cookie`);
-  
+
   // Redirect to appropriate signin page
   if (typeof window !== 'undefined') {
     window.location.href = sessionType === 'merchant' ? '/merchants/signin' : '/customers/signin';

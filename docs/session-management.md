@@ -39,6 +39,7 @@ interface CustomerSession {
 ### Storage
 
 Sessions are stored in HTTP-only cookies with the following configuration:
+
 - **Merchant sessions**: `cyphera-session` cookie
 - **Customer sessions**: `cyphera-customer-session` cookie
 - **Duration**: 7 days

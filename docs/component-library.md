@@ -28,7 +28,7 @@ import { TextField } from '@/components/ui/form-field';
   type="email"
   placeholder="user@example.com"
   required
-/>
+/>;
 ```
 
 ### TextAreaField
@@ -43,7 +43,7 @@ import { TextAreaField } from '@/components/ui/form-field';
   label="Description"
   placeholder="Enter description..."
   rows={4}
-/>
+/>;
 ```
 
 ### SelectField
@@ -61,7 +61,7 @@ import { SelectField } from '@/components/ui/form-field';
     { label: 'Admin', value: 'admin' },
     { label: 'User', value: 'user' },
   ]}
-/>
+/>;
 ```
 
 ### CheckboxField
@@ -75,7 +75,7 @@ import { CheckboxField } from '@/components/ui/form-field';
   name="terms"
   label="I agree to the terms and conditions"
   description="You must agree to continue"
-/>
+/>;
 ```
 
 ### RadioGroupField
@@ -92,7 +92,7 @@ import { RadioGroupField } from '@/components/ui/form-field';
     { label: 'Free', value: 'free', description: 'Basic features' },
     { label: 'Pro', value: 'pro', description: '$10/month' },
   ]}
-/>
+/>;
 ```
 
 ### Usage with React Hook Form
@@ -156,12 +156,7 @@ const columns: ColumnDef<User>[] = [
   },
 ];
 
-<DataTable
-  columns={columns}
-  data={users}
-  searchPlaceholder="Search users..."
-  searchKey="name"
-/>
+<DataTable columns={columns} data={users} searchPlaceholder="Search users..." searchKey="name" />;
 ```
 
 ### Advanced Usage
@@ -190,7 +185,7 @@ Centered spinner with optional message.
 ```tsx
 import { LoadingSpinner } from '@/components/ui/loading-states';
 
-<LoadingSpinner message="Loading data..." />
+<LoadingSpinner message="Loading data..." />;
 ```
 
 ### Skeleton Loaders
@@ -243,7 +238,7 @@ import { ErrorBoundary } from '@/components/ui/error-boundary';
   }}
 >
   <YourComponent />
-</ErrorBoundary>
+</ErrorBoundary>;
 ```
 
 ### PageErrorBoundary
@@ -271,7 +266,7 @@ import { AsyncErrorBoundary } from '@/components/ui/error-boundary';
 
 <AsyncErrorBoundary fallback={<CustomError />}>
   <YourAsyncComponent />
-</AsyncErrorBoundary>
+</AsyncErrorBoundary>;
 ```
 
 ## Loading Management
@@ -312,9 +307,7 @@ function MyComponent() {
   const { isLoading, error, execute } = useLoadingState();
 
   const handleSubmit = async () => {
-    await execute(
-      fetch('/api/submit', { method: 'POST' })
-    );
+    await execute(fetch('/api/submit', { method: 'POST' }));
   };
 
   return (
@@ -341,8 +334,7 @@ function TodoList() {
     await update(
       {
         queryKey: ['todos'],
-        updateFn: (oldData, { id }) => 
-          oldData?.filter(todo => todo.id !== id) || [],
+        updateFn: (oldData, { id }) => oldData?.filter((todo) => todo.id !== id) || [],
       },
       { id },
       async () => {
@@ -361,7 +353,7 @@ import {
   optimisticDeleteFromList,
   optimisticAddToList,
   optimisticUpdateInList,
-  optimisticToggleInList
+  optimisticToggleInList,
 } from '@/lib/utils/optimistic-updates';
 
 // Delete item

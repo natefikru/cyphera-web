@@ -63,11 +63,10 @@ export async function GET(request: NextRequest) {
     response.headers.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
     return response;
   } catch (error: unknown) {
-    logger.error('Public Networks API route error', { error: error instanceof Error ? error.message : error });
+    logger.error('Public Networks API route error', {
+      error: error instanceof Error ? error.message : error,
+    });
     const errorMessage = error instanceof Error ? error.message : 'Failed to fetch networks';
-    return NextResponse.json(
-      { error: errorMessage },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: errorMessage }, { status: 500 });
   }
 }

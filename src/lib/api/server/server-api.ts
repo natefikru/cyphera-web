@@ -17,7 +17,10 @@ export async function getAPIContextFromSession(request: NextRequest) {
   // Get session from cookie
   const sessionCookie = request.cookies.get('cyphera-session');
 
-  logger.debug('All cookies', request.cookies.getAll().map((c) => ({ name: c.name, value: c.value.substring(0, 20) + '...' })));
+  logger.debug(
+    'All cookies',
+    request.cookies.getAll().map((c) => ({ name: c.name, value: c.value.substring(0, 20) + '...' }))
+  );
 
   if (!sessionCookie) {
     logger.debug('No session cookie found');
@@ -41,14 +44,16 @@ export async function getAPIContextFromSession(request: NextRequest) {
   try {
     const decodedSession = Buffer.from(sessionCookie.value, 'base64').toString('utf-8');
     sessionData = JSON.parse(decodedSession) as SessionData;
-    
+
     // Check if session is expired
     if (sessionData.expires_at && sessionData.expires_at < Date.now() / 1000) {
       logger.debug('Session expired');
       throw new Error('Session expired');
     }
   } catch (error) {
-    logger.error('Failed to decode session', { error: error instanceof Error ? error.message : error });
+    logger.error('Failed to decode session', {
+      error: error instanceof Error ? error.message : error,
+    });
     throw new Error('Invalid session format');
   }
 

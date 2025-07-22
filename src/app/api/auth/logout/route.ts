@@ -10,7 +10,7 @@ export async function POST() {
   try {
     // Clear merchant session using unified service
     await UnifiedSessionService.clearByType('merchant');
-    
+
     logger.info('Merchant logout successful');
     return NextResponse.json({ message: 'Logged out successfully' });
   } catch (error) {

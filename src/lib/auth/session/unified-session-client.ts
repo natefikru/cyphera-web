@@ -40,7 +40,7 @@ export class UnifiedSessionClient {
     try {
       const endpoint = userType === 'merchant' ? '/api/auth/me' : '/api/auth/customer/me';
       const response = await fetch(endpoint);
-      
+
       if (!response.ok) {
         return null;
       }
@@ -60,7 +60,7 @@ export class UnifiedSessionClient {
     try {
       const endpoint = userType === 'merchant' ? '/api/auth/logout' : '/api/auth/customer/logout';
       const response = await fetch(endpoint, { method: 'POST' });
-      
+
       return response.ok;
     } catch (error) {
       logger.error(`Failed to clear ${userType} session`, error);
@@ -77,7 +77,7 @@ export class UnifiedSessionClient {
         this.clearByType('merchant'),
         this.clearByType('customer'),
       ]);
-      
+
       return merchantResult || customerResult;
     } catch (error) {
       logger.error('Failed to clear all sessions', error);
@@ -94,7 +94,7 @@ export class UnifiedSessionClient {
         this.getByType('merchant'),
         this.getByType('customer'),
       ]);
-      
+
       return !!(merchant && customer);
     } catch (error) {
       logger.error('Failed to check sessions', error);
@@ -111,7 +111,7 @@ export class UnifiedSessionClient {
         this.getByType('merchant'),
         this.getByType('customer'),
       ]);
-      
+
       return {
         ...(merchant && { merchant }),
         ...(customer && { customer }),
@@ -127,7 +127,7 @@ export class UnifiedSessionClient {
    */
   static async needsOnboarding(userType: UserType): Promise<boolean> {
     const session = await this.getByType(userType);
-    
+
     if (!session) {
       return true; // No session means needs onboarding
     }
@@ -145,12 +145,10 @@ export class UnifiedSessionClient {
    */
   static async refresh(userType: UserType): Promise<Session | null> {
     try {
-      const endpoint = userType === 'merchant' 
-        ? '/api/auth/refresh' 
-        : '/api/auth/customer/refresh';
-      
+      const endpoint = userType === 'merchant' ? '/api/auth/refresh' : '/api/auth/customer/refresh';
+
       const response = await fetch(endpoint, { method: 'POST' });
-      
+
       if (!response.ok) {
         return null;
       }

@@ -29,7 +29,9 @@ export async function GET() {
       session,
     });
   } catch (error) {
-    logger.error('Error checking customer session', { error: error instanceof Error ? error.message : error });
+    logger.error('Error checking customer session', {
+      error: error instanceof Error ? error.message : error,
+    });
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

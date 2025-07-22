@@ -52,7 +52,9 @@ export function CustomerSidebar() {
         await disconnect();
         logger.log('✅ Web3Auth disconnected');
       } catch (web3AuthError) {
-        logger.warn('⚠️ Web3Auth disconnect failed (may already be disconnected):', { error: web3AuthError });
+        logger.warn('⚠️ Web3Auth disconnect failed (may already be disconnected):', {
+          error: web3AuthError,
+        });
       }
 
       // 3. Clear any relevant local storage items

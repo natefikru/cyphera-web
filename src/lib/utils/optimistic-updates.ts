@@ -74,7 +74,7 @@ export function optimisticDeleteFromList<T extends { id: string }>(
   list: T[] | undefined,
   itemId: string
 ): T[] {
-  return list?.filter(item => item.id !== itemId) || [];
+  return list?.filter((item) => item.id !== itemId) || [];
 }
 
 // Optimistic add to list
@@ -93,9 +93,7 @@ export function optimisticUpdateInList<T extends { id: string }>(
   itemId: string,
   updates: Partial<T>
 ): T[] {
-  return list?.map(item => 
-    item.id === itemId ? { ...item, ...updates } : item
-  ) || [];
+  return list?.map((item) => (item.id === itemId ? { ...item, ...updates } : item)) || [];
 }
 
 // Optimistic toggle boolean in list
@@ -104,7 +102,7 @@ export function optimisticToggleInList<T extends { id: string; [key: string]: an
   itemId: string,
   field: keyof T
 ): T[] {
-  return list?.map(item => 
-    item.id === itemId ? { ...item, [field]: !item[field] } : item
-  ) || [];
+  return (
+    list?.map((item) => (item.id === itemId ? { ...item, [field]: !item[field] } : item)) || []
+  );
 }

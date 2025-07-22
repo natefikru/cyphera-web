@@ -1,6 +1,6 @@
 import { CypheraAPI } from './api';
 import type { NetworkResponse, NetworkWithTokensResponse } from '@/types/network';
-import { logger } from '@/lib/core/logger/logger-utils';/**
+import { logger } from '@/lib/core/logger/logger-utils'; /**
  * Networks API class for handling network-related API requests
  * Extends the base CypheraAPI class (STATELESS regarding user)
  */

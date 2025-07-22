@@ -4,7 +4,13 @@ import { forwardRef } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -49,7 +55,9 @@ interface TextFieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
 
 export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
   ({ name, label, required, className, ...props }, ref) => {
-    const { formState: { errors } } = useFormContext();
+    const {
+      formState: { errors },
+    } = useFormContext();
     const error = errors[name]?.message as string | undefined;
 
     return (
@@ -82,7 +90,9 @@ interface TextAreaFieldProps extends React.TextareaHTMLAttributes<HTMLTextAreaEl
 
 export const TextAreaField = forwardRef<HTMLTextAreaElement, TextAreaFieldProps>(
   ({ name, label, required, className, ...props }, ref) => {
-    const { formState: { errors } } = useFormContext();
+    const {
+      formState: { errors },
+    } = useFormContext();
     const error = errors[name]?.message as string | undefined;
 
     return (
@@ -116,8 +126,17 @@ interface SelectFieldProps {
   className?: string;
 }
 
-export function SelectField({ name, label, required, placeholder, options, className }: SelectFieldProps) {
-  const { formState: { errors } } = useFormContext();
+export function SelectField({
+  name,
+  label,
+  required,
+  placeholder,
+  options,
+  className,
+}: SelectFieldProps) {
+  const {
+    formState: { errors },
+  } = useFormContext();
   const error = errors[name]?.message as string | undefined;
 
   return (
@@ -130,7 +149,7 @@ export function SelectField({ name, label, required, placeholder, options, class
               <SelectValue placeholder={placeholder} />
             </SelectTrigger>
             <SelectContent>
-              {options.map(option => (
+              {options.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
                   {option.label}
                 </SelectItem>
@@ -152,7 +171,9 @@ interface CheckboxFieldProps {
 }
 
 export function CheckboxField({ name, label, description, className }: CheckboxFieldProps) {
-  const { formState: { errors } } = useFormContext();
+  const {
+    formState: { errors },
+  } = useFormContext();
   const error = errors[name]?.message as string | undefined;
 
   return (
@@ -173,9 +194,7 @@ export function CheckboxField({ name, label, description, className }: CheckboxF
                   {label}
                 </Label>
               )}
-              {description && (
-                <p className="text-sm text-muted-foreground">{description}</p>
-              )}
+              {description && <p className="text-sm text-muted-foreground">{description}</p>}
             </div>
           </div>
           {error && (
@@ -199,8 +218,16 @@ interface RadioGroupFieldProps {
   className?: string;
 }
 
-export function RadioGroupField({ name, label, required, options, className }: RadioGroupFieldProps) {
-  const { formState: { errors } } = useFormContext();
+export function RadioGroupField({
+  name,
+  label,
+  required,
+  options,
+  className,
+}: RadioGroupFieldProps) {
+  const {
+    formState: { errors },
+  } = useFormContext();
   const error = errors[name]?.message as string | undefined;
 
   return (
@@ -213,7 +240,7 @@ export function RadioGroupField({ name, label, required, options, className }: R
             defaultValue={field.value}
             className="space-y-2"
           >
-            {options.map(option => (
+            {options.map((option) => (
               <div key={option.value} className="flex items-start space-x-3">
                 <RadioGroupItem value={option.value} id={`${name}-${option.value}`} />
                 <div className="space-y-1 leading-none">

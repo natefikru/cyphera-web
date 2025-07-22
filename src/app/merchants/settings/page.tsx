@@ -38,7 +38,9 @@ export default function SettingsPage() {
         }
         setUser(currentUser);
       } catch (error) {
-        clientLogger.error('Failed to load user', { error: error instanceof Error ? error.message : error });
+        clientLogger.error('Failed to load user', {
+          error: error instanceof Error ? error.message : error,
+        });
         router.push('/merchants/signin');
       } finally {
         setLoading(false);

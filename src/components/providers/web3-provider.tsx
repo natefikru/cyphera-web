@@ -10,6 +10,7 @@ import { WEB3AUTH_NETWORK } from '@web3auth/modal';
 
 import type { NetworkWithTokensResponse } from '@/types/network';
 import { NetworkProvider } from '@/contexts/network-context';
+import { NetworkSyncProvider } from '@/components/providers/network-sync-provider';
 import { fetchNetworks, getAllNetworkConfigs, getPimlicoUrls } from '@/lib/web3/dynamic-networks';
 import { logger } from '@/lib/core/logger/logger-utils';
 
@@ -125,7 +126,9 @@ export function Web3Provider({ children }: Web3ProviderProps) {
     <QueryClientProvider client={queryClient}>
       <Web3AuthProvider config={web3AuthConfig}>
         <WagmiProvider>
-          <NetworkProvider networks={networks}>{children}</NetworkProvider>
+          <NetworkProvider networks={networks}>
+            <NetworkSyncProvider networks={networks}>{children}</NetworkSyncProvider>
+          </NetworkProvider>
         </WagmiProvider>
       </Web3AuthProvider>
     </QueryClientProvider>

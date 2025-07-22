@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Address, formatUnits } from 'viem';
 import { useReadContract, useAccount } from 'wagmi';
 import { useToast } from '@/components/ui/use-toast';
-import { useNetworkContext } from '@/contexts/network-context';
+import { useNetworkStore } from '@/store/network';
 import { logger } from '@/lib/core/logger/logger-utils';
 // Rate limiting: one request per hour
 const FAUCET_RATE_LIMIT_MS = 60 * 60 * 1000; // 1 hour
@@ -38,7 +38,8 @@ const USDC_ABI = [
 export function useUSDCBalance(address?: Address): UseUSDCBalanceReturn {
   const { toast } = useToast();
   const { isConnected } = useAccount();
-  const { getUsdcContractAddress, currentNetwork } = useNetworkContext();
+  const getUsdcContractAddress = useNetworkStore((state) => state.getUsdcContractAddress);
+  const currentNetwork = useNetworkStore((state) => state.currentNetwork);
 
   const [isRequestingFaucet, setIsRequestingFaucet] = useState(false);
   const [lastFaucetRequest, setLastFaucetRequest] = useState<Date | null>(() => {

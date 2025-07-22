@@ -9,11 +9,11 @@ interface ErrorStateProps {
   className?: string;
 }
 
-export function ErrorState({ 
-  title = 'Something went wrong', 
+export function ErrorState({
+  title = 'Something went wrong',
   message = 'An error occurred while loading the data. Please try again.',
   onRetry,
-  className = ''
+  className = '',
 }: ErrorStateProps) {
   return (
     <Alert variant="destructive" className={`${className}`}>
@@ -22,12 +22,7 @@ export function ErrorState({
       <AlertDescription className="mt-2">
         <p>{message}</p>
         {onRetry && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onRetry}
-            className="mt-4"
-          >
+          <Button variant="outline" size="sm" onClick={onRetry} className="mt-4">
             <RefreshCw className="h-4 w-4 mr-2" />
             Try Again
           </Button>

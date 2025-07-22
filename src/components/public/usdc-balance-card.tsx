@@ -360,9 +360,7 @@ export function USDCBalanceCard({ productNetwork }: USDCBalanceCardProps) {
           {isLoadingWallet || isLoading ? (
             <div className="space-y-2">
               <Skeleton className="h-8 w-32" />
-              {productNetwork && (
-                <Skeleton className="h-3 w-40" />
-              )}
+              {productNetwork && <Skeleton className="h-3 w-40" />}
             </div>
           ) : !walletAddress ? (
             <div className="text-center py-4 text-muted-foreground">
@@ -380,25 +378,25 @@ export function USDCBalanceCard({ productNetwork }: USDCBalanceCardProps) {
               </div>
 
               {/* Only show faucet for USDC tokens and in development mode */}
-              {productNetwork?.token_symbol === 'USDC' && 
-               process.env.NODE_ENV === 'development' && (
-                <Button
-                  className="w-full"
-                  onClick={handleRequestFaucet}
-                  disabled={isRequestingFaucet || !canRequestFaucet || !walletAddress}
-                >
-                  {isRequestingFaucet ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Requesting USDC...
-                    </>
-                  ) : !canRequestFaucet ? (
-                    `Request again in ${formatTimeRemaining()}`
-                  ) : (
-                    'Request USDC from Faucet'
-                  )}
-                </Button>
-              )}
+              {productNetwork?.token_symbol === 'USDC' &&
+                process.env.NODE_ENV === 'development' && (
+                  <Button
+                    className="w-full"
+                    onClick={handleRequestFaucet}
+                    disabled={isRequestingFaucet || !canRequestFaucet || !walletAddress}
+                  >
+                    {isRequestingFaucet ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Requesting USDC...
+                      </>
+                    ) : !canRequestFaucet ? (
+                      `Request again in ${formatTimeRemaining()}`
+                    ) : (
+                      'Request USDC from Faucet'
+                    )}
+                  </Button>
+                )}
 
               {lastFaucetRequest && process.env.NODE_ENV === 'development' && (
                 <div className="text-xs text-muted-foreground text-center">

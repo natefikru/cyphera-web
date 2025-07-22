@@ -22,12 +22,12 @@ export default withMerchantAuth(MerchantDashboard);
 // Customer-only page with onboarding check
 export default withCustomerAuth(CustomerProfile, {
   checkOnboarding: true,
-  redirectTo: '/customers/onboarding'
+  redirectTo: '/customers/onboarding',
 });
 
 // Allow both user types
 export default withAuth(SharedComponent, {
-  allowBothTypes: true
+  allowBothTypes: true,
 });
 
 // Custom error handling
@@ -35,7 +35,7 @@ export default withAuth(ProtectedComponent, {
   userType: 'merchant',
   onAuthFailure: () => {
     toast.error('Please sign in to continue');
-  }
+  },
 });
 ```
 
@@ -75,7 +75,7 @@ export default withErrorBoundary(MyComponent, {
   fallback: <CustomErrorPage />,
   onError: (error, errorInfo) => {
     Sentry.captureException(error);
-  }
+  },
 });
 
 // Page-level error boundary
@@ -84,7 +84,7 @@ export default withPageErrorBoundary(PageComponent);
 // Reset on prop changes
 export default withErrorBoundary(DataComponent, {
   resetKeys: ['userId', 'dataId'],
-  resetOnPropsChange: true
+  resetOnPropsChange: true,
 });
 ```
 
@@ -132,7 +132,7 @@ const MyComponent = withLoading(({ setLoading, loadingState }) => {
 
 // Page-level loading
 export default withPageLoading(PageComponent, {
-  loadingMessage: 'Loading dashboard...'
+  loadingMessage: 'Loading dashboard...',
 });
 
 // Delayed loading (prevents flash for quick operations)
@@ -185,7 +185,7 @@ const AsyncComponent = withSuspense(() => {
   const { data } = useQuery({
     queryKey: ['data'],
     queryFn: fetchData,
-    suspense: true
+    suspense: true,
   });
 
   return <div>{data}</div>;
@@ -193,14 +193,14 @@ const AsyncComponent = withSuspense(() => {
 
 // Page-level suspense
 export default withPageSuspense(AsyncPage, {
-  loadingMessage: 'Loading page data...'
+  loadingMessage: 'Loading page data...',
 });
 
 // Custom fallbacks
 export default withSuspense(AsyncComponent, {
   fallback: <CustomSkeleton />,
   errorFallback: <ErrorMessage />,
-  onError: (error) => console.error(error)
+  onError: (error) => console.error(error),
 });
 ```
 
@@ -230,7 +230,7 @@ export default withFeatures(MyComponent, {
   auth: { userType: 'merchant' },
   errorBoundary: true,
   loading: { showGlobalProgress: true },
-  suspense: true
+  suspense: true,
 });
 
 // Merchant page preset
@@ -238,7 +238,7 @@ export default withMerchantPage(MerchantDashboard);
 
 // Customer page preset
 export default withCustomerPage(CustomerProfile, {
-  auth: { checkOnboarding: true }
+  auth: { checkOnboarding: true },
 });
 
 // Public page with safety features
@@ -258,7 +258,7 @@ import { withMerchantPage } from '@/lib/hocs';
 function MerchantDashboard({ session, loadingState }) {
   const { data, refetch } = useQuery({
     queryKey: ['dashboard', session.workspace_id],
-    queryFn: () => fetchDashboardData(session.workspace_id)
+    queryFn: () => fetchDashboardData(session.workspace_id),
   });
 
   const handleRefresh = () => {
@@ -299,10 +299,10 @@ function UserList({ setLoading }) {
 }
 
 export default withAsyncSafeComponent(UserList, {
-  loading: { 
+  loading: {
     transparentOverlay: true,
-    delay: 200 
-  }
+    delay: 200,
+  },
 });
 ```
 
@@ -319,9 +319,7 @@ function MyComponent() {
   return (
     <div>
       <RequireAuth userType="merchant">
-        {(session) => (
-          <div>Merchant ID: {session.account_id}</div>
-        )}
+        {(session) => <div>Merchant ID: {session.account_id}</div>}
       </RequireAuth>
 
       <LoadingBoundary isLoading={isLoading} delay={200}>
@@ -344,7 +342,7 @@ function MyComponent() {
 // Merchant pages
 export default withMerchantPage(Component);
 
-// Customer pages  
+// Customer pages
 export default withCustomerPage(Component);
 
 // Public pages
@@ -368,39 +366,41 @@ export default withTransparentLoading(FormComponent);
 export default withAsyncSafeComponent(AsyncComponent);
 
 // Lazy loaded
-const LazyComponent = createLazyComponent(
-  () => import('./HeavyComponent'),
-  { showPageSkeleton: true }
-);
+const LazyComponent = createLazyComponent(() => import('./HeavyComponent'), {
+  showPageSkeleton: true,
+});
 ```
 
 ## Best Practices
 
 1. **Order Matters**: When using multiple HOCs separately, apply them in this order:
+
    ```tsx
-   withErrorBoundary(withSuspense(withAuth(withLoading(Component))))
+   withErrorBoundary(withSuspense(withAuth(withLoading(Component))));
    ```
 
 2. **Use Presets**: Prefer preset HOCs like `withMerchantPage` over manual composition
 
 3. **Type Safety**: Always import prop types when using injected props:
+
    ```tsx
    import type { WithAuthProps, WithLoadingProps } from '@/lib/hocs';
-   
+
    interface Props extends WithAuthProps, WithLoadingProps {
      // your props
    }
    ```
 
 4. **Error Handling**: Always provide error handlers for production:
+
    ```tsx
    export default withFeatures(Component, {
      errorBoundary: {
        onError: (error) => {
          logErrorToService(error);
          showErrorToast();
-       }
-     }
+       },
+     },
    });
    ```
 
@@ -414,8 +414,8 @@ const LazyComponent = createLazyComponent(
    ```tsx
    withErrorBoundary(Component, {
      resetKeys: ['userId', 'productId'],
-     resetOnPropsChange: true
-   })
+     resetOnPropsChange: true,
+   });
    ```
 
 ## Migration Guide
@@ -460,7 +460,7 @@ export default withErrorBoundary(function Component() {
 // Before
 function Component() {
   const [loading, setLoading] = useState(false);
-  
+
   if (loading) return <Spinner />;
   return <div>...</div>;
 }
@@ -482,8 +482,8 @@ import { withAuth } from '@/lib/hocs';
 // Mock the session
 jest.mock('@/lib/auth/session/unified-session-client', () => ({
   UnifiedSessionClient: {
-    getByType: jest.fn(() => Promise.resolve(mockSession))
-  }
+    getByType: jest.fn(() => Promise.resolve(mockSession)),
+  },
 }));
 
 // Test the wrapped component

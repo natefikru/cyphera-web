@@ -131,7 +131,10 @@ export function ConnectWalletButton() {
 
       // Check for the specific "already pending" error
       const ethError = error as { code?: number; message?: string };
-      if (ethError.code === -32002 || (ethError.message && ethError.message.includes('already pending'))) {
+      if (
+        ethError.code === -32002 ||
+        (ethError.message && ethError.message.includes('already pending'))
+      ) {
         setHasPendingRequest(true);
         toast({
           title: 'Request Already Pending',

@@ -3,7 +3,11 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/core/logger/logger';
-import { UnifiedSessionService, isMerchantSession, isCustomerSession } from '@/lib/auth/session/unified-session';
+import {
+  UnifiedSessionService,
+  isMerchantSession,
+  isCustomerSession,
+} from '@/lib/auth/session/unified-session';
 
 // Routes that don't require authentication
 const publicRoutes = [
@@ -116,11 +120,11 @@ export async function middleware(request: NextRequest) {
       logger.warn('API request without session, returning 401', { pathname });
       return new NextResponse('Unauthorized', { status: 401 });
     }
-    
+
     // Session is already validated by UnifiedSessionService
     const response = NextResponse.next();
     response.headers.set('authorization', `Bearer ${session.access_token}`);
-    
+
     // Add additional headers based on session type
     if (isCustomerSession(session)) {
       response.headers.set('x-customer-id', session.customer_id);
@@ -138,10 +142,10 @@ export async function middleware(request: NextRequest) {
         response.headers.set('x-user-id', session.user_id);
       }
     }
-    
-    logger.debug('Session validated and headers injected for API route', { 
+
+    logger.debug('Session validated and headers injected for API route', {
       pathname,
-      userType: session.user_type 
+      userType: session.user_type,
     });
     return response;
   }

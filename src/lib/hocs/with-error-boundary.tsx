@@ -1,7 +1,11 @@
 'use client';
 
 import { ComponentType, ReactNode } from 'react';
-import { ErrorBoundary, PageErrorBoundary, AsyncErrorBoundary } from '@/components/ui/error-boundary';
+import {
+  ErrorBoundary,
+  PageErrorBoundary,
+  AsyncErrorBoundary,
+} from '@/components/ui/error-boundary';
 import { logger } from '@/lib/core/logger/logger-utils';
 
 export interface WithErrorBoundaryOptions {
@@ -18,16 +22,16 @@ export interface WithErrorBoundaryOptions {
 
 /**
  * Higher-Order Component that wraps a component with an error boundary
- * 
+ *
  * @example
  * // Basic usage
  * export default withErrorBoundary(MyComponent);
- * 
+ *
  * // With custom fallback
  * export default withErrorBoundary(MyComponent, {
  *   fallback: <CustomErrorFallback />
  * });
- * 
+ *
  * // With error handler
  * export default withErrorBoundary(MyComponent, {
  *   onError: (error, errorInfo) => {
@@ -35,7 +39,7 @@ export interface WithErrorBoundaryOptions {
  *     // Send to error tracking service
  *   }
  * });
- * 
+ *
  * // Reset on prop changes
  * export default withErrorBoundary(MyComponent, {
  *   resetKeys: ['userId', 'dataId'],
@@ -61,7 +65,7 @@ export function withErrorBoundary<P extends object>(
   const WrappedComponent = (props: P) => {
     // Create a key based on resetKeys for resetting the error boundary
     const resetKey = resetKeys
-      .map(key => {
+      .map((key) => {
         const value = (props as Record<string, unknown>)[key];
         return value !== undefined ? String(value) : '';
       })
@@ -90,7 +94,7 @@ export function withErrorBoundary<P extends object>(
             {errorMessageOverride || 'Something went wrong'}
           </h2>
           <p className="text-muted-foreground mb-6">
-            {showErrorDetails 
+            {showErrorDetails
               ? 'An error occurred while rendering this component. Please try refreshing the page.'
               : 'We encountered an unexpected error. Please try again.'}
           </p>

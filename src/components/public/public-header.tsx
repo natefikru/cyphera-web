@@ -20,10 +20,10 @@ interface PublicHeaderProps {
   onLoginSuccess?: (customerData: CustomerData) => void;
 }
 
-export function PublicHeader({ }: PublicHeaderProps) {
+export function PublicHeader({}: PublicHeaderProps) {
   const router = useRouter();
   const { isInitializing, isAuthenticated } = useWeb3AuthInitialization();
-  
+
   // Web3Auth connect hook - must be called unconditionally at the top level
   const connectResult = useWeb3AuthConnect();
   const connect = connectResult?.connect || null;

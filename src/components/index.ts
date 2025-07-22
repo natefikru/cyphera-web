@@ -1,6 +1,6 @@
 // Main Components Export
 export * from './auth';
-export * from './customers';  
+export * from './customers';
 export * from './layout';
 export * from './onboarding';
 export * from './products';

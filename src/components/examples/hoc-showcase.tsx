@@ -53,10 +53,7 @@ function ErrorProneComponent({ throwError }: { throwError?: boolean }) {
         <CardDescription>This component has error handling</CardDescription>
       </CardHeader>
       <CardContent>
-        <Button
-          variant="destructive"
-          onClick={() => setShouldThrow(true)}
-        >
+        <Button variant="destructive" onClick={() => setShouldThrow(true)}>
           Trigger Error
         </Button>
         <ErrorProneComponent throwError={shouldThrow} />
@@ -80,7 +77,7 @@ export const ErrorBoundaryExample = withErrorBoundary(ErrorProneComponent, {
 function LoadingComponent({ setLoading, loadingState }: WithLoadingProps) {
   const simulateAsync = async (duration: number) => {
     setLoading?.(true);
-    await new Promise(resolve => setTimeout(resolve, duration));
+    await new Promise((resolve) => setTimeout(resolve, duration));
     setLoading?.(false);
   };
 
@@ -103,15 +100,9 @@ function LoadingComponent({ setLoading, loadingState }: WithLoadingProps) {
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-x-2">
-          <Button onClick={() => simulateAsync(500)}>
-            Quick Load (500ms)
-          </Button>
-          <Button onClick={() => simulateAsync(2000)}>
-            Slow Load (2s)
-          </Button>
-          <Button onClick={simulateWithExecute}>
-            Load with Execute
-          </Button>
+          <Button onClick={() => simulateAsync(500)}>Quick Load (500ms)</Button>
+          <Button onClick={() => simulateAsync(2000)}>Slow Load (2s)</Button>
+          <Button onClick={simulateWithExecute}>Load with Execute</Button>
         </div>
         <p>Loading: {loadingState?.isLoading ? 'Yes' : 'No'}</p>
       </CardContent>
@@ -132,10 +123,7 @@ interface DashboardData {
   recentActivity: string[];
 }
 
-function FullFeaturedDashboard({ 
-  session, 
-  loadingState 
-}: WithAuthProps & WithLoadingProps) {
+function FullFeaturedDashboard({ session, loadingState }: WithAuthProps & WithLoadingProps) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [shouldError, setShouldError] = useState(false);
 
@@ -169,13 +157,8 @@ function FullFeaturedDashboard({
         <CardContent>
           <div className="space-y-4">
             <div className="flex space-x-2">
-              <Button onClick={fetchDashboardData}>
-                Load Dashboard Data
-              </Button>
-              <Button 
-                variant="outline" 
-                onClick={() => setShouldError(!shouldError)}
-              >
+              <Button onClick={fetchDashboardData}>Load Dashboard Data</Button>
+              <Button variant="outline" onClick={() => setShouldError(!shouldError)}>
                 Toggle Error Mode: {shouldError ? 'ON' : 'OFF'}
               </Button>
             </div>
@@ -251,8 +234,9 @@ export function InlineExamples() {
             <RequireAuth userType="merchant" fallback={<p>Not authenticated</p>}>
               {(session) => (
                 <p className="text-sm text-muted-foreground">
-                  Authenticated as: {session.user_type === 'merchant' 
-                    ? (session as any).email 
+                  Authenticated as:{' '}
+                  {session.user_type === 'merchant'
+                    ? (session as any).email
                     : (session as any).customer_email}
                 </p>
               )}
@@ -265,11 +249,7 @@ export function InlineExamples() {
             <Button onClick={simulateLoad} className="mb-2">
               Trigger Loading
             </Button>
-            <LoadingBoundary 
-              isLoading={isLoading} 
-              delay={200}
-              fallback={<p>Loading content...</p>}
-            >
+            <LoadingBoundary isLoading={isLoading} delay={200} fallback={<p>Loading content...</p>}>
               <p className="text-sm text-muted-foreground">
                 This content is shown when not loading
               </p>
@@ -279,11 +259,7 @@ export function InlineExamples() {
           {/* Inline error boundary */}
           <div>
             <h3 className="font-medium mb-2">ErrorBoundaryWrapper Component:</h3>
-            <Button 
-              onClick={() => setShowError(!showError)} 
-              variant="outline"
-              className="mb-2"
-            >
+            <Button onClick={() => setShowError(!showError)} variant="outline" className="mb-2">
               Toggle Error Component
             </Button>
             <ErrorBoundaryWrapper
@@ -305,7 +281,7 @@ export default function HOCShowcase() {
   return (
     <div className="space-y-8 p-8">
       <h1 className="text-3xl font-bold">HOC Showcase</h1>
-      
+
       <section>
         <h2 className="text-2xl font-semibold mb-4">Authentication HOC</h2>
         <AuthExample />

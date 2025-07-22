@@ -7,6 +7,7 @@ import { CustomerHeader } from '@/components/public/customer-header';
 import { AuthProvider } from '@/contexts/auth-context';
 import { QueryProvider } from '@/lib/query/query-client';
 import { logger } from '@/lib/core/logger/logger-utils';
+import { AuthSyncProvider } from '@/components/providers/auth-sync-provider';
 
 // Customer authentication wrapper component
 function CustomerAuthWrapper({ children }: { children: React.ReactNode }) {
@@ -122,7 +123,9 @@ export default function CustomersLayout({ children }: { children: React.ReactNod
   return (
     <QueryProvider>
       <AuthProvider>
-        <CustomerAuthWrapper>{children}</CustomerAuthWrapper>
+        <AuthSyncProvider>
+          <CustomerAuthWrapper>{children}</CustomerAuthWrapper>
+        </AuthSyncProvider>
       </AuthProvider>
     </QueryProvider>
   );

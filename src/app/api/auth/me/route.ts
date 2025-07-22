@@ -38,7 +38,7 @@ export async function GET() {
 
     // Create cache key from session data
     const cacheKey = `${session.user_id}_${session.account_id}`;
-    
+
     // Check cache first
     const cached = authCache.get(cacheKey);
     if (cached && Date.now() - cached.timestamp < AUTH_CACHE_DURATION) {
@@ -64,7 +64,9 @@ export async function GET() {
 
     return NextResponse.json({ ...responseData, session });
   } catch (error) {
-    logger.error('Session validation failed', { error: error instanceof Error ? error.message : error });
+    logger.error('Session validation failed', {
+      error: error instanceof Error ? error.message : error,
+    });
 
     return NextResponse.json({ error: 'Session validation failed' }, { status: 500 });
   }

@@ -102,11 +102,15 @@ export class CypheraAPI {
     } catch {
       // If parsing fails, check if it was an error response with non-JSON body
       if (!response.ok) {
-        clientLogger.error(`API Error Response (non-JSON ${response.status})`, { text: text.substring(0, 100) });
+        clientLogger.error(`API Error Response (non-JSON ${response.status})`, {
+          text: text.substring(0, 100),
+        });
         throw new Error(`API Error: ${response.status} - ${text.substring(0, 100)}`);
       }
       // If it was a success response but not JSON
-      clientLogger.error('Failed to parse successful API response (non-JSON)', { text: text.substring(0, 100) });
+      clientLogger.error('Failed to parse successful API response (non-JSON)', {
+        text: text.substring(0, 100),
+      });
       throw new Error(`Invalid API response format: ${text.substring(0, 100)}`);
     }
 
@@ -114,7 +118,10 @@ export class CypheraAPI {
     if (!response.ok) {
       clientLogger.error(`API Error Response (JSON ${response.status})`, { data });
       const message =
-        (data as any)?.error?.message || (data as any)?.error || (data as any)?.message || `API Error: ${response.status}`;
+        (data as any)?.error?.message ||
+        (data as any)?.error ||
+        (data as any)?.message ||
+        `API Error: ${response.status}`;
       throw new Error(message);
     }
 

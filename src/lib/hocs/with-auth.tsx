@@ -23,25 +23,25 @@ export interface WithAuthOptions {
 
 /**
  * Higher-Order Component for protecting routes with authentication
- * 
+ *
  * @example
  * // Protect a merchant page
  * export default withAuth(MerchantDashboard, { userType: 'merchant' });
- * 
+ *
  * // Protect a customer page
  * export default withAuth(CustomerDashboard, { userType: 'customer' });
- * 
+ *
  * // Allow both user types
  * export default withAuth(SharedPage, { allowBothTypes: true });
- * 
+ *
  * // Custom redirect
- * export default withAuth(ProtectedPage, { 
+ * export default withAuth(ProtectedPage, {
  *   userType: 'merchant',
- *   redirectTo: '/merchants/signin?error=unauthorized' 
+ *   redirectTo: '/merchants/signin?error=unauthorized'
  * });
- * 
+ *
  * // Check onboarding status
- * export default withAuth(ProtectedPage, { 
+ * export default withAuth(ProtectedPage, {
  *   userType: 'customer',
  *   checkOnboarding: true,
  *   redirectTo: '/customers/onboarding'
@@ -75,7 +75,7 @@ export function withAuth<P extends object>(
 
           // Get session based on options
           let currentSession: Session | null = null;
-          
+
           if (allowBothTypes) {
             // Get any available session
             currentSession = await UnifiedSessionClient.get();
@@ -88,12 +88,12 @@ export function withAuth<P extends object>(
           }
 
           if (!currentSession) {
-            logger.warn('No session found, redirecting to login', { 
+            logger.warn('No session found, redirecting to login', {
               pathname,
               requiredUserType: userType,
               allowBothTypes,
             });
-            
+
             if (onAuthFailure) {
               onAuthFailure();
             }
@@ -121,24 +121,29 @@ export function withAuth<P extends object>(
               actual: currentSession.user_type,
               pathname,
             });
-            
+
             setError(`This page requires ${userType} access`);
-            
+
             // Redirect to appropriate login
-            const redirectUrl = redirectTo || `/${userType}s/signin?redirect=${encodeURIComponent(pathname)}`;
+            const redirectUrl =
+              redirectTo || `/${userType}s/signin?redirect=${encodeURIComponent(pathname)}`;
             router.replace(redirectUrl);
             return;
           }
 
           // Check onboarding status if required
-          if (checkOnboarding && userType === 'customer' && currentSession.user_type === 'customer') {
+          if (
+            checkOnboarding &&
+            userType === 'customer' &&
+            currentSession.user_type === 'customer'
+          ) {
             const needsOnboarding = !currentSession.finished_onboarding;
             if (needsOnboarding && !pathname.includes('onboarding')) {
               logger.info('Customer needs onboarding, redirecting', {
                 customerId: currentSession.customer_id,
                 pathname,
               });
-              
+
               const onboardingUrl = redirectTo || '/customers/onboarding';
               router.replace(onboardingUrl);
               return;
@@ -154,11 +159,11 @@ export function withAuth<P extends object>(
         } catch (error) {
           logger.error('Auth check failed', error);
           setError('Failed to verify authentication');
-          
+
           if (onAuthFailure) {
             onAuthFailure();
           }
-          
+
           // Redirect to home on error
           router.replace(redirectTo || '/');
         } finally {
@@ -239,7 +244,7 @@ export function RequireAuth({
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        const currentSession = userType 
+        const currentSession = userType
           ? await UnifiedSessionClient.getByType(userType)
           : await UnifiedSessionClient.get();
 

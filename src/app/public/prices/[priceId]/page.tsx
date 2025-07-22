@@ -94,7 +94,7 @@ export default function ProductByPriceIdPage({ params }: ProductByPriceIdPagePro
     return (
       <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900">
         <PublicHeader />
-        
+
         <div className="container mx-auto p-8 space-y-8">
           <div className="max-w-4xl mx-auto">
             {/* Product Header Skeleton */}
@@ -102,17 +102,17 @@ export default function ProductByPriceIdPage({ params }: ProductByPriceIdPagePro
               <Skeleton className="h-12 w-96 mx-auto mb-4" />
               <Skeleton className="h-6 w-full max-w-2xl mx-auto mb-2" />
               <Skeleton className="h-6 w-3/4 max-w-2xl mx-auto mb-6" />
-              
+
               {/* Product Image Skeleton */}
               <Skeleton className="w-full max-w-2xl mx-auto h-64 rounded-lg mb-8" />
             </div>
-            
+
             {/* Payment Card Skeleton */}
             <div className="text-center space-y-6">
               <div className="max-w-md mx-auto">
                 <ProductCardSkeleton />
               </div>
-              
+
               {/* Balance Card Skeleton - Only show when we expect authentication */}
               {!loading && isInitializing && (
                 <div className="max-w-md mx-auto">

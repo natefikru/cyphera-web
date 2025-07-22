@@ -9,7 +9,7 @@ import { logger } from '@/lib/core/logger/logger';
 export async function requireAuth() {
   try {
     const session = await getSession();
-    
+
     if (!session) {
       logger.debug('No session found, redirecting to signin');
       redirect('/merchants/signin');
@@ -35,7 +35,7 @@ export async function requireAuth() {
 export async function requireCustomerAuth() {
   try {
     const session = await getSession();
-    
+
     if (!session) {
       logger.debug('No customer session found, redirecting to signin');
       redirect('/customers/signin');

@@ -11,14 +11,16 @@ export async function POST() {
   try {
     // Clear customer session using unified service
     await UnifiedSessionService.clearByType('customer');
-    
+
     // Clear API cache for this customer
     apiCache.clear();
     logger.info('Customer logout successful, API cache cleared');
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    logger.error('Customer logout failed', { error: error instanceof Error ? error.message : error });
+    logger.error('Customer logout failed', {
+      error: error instanceof Error ? error.message : error,
+    });
 
     const message = error instanceof Error ? error.message : 'Failed to logout customer';
     return NextResponse.json({ error: message }, { status: 500 });

@@ -27,7 +27,9 @@ export async function POST(request: NextRequest) {
     // Validate required fields
     const ownerWeb3AuthId = accountData.metadata?.ownerWeb3AuthId as string;
     if (!ownerWeb3AuthId) {
-      logger.error('Missing ownerWeb3AuthId in customer signin', { metadata: accountData.metadata });
+      logger.error('Missing ownerWeb3AuthId in customer signin', {
+        metadata: accountData.metadata,
+      });
       return NextResponse.json({ error: 'Missing ownerWeb3AuthId in metadata' }, { status: 400 });
     }
 
@@ -141,7 +143,7 @@ export async function POST(request: NextRequest) {
           created_at: backendCustomer.created_at,
           updated_at: backendCustomer.updated_at,
         } as CustomerResponse;
-        
+
         // Map wallet if present
         if (backendResponse.data.wallet) {
           const backendWallet = backendResponse.data.wallet;
@@ -161,7 +163,7 @@ export async function POST(request: NextRequest) {
             updated_at: backendWallet.updated_at,
           } as WalletResponse;
         }
-        
+
         logger.info('Backend customer signin successful', {
           customerId: customer.id,
           email: customer.email,
@@ -175,7 +177,9 @@ export async function POST(request: NextRequest) {
         );
       }
     } catch (backendError) {
-      logger.error('Backend customer signin failed', { error: backendError instanceof Error ? backendError.message : backendError });
+      logger.error('Backend customer signin failed', {
+        error: backendError instanceof Error ? backendError.message : backendError,
+      });
       logger.warn('Falling back to local customer creation due to backend error');
 
       // Fallback to local customer creation if backend fails
@@ -268,7 +272,9 @@ export async function POST(request: NextRequest) {
         : undefined,
     });
   } catch (error) {
-    logger.error('Customer signin failed', { error: error instanceof Error ? error.message : error });
+    logger.error('Customer signin failed', {
+      error: error instanceof Error ? error.message : error,
+    });
 
     const message = error instanceof Error ? error.message : 'Failed to sign in as customer';
     return NextResponse.json({ error: message }, { status: 500 });

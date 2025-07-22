@@ -837,7 +837,13 @@ function PaymentMethodsStep({
   );
 }
 
-function PayoutSetupStep({ form, wallets }: { form: ReturnType<typeof useForm<ProductFormValues>>; wallets: WalletResponse[] }) {
+function PayoutSetupStep({
+  form,
+  wallets,
+}: {
+  form: ReturnType<typeof useForm<ProductFormValues>>;
+  wallets: WalletResponse[];
+}) {
   const [selectedWalletId, setSelectedWalletId] = useState<string>('');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [availableWallets, setAvailableWallets] = useState<WalletResponse[]>(wallets);

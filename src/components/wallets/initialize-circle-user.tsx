@@ -127,19 +127,21 @@ export function InitializeCircleUser({
       } catch (error: unknown) {
         setIsInitialized(false);
         status = { isInitialized: false, isPinEnabled: false };
-        
+
         // Type guard for API error responses
         interface APIError extends Error {
           status?: number;
         }
-        
+
         const apiError = error as APIError;
         if (apiError?.status !== 404) {
           setErrorMessage('Failed to check user status. ' + (apiError.message || ''));
         }
       }
     } catch (error) {
-      clientLogger.error('Error checking initialization', { error: error instanceof Error ? error.message : error });
+      clientLogger.error('Error checking initialization', {
+        error: error instanceof Error ? error.message : error,
+      });
       setErrorMessage(
         error instanceof Error
           ? error.message
@@ -241,7 +243,9 @@ export function InitializeCircleUser({
         throw new Error('Invalid response from user initialization');
       }
     } catch (error) {
-      clientLogger.error('Error initializing user', { error: error instanceof Error ? error.message : error });
+      clientLogger.error('Error initializing user', {
+        error: error instanceof Error ? error.message : error,
+      });
       setErrorMessage(
         error instanceof Error
           ? error.message

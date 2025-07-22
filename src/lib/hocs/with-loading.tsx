@@ -27,24 +27,24 @@ export interface WithLoadingOptions {
 
 /**
  * Higher-Order Component that adds loading state management to a component
- * 
+ *
  * @example
  * // Basic usage
  * export default withLoading(MyComponent);
- * 
+ *
  * // With custom options
  * export default withLoading(MyComponent, {
  *   showGlobalProgress: true,
  *   delay: 200,
  *   loadingMessage: 'Loading data...'
  * });
- * 
+ *
  * // Custom loading component
  * export default withLoading(MyComponent, {
  *   LoadingComponent: CustomSkeleton,
  *   fullScreen: true
  * });
- * 
+ *
  * // Inside the component
  * function MyComponent({ setLoading, loadingState }: Props & WithLoadingProps) {
  *   const fetchData = async () => {
@@ -55,7 +55,7 @@ export interface WithLoadingOptions {
  *       setLoading(false);
  *     }
  *   };
- * 
+ *
  *   // Or use loadingState.execute
  *   const handleSubmit = () => {
  *     loadingState.execute(api.submitData());
@@ -114,7 +114,7 @@ export function withLoading<P extends object>(
         if (showLoading && startTime && minDuration > 0) {
           const elapsed = Date.now() - startTime;
           const remaining = minDuration - elapsed;
-          
+
           if (remaining > 0) {
             timeoutId = setTimeout(() => {
               setShowLoading(false);
@@ -160,9 +160,7 @@ export function withLoading<P extends object>(
       return (
         <div className="flex flex-col items-center justify-center min-h-[400px] p-8">
           <div className="text-center max-w-md">
-            <h3 className="text-lg font-semibold text-destructive mb-2">
-              Error Loading Data
-            </h3>
+            <h3 className="text-lg font-semibold text-destructive mb-2">Error Loading Data</h3>
             <p className="text-muted-foreground">
               {String(loadingState.error) || 'An unexpected error occurred'}
             </p>
@@ -185,7 +183,12 @@ export function withLoading<P extends object>(
         return (
           <div className="relative">
             <div className="opacity-50 pointer-events-none">
-              <Component {...props} isLoading={true} setLoading={setLocalLoading} loadingState={loadingState} />
+              <Component
+                {...props}
+                isLoading={true}
+                setLoading={setLocalLoading}
+                loadingState={loadingState}
+              />
             </div>
             <div className="absolute inset-0 flex items-center justify-center bg-background/50">
               <LoadingComponent message={loadingMessage} />
@@ -203,8 +206,8 @@ export function withLoading<P extends object>(
 
     // Render component with loading props
     return (
-      <Component 
-        {...props} 
+      <Component
+        {...props}
         isLoading={isLoading}
         setLoading={setLocalLoading}
         loadingState={loadingState}
@@ -232,11 +235,12 @@ export const withTransparentLoading = <P extends object>(
 export const withDelayedLoading = <P extends object>(
   Component: ComponentType<P & WithLoadingProps>,
   options?: Omit<WithLoadingOptions, 'delay' | 'minDuration'>
-) => withLoading(Component, { 
-  ...options, 
-  delay: 200, // Don't show loading for quick operations
-  minDuration: 500, // Show loading for at least 500ms to prevent flashing
-});
+) =>
+  withLoading(Component, {
+    ...options,
+    delay: 200, // Don't show loading for quick operations
+    minDuration: 500, // Show loading for at least 500ms to prevent flashing
+  });
 
 /**
  * Component for conditional loading states
@@ -284,7 +288,7 @@ export function LoadingBoundary({
       if (showLoading && startTime && minDuration > 0) {
         const elapsed = Date.now() - startTime;
         const remaining = minDuration - elapsed;
-        
+
         if (remaining > 0) {
           timeoutId = setTimeout(() => {
             setShowLoading(false);
