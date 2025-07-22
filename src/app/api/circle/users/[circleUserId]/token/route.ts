@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAPIContextFromSession } from '@/lib/cyphera-api/server-api';
+import { getAPIContextFromSession } from '@/lib/api/server/server-api';
+import logger from '@/lib/core/logger/logger';
 
 /**
  * POST /api/circle/users/{circleUserId}/token
@@ -32,7 +33,7 @@ export async function POST(
     if (error instanceof Error && error.message.includes('session')) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
-    console.error('Error creating Circle user token:', error);
+    logger.error('Error creating Circle user token', { error });
     const message = error instanceof Error ? error.message : 'Failed to create Circle user token';
     return NextResponse.json({ error: message }, { status: 500 });
   }

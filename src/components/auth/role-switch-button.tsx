@@ -8,6 +8,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useSidebar } from '@/components/ui/sidebar';
+import { logger } from '@/lib/core/logger/logger-utils';
 
 interface RoleSwitchButtonProps {
   currentRole: 'merchant' | 'customer';
@@ -58,7 +59,7 @@ export function RoleSwitchButton({
         router.push('/customers/signin');
       }
     } catch (error) {
-      console.error('Error switching to customer:', error);
+      logger.error('Error switching to customer', error);
       toast({
         title: 'Error',
         description: 'Failed to switch to customer view. Please try again.',

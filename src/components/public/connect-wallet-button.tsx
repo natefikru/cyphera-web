@@ -7,6 +7,7 @@ import { useState, useEffect } from 'react';
 import { useToast } from '@/components/ui/use-toast';
 import { LucideIcon } from 'lucide-react';
 import { formatAddress } from '@/lib/utils/circle';
+import { logger } from '@/lib/core/logger/logger-utils';
 
 interface ClientOnlyIconProps {
   icon: LucideIcon;
@@ -108,8 +109,9 @@ export function ConnectWalletButton() {
           // This is a quick way to check if there's a pending request
           // It will fail with code -32002 if there's already a pending request
           await window.ethereum.request({ method: 'eth_accounts' });
-        } catch (error: any) {
-          if (error.code === -32002) {
+        } catch (error: unknown) {
+          const ethError = error as { code?: number };
+          if (ethError.code === -32002) {
             setHasPendingRequest(true);
             toast({
               title: 'MetaMask Request Pending',
@@ -124,11 +126,12 @@ export function ConnectWalletButton() {
 
       // Connect using the MetaMask connector
       connect({ connector: metaMaskConnector });
-    } catch (error: any) {
-      console.error('Connection error:', error);
+    } catch (error: unknown) {
+      logger.error('Connection error:', error);
 
       // Check for the specific "already pending" error
-      if (error.code === -32002 || (error.message && error.message.includes('already pending'))) {
+      const ethError = error as { code?: number; message?: string };
+      if (ethError.code === -32002 || (ethError.message && ethError.message.includes('already pending'))) {
         setHasPendingRequest(true);
         toast({
           title: 'Request Already Pending',

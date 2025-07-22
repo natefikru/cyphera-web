@@ -17,7 +17,7 @@ import {
 } from '@/types/circle';
 import { CreateUserWithPinAuthRequest } from '@/types/circle';
 import { CypheraAPI, UserRequestContext } from './api';
-
+import { logger } from '@/lib/core/logger/logger-utils';
 /**
  * CircleAPI class for handling Circle wallet-related API requests
  * Extends the base CypheraAPI class (STATELESS regarding user)
@@ -51,7 +51,7 @@ export class CircleAPI extends CypheraAPI {
       const result = await this.handleResponse<{ data: CircleUserData } | CircleUserData>(response);
       return 'data' in result ? result.data : result;
     } catch (error) {
-      console.error('Failed to create Circle user:', error);
+      logger.error('Failed to create Circle user:', error);
       throw error;
     }
   }
@@ -73,7 +73,7 @@ export class CircleAPI extends CypheraAPI {
       );
       return await this.handleResponse<CircleUserResponse>(response);
     } catch (error) {
-      console.error('Failed to get user by token:', error);
+      logger.error('Failed to get user by token:', error);
       throw error;
     }
   }
@@ -90,7 +90,7 @@ export class CircleAPI extends CypheraAPI {
       });
       return await this.handleResponse<CircleUserResponse>(response);
     } catch (error) {
-      console.error('Failed to get user by ID:', error);
+      logger.error('Failed to get user by ID:', error);
       throw error;
     }
   }
@@ -112,7 +112,7 @@ export class CircleAPI extends CypheraAPI {
       });
       return await this.handleResponse<CircleUserTokenResponse>(response);
     } catch (error) {
-      console.error('Failed to create user token:', error);
+      logger.error('Failed to create user token:', error);
       throw error;
     }
   }
@@ -139,7 +139,7 @@ export class CircleAPI extends CypheraAPI {
       );
       return await this.handleResponse<CircleUserInitResponse>(response);
     } catch (error) {
-      console.error('Failed to initialize user:', error);
+      logger.error('Failed to initialize user:', error);
       throw error;
     }
   }
@@ -166,7 +166,7 @@ export class CircleAPI extends CypheraAPI {
       );
       return await this.handleResponse<CircleChallengeResponse>(response);
     } catch (error) {
-      console.error('Failed to get challenge:', error);
+      logger.error('Failed to get challenge:', error);
       throw error;
     }
   }
@@ -192,7 +192,7 @@ export class CircleAPI extends CypheraAPI {
       });
       return await this.handleResponse<CircleCreateChallengeResponse>(response);
     } catch (error) {
-      console.error('Failed to create PIN challenge:', error);
+      logger.error('Failed to create PIN challenge:', error);
       throw error;
     }
   }
@@ -228,7 +228,7 @@ export class CircleAPI extends CypheraAPI {
       );
       return await this.handleResponse<CircleChallengeResponse>(response);
     } catch (error) {
-      console.error('Failed to create PIN restore challenge:', error);
+      logger.error('Failed to create PIN restore challenge:', error);
       throw error;
     }
   }
@@ -264,7 +264,7 @@ export class CircleAPI extends CypheraAPI {
       );
       return await this.handleResponse<CircleChallengeResponse>(response);
     } catch (error) {
-      console.error('Failed to update PIN challenge:', error);
+      logger.error('Failed to update PIN challenge:', error);
       throw error;
     }
   }
@@ -289,7 +289,7 @@ export class CircleAPI extends CypheraAPI {
       });
       return await this.handleResponse<CircleCreateWalletsResponse>(response);
     } catch (error) {
-      console.error('Failed to create wallets:', error);
+      logger.error('Failed to create wallets:', error);
       throw error;
     }
   }
@@ -328,7 +328,7 @@ export class CircleAPI extends CypheraAPI {
       });
       return await this.handleResponse<CircleWalletListResponse>(response);
     } catch (error) {
-      console.error('Failed to list Circle wallets:', error);
+      logger.error('Failed to list Circle wallets:', error);
       throw error;
     }
   }
@@ -348,7 +348,7 @@ export class CircleAPI extends CypheraAPI {
       });
       return await this.handleResponse<CircleWalletResponse>(response);
     } catch (error) {
-      console.error('Failed to get Circle wallet:', error);
+      logger.error('Failed to get Circle wallet:', error);
       throw error;
     }
   }
@@ -391,7 +391,7 @@ export class CircleAPI extends CypheraAPI {
       });
       return await this.handleResponse<CircleWalletBalanceResponse>(response);
     } catch (error) {
-      console.error('Failed to get wallet balances:', error);
+      logger.error('Failed to get wallet balances:', error);
       throw error;
     }
   }
@@ -448,7 +448,7 @@ export class CircleAPI extends CypheraAPI {
       });
       return await this.handleResponse<CircleTransactionListResponse>(response);
     } catch (error) {
-      console.error('Failed to list transactions:', error);
+      logger.error('Failed to list transactions:', error);
       throw error;
     }
   }
@@ -468,7 +468,7 @@ export class CircleAPI extends CypheraAPI {
       });
       return await this.handleResponse<{ data: { transaction: CircleTransaction } }>(response);
     } catch (error) {
-      console.error('Failed to get transaction:', error);
+      logger.error('Failed to get transaction:', error);
       throw error;
     }
   }
@@ -497,11 +497,15 @@ export class CircleAPI extends CypheraAPI {
         }
       );
       // Adjust based on actual backend response structure
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const result = await this.handleResponse<{ data: any } | any>(response);
+      type FeeEstimateResponse = {
+        low: { amount: string; amountInUSD: string };
+        medium: { amount: string; amountInUSD: string };
+        high: { amount: string; amountInUSD: string };
+      };
+      const result = await this.handleResponse<{ data: FeeEstimateResponse } | FeeEstimateResponse>(response);
       return 'data' in result ? result.data : result;
     } catch (error) {
-      console.error('Failed to estimate fee:', error);
+      logger.error('Failed to estimate fee:', error);
       throw error;
     }
   }
@@ -525,7 +529,7 @@ export class CircleAPI extends CypheraAPI {
       >(response);
       return 'data' in result ? result.data : result;
     } catch (error) {
-      console.error('Failed to validate address:', error);
+      logger.error('Failed to validate address:', error);
       throw error;
     }
   }

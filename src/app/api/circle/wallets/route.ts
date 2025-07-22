@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAPIContextFromSession } from '@/lib/cyphera-api/server-api';
+import { getAPIContextFromSession } from '@/lib/api/server/server-api';
 import { CreateWalletsRequest } from '@/types/circle';
+import logger from '@/lib/core/logger/logger';
 
 /**
  * POST /api/circle/wallets
@@ -37,7 +38,7 @@ export async function POST(request: NextRequest) {
     if (error instanceof Error && error.message.includes('session')) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
-    console.error('Error creating Circle wallets:', error);
+    logger.error('Error creating Circle wallets', { error });
     const message = error instanceof Error ? error.message : 'Failed to create Circle wallets';
     return NextResponse.json({ error: message }, { status: 500 });
   }
@@ -81,7 +82,7 @@ export async function GET(
     if (error instanceof Error && error.message.includes('session')) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
-    console.error('Error listing Circle wallets:', error);
+    logger.error('Error listing Circle wallets', { error });
     const message = error instanceof Error ? error.message : 'Failed to list Circle wallets';
     return NextResponse.json({ error: message }, { status: 500 });
   }

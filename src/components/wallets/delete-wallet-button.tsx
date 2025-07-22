@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/components/ui/use-toast';
+import { logger } from '@/lib/core/logger/logger-utils';
 
 interface DeleteWalletButtonProps {
   walletId: string;
@@ -45,7 +46,7 @@ export function DeleteWalletButton({ walletId, onDeleted }: DeleteWalletButtonPr
       setIsOpen(false);
       onDeleted?.();
     } catch (error) {
-      console.error('Error deleting wallet:', error);
+      logger.error('Error deleting wallet:', error);
       toast({
         title: 'Error',
         description: 'There was an issue deleting the wallet. Please try again.',

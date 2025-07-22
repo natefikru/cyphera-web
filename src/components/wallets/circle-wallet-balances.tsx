@@ -12,10 +12,12 @@ import { RefreshCw, AlertCircle } from 'lucide-react';
 import { WalletResponse } from '@/types/wallet';
 import { NetworkWithTokensResponse } from '@/types/network';
 import { CircleAPI } from '@/services/cyphera-api/circle';
-import { useCircleSDK } from '@/hooks/use-circle-sdk';
+import { useCircleSDK } from '@/hooks/web3';
+import { TokenResponse } from '@/types/token';
 import type { UserRequestContext } from '@/services/cyphera-api/api';
 import { formatAddress, getBlockchainFromCircleWalletId } from '@/lib/utils/circle';
 import { generateExplorerLink } from '@/lib/utils/explorers';
+import { logger } from '@/lib/core/logger/logger-utils';
 
 // Simple Progress component since we don't have the shadcn/ui one
 const Progress = ({ value = 0, className }: { value?: number; className?: string }) => (
@@ -33,6 +35,24 @@ interface CircleWalletBalancesProps {
   networks: NetworkWithTokensResponse[];
 }
 
+interface WalletBalance {
+  amount: string;
+  token: {
+    id: string;
+    symbol: string;
+    decimals: number;
+    isNative: boolean;
+    blockchain: string;
+    address?: string;
+    standard?: string;
+  } | null;
+}
+
+interface BalanceData {
+  tokens: WalletBalance[];
+  lastUpdated: Date;
+}
+
 /**
  * CircleWalletBalances
  *
@@ -40,7 +60,7 @@ interface CircleWalletBalancesProps {
  * TODO: Refactor fully for multi-network support (pass networks prop, use generateExplorerLink).
  */
 export function CircleWalletBalances({ wallet, workspaceId, networks }: CircleWalletBalancesProps) {
-  const [balanceData, setBalanceData] = useState<any>(null);
+  const [balanceData, setBalanceData] = useState<BalanceData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -94,7 +114,7 @@ export function CircleWalletBalances({ wallet, workspaceId, networks }: CircleWa
       );
 
       if (balancesResponse?.data?.balances) {
-        const sortedBalances = balancesResponse.data.balances.sort((a: any, b: any) => {
+        const sortedBalances = balancesResponse.data.balances.sort((a: WalletBalance, b: WalletBalance) => {
           const aIsUsdc = a.token?.symbol?.toLowerCase() === 'usdc';
           const bIsUsdc = b.token?.symbol?.toLowerCase() === 'usdc';
           if (aIsUsdc && !bIsUsdc) return -1;
@@ -109,7 +129,7 @@ export function CircleWalletBalances({ wallet, workspaceId, networks }: CircleWa
         setError('No balance information available');
       }
     } catch (err) {
-      console.error('Failed to fetch balances:', err);
+      logger.error('Failed to fetch balances:', err);
       setError(err instanceof Error ? err.message : 'Failed to fetch balances');
       toast({
         title: 'Error',
@@ -178,7 +198,7 @@ export function CircleWalletBalances({ wallet, workspaceId, networks }: CircleWa
   const nativeSymbol = nativeTokenInfo?.symbol || 'NATIVE';
   // Use default 18 if decimals field is missing on native token info
   // TODO: Ensure API response includes decimals for gas_token
-  const nativeDecimals = (nativeTokenInfo as any)?.decimals || 18;
+  const nativeDecimals = (nativeTokenInfo as TokenResponse & { decimals?: number })?.decimals || 18;
 
   return (
     <Card className="overflow-hidden">
@@ -256,7 +276,7 @@ export function CircleWalletBalances({ wallet, workspaceId, networks }: CircleWa
               </div>
             ) : (
               <div className="divide-y">
-                {balanceData.tokens.map((balance: any) => {
+                {balanceData.tokens.map((balance: WalletBalance) => {
                   const isNative = !balance.token;
                   const symbol = isNative ? nativeSymbol : balance.token?.symbol;
                   // Use dynamic native decimals, falling back to 18

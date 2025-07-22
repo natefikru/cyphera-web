@@ -11,26 +11,24 @@ import { Wallet, Copy, ExternalLink, TestTube } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/components/ui/use-toast';
+import { logger } from '@/lib/core/logger/logger-utils';
 
-// Safe Web3Auth user hook
-function useSafeCustomerAuth() {
-  try {
-    const { userInfo } = useWeb3AuthUser();
-    const { isConnected, web3Auth } = useWeb3Auth();
-    return { userInfo, isConnected, web3Auth };
-  } catch (error) {
-    console.warn('⚠️ Web3Auth context not available');
-    return { userInfo: null, isConnected: false, web3Auth: null };
-  }
-}
+// Safe Web3Auth user hook - removed as it violates React hooks rules
+// Instead, we'll handle the error at the component level
 
 export default function CustomerWalletPage() {
   const [web3AuthAddress, setWeb3AuthAddress] = useState<string | null>(null);
   const [isRequestingFaucet, setIsRequestingFaucet] = useState(false);
   const { toast } = useToast();
 
-  // Safe Web3Auth hooks
-  const { userInfo, isConnected, web3Auth } = useSafeCustomerAuth();
+  // Web3Auth hooks - must be called unconditionally at the top level
+  const userResult = useWeb3AuthUser();
+  const authResult = useWeb3Auth();
+  
+  // Extract values with proper error handling
+  const userInfo = userResult?.userInfo || null;
+  const isConnected = authResult?.isConnected || false;
+  const web3Auth = authResult?.web3Auth || null;
 
   // Wagmi hook for account info
   const { address: wagmiAddress } = useAccount();
@@ -46,13 +44,13 @@ export default function CustomerWalletPage() {
           })) as string[];
 
           if (accounts && Array.isArray(accounts) && accounts.length > 0) {
-            console.log('🔗 Customer wallet address from Web3Auth:', accounts[0]);
+            logger.debug('Customer wallet address from Web3Auth', { address: accounts[0] });
             setWeb3AuthAddress(accounts[0]);
           } else {
-            console.warn('⚠️ No accounts found in Web3Auth provider');
+            logger.warn('No accounts found in Web3Auth provider');
           }
         } catch (error) {
-          console.error('❌ Failed to get address from Web3Auth provider:', error);
+          logger.error('Failed to get address from Web3Auth provider', error);
         }
       }
     }
@@ -102,7 +100,7 @@ export default function CustomerWalletPage() {
         description: `Successfully requested 100 test USDC. Transaction: ${result.transaction_id?.slice(0, 10)}...`,
       });
     } catch (error) {
-      console.error('❌ Failed to request test USDC:', error);
+      logger.error('Failed to request test USDC', error);
       toast({
         title: 'Request Failed',
         description: 'Failed to request test USDC. Please try again.',

@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Settings, User, Bell, Shield, Trash2, LogOut } from 'lucide-react';
 import Link from 'next/link';
+import { logger } from '@/lib/core/logger/logger-utils';
 
 // Safe Web3Auth user hook
 function useSafeCustomerAuth() {
@@ -32,17 +33,17 @@ export default function CustomerSettingsPage() {
 
   const handleSaveProfile = () => {
     // TODO: Implement profile save functionality
-    console.log('Saving profile...');
+    logger.info('Saving profile...');
   };
 
   const handleDeleteAccount = () => {
     // TODO: Implement account deletion
-    console.log('Delete account requested...');
+    logger.info('Delete account requested...');
   };
 
   const handleLogout = () => {
     // TODO: Implement logout functionality
-    console.log('Logging out...');
+    logger.info('Logging out...');
   };
 
   if (!isClient) {
@@ -189,7 +190,7 @@ export default function CustomerSettingsPage() {
                   <div>
                     <h4 className="font-medium">Web3Auth Provider</h4>
                     <p className="text-sm text-muted-foreground">
-                      Connected via {(userInfo as any)?.typeOfLogin || 'Social Login'}
+                      Connected via {(userInfo as { typeOfLogin?: string })?.typeOfLogin || 'Social Login'}
                     </p>
                   </div>
                   <Button variant="outline" size="sm" disabled>

@@ -1,6 +1,6 @@
 import { CypheraAPI } from './api';
 import type { TokenQuoteResponse, TokenQuotePayload } from '@/types/token';
-
+import { logger } from '@/lib/core/logger/logger-utils';
 /**
  * Tokens API class for handling token-related API requests
  * Extends the base CypheraAPI class (STATELESS regarding user)
@@ -31,7 +31,7 @@ export class TokensAPI extends CypheraAPI {
 
       return data;
     } catch (error) {
-      console.error('Error getting token price:', error);
+      logger.error('Error getting token price:', error);
       throw error;
     }
   }

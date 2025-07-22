@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAPIContextFromSession } from '@/lib/cyphera-api/server-api';
-import { requireAuth } from '@/lib/auth/require-auth';
+import { getAPIContextFromSession } from '@/lib/api/server/server-api';
+import { requireAuth } from '@/lib/auth/guards/require-auth';
 import type { UpdateWalletRequest } from '@/types/wallet';
+import logger from '@/lib/core/logger/logger';
 
 interface RouteParams {
   params: Promise<{
@@ -27,7 +28,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
-    console.error('Error updating wallet:', error);
+    logger.error('Error updating wallet', { error });
     const message = error instanceof Error ? error.message : 'Failed to update wallet';
     return NextResponse.json({ error: message }, { status: 500 });
   }
@@ -48,7 +49,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
-    console.error('Error deleting wallet:', error);
+    logger.error('Error deleting wallet', { error });
     const message = error instanceof Error ? error.message : 'Failed to delete wallet';
     return NextResponse.json({ error: message }, { status: 500 });
   }

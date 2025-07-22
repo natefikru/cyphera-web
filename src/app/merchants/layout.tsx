@@ -3,7 +3,7 @@
 import { useEffect, ReactNode } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { MainSidebar } from '@/components/layout/main-sidebar';
-import { AuthProvider, useAuth } from '@/lib/auth/auth-context';
+import { AuthProvider, useAuth } from '@/contexts/auth-context';
 import { QueryProvider } from '@/lib/query/query-client';
 
 // Merchant authentication wrapper component

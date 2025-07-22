@@ -1,7 +1,7 @@
 import { CypheraAPI, UserRequestContext } from './api';
 import type { PaginatedResponse, PaginationParams } from '@/types/common';
-import type { SubscriptionEventResponse } from '@/types/subscription_event';
-/**
+import type { SubscriptionEventResponse } from '@/types/subscription-event';
+import { logger } from '@/lib/core/logger/logger-utils';/**
  * Transactions API class for handling transaction-related API requests
  * Extends the base CypheraAPI class (STATELESS regarding user)
  */
@@ -33,7 +33,7 @@ export class TransactionsAPI extends CypheraAPI {
 
       return data;
     } catch (error) {
-      console.error('Cyphera Transactions fetch failed:', error);
+      logger.error('Cyphera Transactions fetch failed:', error);
       throw error;
     }
   }
@@ -56,7 +56,7 @@ export class TransactionsAPI extends CypheraAPI {
       });
       return await this.handleResponse<SubscriptionEventResponse>(response);
     } catch (error) {
-      console.error('Cyphera Transaction fetch failed:', error);
+      logger.error('Cyphera Transaction fetch failed:', error);
       throw error;
     }
   }

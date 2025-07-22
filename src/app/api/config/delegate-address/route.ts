@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import logger from '@/lib/core/logger/logger';
 
 /**
  * GET handler for fetching the Cyphera delegate address
@@ -9,7 +10,7 @@ export async function GET() {
     const delegateAddress = process.env.CYPHERA_DELEGATE_ADDRESS;
 
     if (!delegateAddress || !delegateAddress.startsWith('0x')) {
-      console.error('CYPHERA_DELEGATE_ADDRESS is not configured or is invalid');
+      logger.error('CYPHERA_DELEGATE_ADDRESS is not configured or is invalid');
       return NextResponse.json(
         {
           success: false,
@@ -28,7 +29,7 @@ export async function GET() {
       address: delegateAddress,
     });
   } catch (error) {
-    console.error('Error retrieving delegate address:', error);
+    logger.error('Error retrieving delegate address', { error });
     return NextResponse.json(
       {
         success: false,

@@ -1,43 +1,20 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { sessionStore } from '@/lib/auth/session-store';
+import { NextResponse } from 'next/server';
+import { logger } from '@/lib/core/logger/logger';
+import { UnifiedSessionService } from '@/lib/auth/session/unified-session';
 
 /**
  * POST /api/auth/logout
- * Clears the session from memory store and removes the session cookie
+ * Clears the session cookie
  */
-export async function POST(request: NextRequest) {
+export async function POST() {
   try {
-    // Get session ID from cookie
-    const sessionCookie = request.cookies.get('cyphera-session');
-
-    if (sessionCookie?.value) {
-      // Remove session from memory store
-      const deleted = sessionStore.deleteSession(sessionCookie.value);
-
-      if (deleted) {
-        // Session was found and removed
-      } else {
-        // Session was not found (may have already expired)
-      }
-    } else {
-      // No session cookie found
-    }
-
-    // Create response and clear the session cookie
-    const response = NextResponse.json({ message: 'Logged out successfully' });
-
-    // Clear the session cookie
-    response.cookies.set('cyphera-session', '', {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 0, // Expire immediately
-      path: '/',
-    });
-
-    return response;
+    // Clear merchant session using unified service
+    await UnifiedSessionService.clearByType('merchant');
+    
+    logger.info('Merchant logout successful');
+    return NextResponse.json({ message: 'Logged out successfully' });
   } catch (error) {
-    console.error('❌ Logout failed:', error);
+    logger.error('Logout failed', { error: error instanceof Error ? error.message : error });
     return NextResponse.json({ error: 'Failed to logout' }, { status: 500 });
   }
 }

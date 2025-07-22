@@ -1,6 +1,6 @@
 import { CypheraAPI, UserRequestContext } from './api';
 import type { AccountMessageResponse, AccountOnboardingRequest } from '@/types/account';
-
+import { logger } from '@/lib/core/logger/logger-utils';
 /**
  * Accounts API class for handling account-related API requests
  * Extends the base CypheraAPI class (STATELESS regarding user)
@@ -32,7 +32,7 @@ export class AccountsAPI extends CypheraAPI {
 
       return result;
     } catch (error) {
-      console.error('❌ AccountsAPI: Account onboarding failed:', error);
+      logger.error('❌ AccountsAPI: Account onboarding failed:', error);
       throw error;
     }
   }

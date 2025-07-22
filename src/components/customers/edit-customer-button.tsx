@@ -11,13 +11,14 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Loader2 } from 'lucide-react';
 import { FormInput } from '@/components/ui/form-input';
 import { Label } from '@/components/ui/label';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import type { CustomerResponse } from '@/types/customer';
-
+import { logger } from '@/lib/core/logger/logger-utils';
 const updateCustomerSchema = z.object({
   name: z.string().min(1, 'Name is required'),
   email: z.string().email('Invalid email address'),
@@ -64,7 +65,7 @@ export function EditCustomerButton({ customer }: EditCustomerButtonProps) {
       setIsOpen(false);
       router.refresh(); // Refresh the page to show updated data
     } catch (error) {
-      console.error('Error updating customer:', error);
+      logger.error('Error updating customer:', error);
       // You would typically show an error message here
     } finally {
       setIsSubmitting(false);
@@ -119,7 +120,14 @@ export function EditCustomerButton({ customer }: EditCustomerButtonProps) {
               Cancel
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Saving...' : 'Save Changes'}
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                'Save Changes'
+              )}
             </Button>
           </div>
         </form>

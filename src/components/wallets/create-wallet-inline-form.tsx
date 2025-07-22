@@ -11,10 +11,11 @@ import {
 } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { WalletResponse } from '@/types/wallet';
-import { useCreateWallet } from '@/lib/hooks/use-merchant-data';
+import { useCreateWallet } from '@/hooks/data';
 import { useToast } from '@/components/ui/use-toast';
 import { Loader2, X } from 'lucide-react';
 import { getNetworkConfigs } from '@/lib/web3/config/networks';
+import { logger } from '@/lib/core/logger/logger-utils';
 
 interface CreateWalletInlineFormProps {
   onWalletCreated: (wallet: WalletResponse) => void;
@@ -45,7 +46,7 @@ export function CreateWalletInlineForm({
           }))
         );
       } catch (error) {
-        console.error('Failed to load networks:', error);
+        logger.error('Failed to load networks:', error);
       }
     }
     loadNetworks();

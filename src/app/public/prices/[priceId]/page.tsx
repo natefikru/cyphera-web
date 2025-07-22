@@ -8,7 +8,10 @@ import { ProductPaymentCard } from '@/components/public/product-payment-card';
 import { PublicHeader } from '@/components/public/public-header';
 import { USDCBalanceCard } from '@/components/public/usdc-balance-card';
 import { GetPublicProductByPriceIdParams, PublicProductResponse } from '@/types/product';
-import { useWeb3AuthInitialization } from '@/hooks/use-web3auth-initialization';
+import { useWeb3AuthInitialization } from '@/hooks/auth';
+import { logger } from '@/lib/core/logger/logger-utils';
+import { ProductCardSkeleton, BalanceCardSkeleton } from '@/components/ui/loading-states';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface ProductByPriceIdPageProps {
   params: Promise<GetPublicProductByPriceIdParams>;
@@ -33,7 +36,7 @@ export default function ProductByPriceIdPage({ params }: ProductByPriceIdPagePro
         const resolved = await params;
         setResolvedParams(resolved);
       } catch (error) {
-        console.error('Failed to resolve params:', error);
+        logger.error('Failed to resolve params', error);
         setError('Failed to load page parameters');
         setLoading(false);
       }
@@ -53,7 +56,7 @@ export default function ProductByPriceIdPage({ params }: ProductByPriceIdPagePro
         // Type guard to ensure resolvedParams is not null
         if (!resolvedParams) return;
 
-        console.log('🔄 Fetching product for priceId:', resolvedParams.priceId);
+        logger.debug('Fetching product for priceId:', { priceId: resolvedParams.priceId });
 
         const response = await fetch(`/api/public/prices/${resolvedParams.priceId}`);
         if (!response.ok) {
@@ -62,10 +65,10 @@ export default function ProductByPriceIdPage({ params }: ProductByPriceIdPagePro
         }
 
         const productData = await response.json();
-        console.log('✅ Product data received:', productData);
+        logger.debug('Product data received', { productData });
         setProduct(productData);
       } catch (err) {
-        console.error('❌ Failed to fetch product:', err);
+        logger.error('Failed to fetch product', err);
 
         // More detailed error handling
         if (err instanceof Error) {
@@ -83,15 +86,41 @@ export default function ProductByPriceIdPage({ params }: ProductByPriceIdPagePro
 
   // Force re-render when authentication state changes
   useEffect(() => {
-    console.log('🔄 Authentication state changed:', { isAuthenticated, isConnected });
+    logger.debug('Authentication state changed', { isAuthenticated, isConnected });
   }, [isAuthenticated, isConnected]);
 
   // Show loading state for product data OR Web3Auth initialization
   if (loading || isInitializing) {
     return (
-      <div className="flex-1 container mx-auto p-8 space-y-8">
-        <div className="flex items-center justify-center py-12">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
+      <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900">
+        <PublicHeader />
+        
+        <div className="container mx-auto p-8 space-y-8">
+          <div className="max-w-4xl mx-auto">
+            {/* Product Header Skeleton */}
+            <div className="text-center mb-8">
+              <Skeleton className="h-12 w-96 mx-auto mb-4" />
+              <Skeleton className="h-6 w-full max-w-2xl mx-auto mb-2" />
+              <Skeleton className="h-6 w-3/4 max-w-2xl mx-auto mb-6" />
+              
+              {/* Product Image Skeleton */}
+              <Skeleton className="w-full max-w-2xl mx-auto h-64 rounded-lg mb-8" />
+            </div>
+            
+            {/* Payment Card Skeleton */}
+            <div className="text-center space-y-6">
+              <div className="max-w-md mx-auto">
+                <ProductCardSkeleton />
+              </div>
+              
+              {/* Balance Card Skeleton - Only show when we expect authentication */}
+              {!loading && isInitializing && (
+                <div className="max-w-md mx-auto">
+                  <BalanceCardSkeleton />
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     );

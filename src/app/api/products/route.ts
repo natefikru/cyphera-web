@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAPIContextFromSession } from '@/lib/cyphera-api/server-api';
-import { requireAuth } from '@/lib/auth/require-auth';
+import { getAPIContextFromSession } from '@/lib/api/server/server-api';
+import { requireAuth } from '@/lib/auth/guards/require-auth';
 import type { CreateProductRequest } from '@/types/product';
+import { logger } from '@/lib/core/logger/logger';
+import { createCachedResponse, CACHE_CONFIGS, checkETag, notModifiedResponse } from '@/lib/cache/cache-headers';
+import { withCache, generateCacheKey, CACHE_DURATIONS } from '@/lib/cache/api-cache';
 
 /**
  * GET /api/products
@@ -18,18 +21,36 @@ export async function GET(request: NextRequest) {
 
     const { api, userContext } = await getAPIContextFromSession(request);
 
-    // Pass context and pagination params to API call
-    const productsResponse = await api.products.getProducts(userContext, {
-      page: page ? Number(page) : undefined,
-      limit: limit ? Number(limit) : undefined,
+    // Generate cache key based on user and pagination
+    const cacheKey = generateCacheKey(`products:${userContext.account_id}`, {
+      page: page || 'default',
+      limit: limit || 'default',
     });
 
-    return NextResponse.json(productsResponse);
+    // Use server-side caching
+    const productsResponse = await withCache(
+      cacheKey,
+      async () => {
+        return await api.products.getProducts(userContext, {
+          page: page ? Number(page) : undefined,
+          limit: limit ? Number(limit) : undefined,
+        });
+      },
+      CACHE_DURATIONS.PRODUCTS
+    );
+
+    // Check ETag for client-side caching
+    if (checkETag(request, productsResponse)) {
+      return notModifiedResponse();
+    }
+
+    // Return cached response with appropriate headers
+    return createCachedResponse(productsResponse, CACHE_CONFIGS.SHARED_DATA);
   } catch (error) {
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
-    console.error('Error getting products:', error);
+    logger.error('Error getting products', { error: error instanceof Error ? error.message : error });
     const message = error instanceof Error ? error.message : 'Failed to get products';
     return NextResponse.json({ error: message }, { status: 500 });
   }
@@ -53,12 +74,15 @@ export async function POST(request: NextRequest) {
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
-    console.error('Error creating product:', error);
+    logger.error('Error creating product', { error: error instanceof Error ? error.message : error });
     const message = error instanceof Error ? error.message : 'Failed to create product';
     // Check if it might be a validation error (e.g., 400, 422) vs server error (500)
     // This requires the API to return appropriate status codes
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const status = (error as any)?.status === 400 || (error as any)?.status === 422 ? 400 : 500;
+    interface APIError extends Error {
+      status?: number;
+    }
+    const apiError = error as APIError;
+    const status = apiError?.status === 400 || apiError?.status === 422 ? 400 : 500;
     return NextResponse.json({ error: message }, { status });
   }
 }

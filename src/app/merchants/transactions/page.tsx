@@ -2,11 +2,12 @@
 
 import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
-import { SubscriptionEventType } from '@/types/subscription_event';
+import { SubscriptionEventType } from '@/types/subscription-event';
 import { generateExplorerLink } from '@/lib/utils/explorers';
 import { useSearchParams } from 'next/navigation';
-import { useTransactions, useNetworks } from '@/lib/hooks/use-merchant-data';
+import { useTransactions, useNetworks } from '@/hooks/data';
 import { Suspense } from 'react';
+import { TableSkeleton } from '@/components/ui/loading-states';
 import dynamic from 'next/dynamic';
 
 // Dynamically import lucide-react icons
@@ -189,7 +190,9 @@ export default function TransactionsPage() {
             <div className="h-10 w-16 bg-muted animate-pulse rounded-md" />
           </div>
         </div>
-        <div className="h-64 bg-muted animate-pulse rounded-md" />
+        <div className="rounded-md border">
+          <TableSkeleton rows={5} columns={7} />
+        </div>
       </div>
     );
   }

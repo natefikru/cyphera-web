@@ -20,6 +20,9 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import type { TransactionResponse } from '@/types/transaction';
+import { TableSkeleton } from '@/components/ui/loading-states';
+import { ErrorState } from '@/components/ui/error-state';
+import { EmptyState } from '@/components/ui/empty-state';
 
 /**
  * TransactionList component
@@ -74,19 +77,40 @@ export function TransactionList() {
   };
 
   if (isLoading) {
-    return <div>Loading...</div>;
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center gap-4">
+          <div className="flex-1">
+            <Input placeholder="Search transactions..." className="max-w-sm" disabled />
+          </div>
+          <Button variant="outline" disabled>Filter</Button>
+        </div>
+        <TableSkeleton rows={5} columns={8} />
+      </div>
+    );
   }
 
   if (error) {
-    return <div>Error: {error}</div>;
+    return (
+      <ErrorState
+        title="Failed to load transactions"
+        message={error}
+        onRetry={() => {
+          setIsLoading(true);
+          setError(null);
+          window.location.reload();
+        }}
+      />
+    );
   }
 
   if (transactions.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-12 border rounded-lg bg-white dark:bg-neutral-900">
-        <Receipt className="h-12 w-12 text-muted-foreground mb-4" />
-        <p className="text-muted-foreground text-center">No transactions found.</p>
-      </div>
+      <EmptyState
+        icon={Receipt}
+        title="No transactions found"
+        description="Your transactions will appear here once customers start making payments."
+      />
     );
   }
 

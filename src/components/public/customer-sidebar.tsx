@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { Sidebar, SidebarBody, SidebarLink } from '@/components/ui/sidebar';
 import Image from 'next/image';
 import { useWeb3AuthDisconnect, useWeb3AuthUser, useWeb3Auth } from '@web3auth/modal/react';
-
+import { logger } from '@/lib/core/logger/logger-utils';
 // Logout flag to prevent auto-connect after logout
 function setCustomerLogoutFlag() {
   if (typeof window !== 'undefined') {
@@ -37,7 +37,7 @@ export function CustomerSidebar() {
 
   const handleLogout = async () => {
     try {
-      console.log('🔄 Starting customer logout process...');
+      logger.log('🔄 Starting customer logout process...');
       setCustomerLogoutFlag();
 
       // 1. Call logout endpoint to clear server-side session
@@ -45,14 +45,14 @@ export function CustomerSidebar() {
         method: 'POST',
         credentials: 'include',
       });
-      console.log('✅ Server session cleared');
+      logger.log('✅ Server session cleared');
 
       // 2. Disconnect from Web3Auth
       try {
         await disconnect();
-        console.log('✅ Web3Auth disconnected');
+        logger.log('✅ Web3Auth disconnected');
       } catch (web3AuthError) {
-        console.warn('⚠️ Web3Auth disconnect failed (may already be disconnected):', web3AuthError);
+        logger.warn('⚠️ Web3Auth disconnect failed (may already be disconnected):', { error: web3AuthError });
       }
 
       // 3. Clear any relevant local storage items
@@ -69,7 +69,7 @@ export function CustomerSidebar() {
             localStorage.removeItem(key);
             sessionStorage.removeItem(key);
           } catch (storageError) {
-            console.warn(`⚠️ Could not clear ${key}:`, storageError);
+            logger.warn(`⚠️ Could not clear ${key}:`, { error: storageError });
           }
         });
 
@@ -78,7 +78,7 @@ export function CustomerSidebar() {
           'cyphera-customer-session=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
         document.cookie = 'cyphera-session=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
 
-        console.log('✅ Local storage and cookies cleared');
+        logger.log('✅ Local storage and cookies cleared');
       }
 
       // 4. Force a small delay to ensure cleanup completes
@@ -87,9 +87,9 @@ export function CustomerSidebar() {
       // 5. Redirect to lightweight customer signin page
       window.location.href = '/customers/signin';
 
-      console.log('✅ Customer logged out successfully');
+      logger.log('✅ Customer logged out successfully');
     } catch (error) {
-      console.error('❌ Customer logout failed:', error);
+      logger.error('❌ Customer logout failed:', { error });
       // Even if logout fails, redirect to lightweight customer signin to clear the UI state
       window.location.href = '/customers/signin';
     }

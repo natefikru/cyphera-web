@@ -2,7 +2,7 @@ import { DelegationStruct as MetaMaskDelegationStruct } from '@metamask/delegati
 import { type SubscribeRequest, type SubscriptionResponse } from '@/types/subscription';
 // No UserRequestContext needed here as this uses public headers
 import { CypheraAPI } from './api';
-
+import { logger } from '@/lib/core/logger/logger-utils';
 /**
  * Products API class for handling product-related API requests
  * Extends the base CypheraAPI class
@@ -16,7 +16,7 @@ export class SubscribeAPI extends CypheraAPI {
    * Custom serializer for JSON.stringify that handles BigInt conversion
    * Converts BigInt values to strings with format "BigInt(value)"
    */
-  private replaceBigInt(key: string, value: any): any {
+  private replaceBigInt(key: string, value: unknown): string | unknown {
     if (typeof value === 'bigint') {
       return value.toString();
     }
@@ -73,7 +73,7 @@ export class SubscribeAPI extends CypheraAPI {
       };
     } catch (error) {
       // Log the error and return a structured failure response
-      console.error(`Subscription submission failed for price ${priceId}:`, error);
+      logger.error(`Subscription submission failed for price ${priceId}:`, error);
       return {
         success: false,
         message: error instanceof Error ? error.message : 'Failed to subscribe to price',

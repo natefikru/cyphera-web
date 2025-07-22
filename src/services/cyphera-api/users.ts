@@ -1,6 +1,6 @@
 import { CypheraAPI, UserRequestContext } from './api';
 import type { UserResponse } from '@/types/user';
-
+import { logger } from '@/lib/core/logger/logger-utils';
 /**
  * Users API class for handling user-related API requests
  * Extends the base CypheraAPI class (STATELESS regarding user)
@@ -24,7 +24,7 @@ export class UsersAPI extends CypheraAPI {
       });
       return await this.handleResponse<UserResponse>(response);
     } catch (error) {
-      console.error('User info fetch by Supabase ID failed:', error);
+      logger.error('User info fetch by Supabase ID failed:', error);
       throw error;
     }
   }

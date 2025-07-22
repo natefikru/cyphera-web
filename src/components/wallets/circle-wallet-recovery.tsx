@@ -13,11 +13,12 @@ import {
 } from '@/components/ui/dialog';
 import { Loader2, AlertTriangle, KeyRound } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
-import { useCircleSDK } from '@/hooks/use-circle-sdk';
+import { useCircleSDK } from '@/hooks/web3';
 import { v4 as uuidv4 } from 'uuid';
 import { CircleAPI } from '@/services/cyphera-api/circle';
 import { WalletResponse } from '@/types/wallet';
 import type { UserRequestContext } from '@/services/cyphera-api/api';
+import { logger } from '@/lib/core/logger/logger-utils';
 
 interface CircleWalletRecoveryProps {
   wallet: WalletResponse;
@@ -95,7 +96,7 @@ export function CircleWalletRecovery({
       await new Promise<void>((resolve, reject) => {
         client.execute(challengeId, (error) => {
           if (error) {
-            console.error('PIN recovery failed:', error);
+            logger.error('PIN recovery failed:', error);
             reject(error);
           } else {
             // Challenge completed successfully
@@ -113,7 +114,7 @@ export function CircleWalletRecovery({
       setOpen(false);
       onRecoveryComplete?.();
     } catch (error) {
-      console.error('PIN recovery failed:', error);
+      logger.error('PIN recovery failed:', error);
       toast({
         title: 'Recovery Failed',
         description:

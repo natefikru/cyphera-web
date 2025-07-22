@@ -1,6 +1,6 @@
 import { http } from 'viem';
 import { createBundlerClient, createPaymasterClient } from 'viem/account-abstraction';
-import { getNetworkConfigByChainId, isPimlicoSupportedForChain } from '@/lib/web3/config/networks';
+import { isPimlicoSupportedForChain } from '@/lib/web3/config/networks';
 import { getNetworkConfig, getPimlicoUrls } from '@/lib/web3/dynamic-networks';
 
 /**

@@ -4,8 +4,9 @@ import { useState, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { CustomerSidebar } from '@/components/public/customer-sidebar';
 import { CustomerHeader } from '@/components/public/customer-header';
-import { AuthProvider } from '@/lib/auth/auth-context';
+import { AuthProvider } from '@/contexts/auth-context';
 import { QueryProvider } from '@/lib/query/query-client';
+import { logger } from '@/lib/core/logger/logger-utils';
 
 // Customer authentication wrapper component
 function CustomerAuthWrapper({ children }: { children: React.ReactNode }) {
@@ -53,12 +54,12 @@ function CustomerAuthWrapper({ children }: { children: React.ReactNode }) {
           const hasValidSession = !!data.customer;
           setIsAuthenticated(hasValidSession);
         } else {
-          console.log('❌ No valid customer session, redirecting to signin');
+          logger.info('No valid customer session, redirecting to signin');
           setIsAuthenticated(false);
           router.push('/customers/signin');
         }
       } catch (error) {
-        console.error('❌ Auth check failed:', error);
+        logger.error('Auth check failed', error);
         setIsAuthenticated(false);
         router.push('/customers/signin');
       } finally {

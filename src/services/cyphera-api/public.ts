@@ -2,6 +2,7 @@ import type { PublicProductResponse, PriceResponse } from '@/types/product';
 import { CypheraAPI } from './api';
 import type { AccountAccessResponse, AccountRequest } from '@/types/account';
 import type { CustomerSignInRequest, CustomerSignInResponse } from '@/types/customer';
+import { clientLogger } from '@/lib/core/logger/logger-client';
 
 /**
  * Public API class for handling public API requests
@@ -23,7 +24,7 @@ export class PublicAPI extends CypheraAPI {
       });
       return await this.handleResponse<PriceResponse>(response);
     } catch (error) {
-      console.error('Public price fetch failed:', error);
+      clientLogger.error('Public price fetch failed', { error: error instanceof Error ? error.message : error });
       throw error;
     }
   }
@@ -44,7 +45,7 @@ export class PublicAPI extends CypheraAPI {
       const data = await this.handleResponse<PublicProductResponse>(response);
       return data;
     } catch (error) {
-      console.error('Public product fetch failed:', error);
+      clientLogger.error('Public product fetch failed', { error: error instanceof Error ? error.message : error });
       throw error;
     }
   }
@@ -60,7 +61,7 @@ export class PublicAPI extends CypheraAPI {
     try {
       // Log wallet data being sent to backend if present
       if (accountData.wallet_data) {
-        console.log('🚀 Sending Web3Auth wallet data to backend:', {
+        clientLogger.info('Sending Web3Auth wallet data to backend', {
           wallet_type: accountData.wallet_data.wallet_type,
           wallet_address: accountData.wallet_data.wallet_address,
           network_type: accountData.wallet_data.network_type,
@@ -75,7 +76,7 @@ export class PublicAPI extends CypheraAPI {
       });
       return await this.handleResponse<AccountAccessResponse>(response);
     } catch (error) {
-      console.error('Account signin failed:', error);
+      clientLogger.error('Account signin failed', { error: error instanceof Error ? error.message : error });
       throw error;
     }
   }
@@ -93,7 +94,7 @@ export class PublicAPI extends CypheraAPI {
   ): Promise<CustomerSignInResponse> {
     try {
       // Log customer data being sent to backend
-      console.log('🚀 Sending customer signin data to backend:', {
+      clientLogger.debug('Sending customer signin data to backend', {
         email: customerData.email,
         name: customerData.name,
         web3auth_id: customerData.metadata.web3auth_id,
@@ -116,7 +117,7 @@ export class PublicAPI extends CypheraAPI {
 
       return await this.handleResponse<CustomerSignInResponse>(response);
     } catch (error) {
-      console.error('Customer signin failed:', error);
+      clientLogger.error('Customer signin failed', { error: error instanceof Error ? error.message : error });
       throw error;
     }
   }

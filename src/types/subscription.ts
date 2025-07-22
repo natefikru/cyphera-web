@@ -40,7 +40,7 @@ export interface SubscriptionResponse {
   initial_transaction_hash?: string;
   metadata?: {
     wallet_address?: string;
-    [key: string]: any;
+    [key: string]: unknown;
   };
   price: PriceResponse;
   product: ProductResponse;

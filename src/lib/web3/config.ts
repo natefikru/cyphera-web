@@ -6,13 +6,7 @@ import { injected } from 'wagmi/connectors';
 import type { NetworkWithTokensResponse } from '@/types/network';
 import { TokenResponse } from '@/types/token';
 import { getNetworkConfigByChainId, getNetworkConfigs } from '@/lib/web3/config/networks';
-
-// Keep this function for non-Ethereum networks
-function formatNetworkNameForRpc(name: string): string {
-  if (!name) return '';
-  return name.toLowerCase().replace(/\s+/g, '-');
-}
-
+import { logger } from '@/lib/core/logger/logger-utils';
 // Helper function to transform backend network data to Wagmi Chain format
 async function transformNetworkToWagmiChain(
   network: NetworkWithTokensResponse
@@ -42,13 +36,12 @@ async function transformNetworkToWagmiChain(
   }
 
   // Get RPC URL from centralized config
-  let rpcUrl: string;
   const networkConfig = await getNetworkConfigByChainId(network.network.chain_id);
   if (!networkConfig) {
-    console.warn(`Failed to get network config for chain ${network.network.chain_id}`);
+    logger.warn(`Failed to get network config for chain ${network.network.chain_id}`);
     return null;
   }
-  rpcUrl = networkConfig.rpcUrl;
+  const rpcUrl = networkConfig.rpcUrl;
 
   const chainResult = {
     id: network.network.chain_id,
@@ -106,9 +99,9 @@ export async function createWagmiConfigFromNetworks(
         transports[chain.id] = http(networkConfig.rpcUrl);
       }
     } catch (error) {
-      console.warn(
+      logger.warn(
         `[createWagmiConfigFromNetworks] Failed to get RPC URL for chain ${chain.name}, transport not created:`,
-        error
+        { error }
       );
     }
   }
@@ -164,7 +157,7 @@ export async function createDefaultWagmiConfig() {
   try {
     return createFallbackWagmiConfig();
   } catch (error) {
-    console.error('Failed to create Wagmi config:', error);
+    logger.error('Failed to create Wagmi config:', error);
     throw new Error(
       'Unable to initialize Web3 configuration. Please check your environment setup.'
     );

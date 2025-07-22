@@ -11,7 +11,7 @@ import { AlertCircle, Send, Wallet, CheckCircle2, Loader2 } from 'lucide-react';
 import { useAccount, useBalance, useSendTransaction, useWaitForTransactionReceipt } from 'wagmi';
 import { useWeb3AuthUser } from '@web3auth/modal/react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-
+import { logger } from '@/lib/core/logger/logger-utils';
 export function CustomerSmartAccountActions() {
   const { address, isConnected } = useAccount();
   const { userInfo } = useWeb3AuthUser();
@@ -43,7 +43,7 @@ export function CustomerSmartAccountActions() {
         value: parseEther(amount),
       });
     } catch (error) {
-      console.error('Transaction failed:', error);
+      logger.error('Transaction failed:', error);
     }
   };
 

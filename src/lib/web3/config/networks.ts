@@ -8,9 +8,9 @@
 import {
   getAllNetworkConfigs,
   getNetworkConfig,
-  getPimlicoUrls,
   type DynamicNetworkConfig,
 } from '@/lib/web3/dynamic-networks';
+import { logger } from '@/lib/core/logger/logger-utils';
 
 // Re-export the main interface for backward compatibility
 export type NetworkConfig = DynamicNetworkConfig;
@@ -57,10 +57,12 @@ export function isPimlicoSupportedForChain(chainId: number): boolean {
   // Import the function from dynamic-networks
   // Note: This is a sync function that needs to access potentially async data
   // It will use cached data if available, otherwise fall back to hardcoded list
+  // This is a temporary solution - the function should be made async
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { isPimlicoSupported } = require('@/lib/web3/dynamic-networks');
   const result = isPimlicoSupported(chainId);
   
-  console.log('🔍 [isPimlicoSupportedForChain] Checking chain support:', {
+  logger.log('🔍 [isPimlicoSupportedForChain] Checking chain support:', {
     chainId,
     supported: result,
   });

@@ -11,11 +11,12 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Loader2, AlertCircle } from 'lucide-react';
-import { useCircleSDK } from '@/hooks/use-circle-sdk';
+import { useCircleSDK } from '@/hooks/web3';
 import { useToast } from '@/components/ui/use-toast';
 import { v4 as uuidv4 } from 'uuid';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { CircleUserData } from '@/types/circle';
+import { logger } from '@/lib/core/logger/logger-utils';
 
 interface SetupPinDialogProps {
   /**
@@ -161,7 +162,7 @@ export function SetupPinDialog({
 
       setChallengeId(newChallengeId);
     } catch (error) {
-      console.error('Error creating PIN challenge:', error);
+      logger.error('Error creating PIN challenge:', error);
       const errorMsg =
         error instanceof Error ? error.message : 'There was an error initiating PIN setup';
       setError(errorMsg);
@@ -194,7 +195,7 @@ export function SetupPinDialog({
       await new Promise<void>((resolve, reject) => {
         client.execute(challengeId, (error) => {
           if (error) {
-            console.error('PIN setup failed:', error);
+            logger.error('PIN setup failed:', error);
             // Handle specific error codes
             if (error.code === 155703) {
               reject(new Error('PINs do not match. Please try again with matching PINs.'));
@@ -220,7 +221,7 @@ export function SetupPinDialog({
       // Close the dialog
       onOpenChange(false);
     } catch (error) {
-      console.error('Error executing challenge:', error);
+      logger.error('Error executing challenge:', error);
       let errorMsg: string;
 
       // Handle specific error cases

@@ -18,7 +18,8 @@ import Link from 'next/link';
 import { useWeb3AuthConnect, useWeb3AuthUser, useWeb3Auth } from '@web3auth/modal/react';
 import { useAccount } from 'wagmi';
 import { CustomerSignInRequest } from '@/types/customer';
-import { useAuth } from '@/lib/auth/auth-context';
+import { useAuth } from '@/contexts/auth-context';
+import { logger } from '@/lib/core/logger/logger-utils';
 
 // Status steps for better system visibility
 const SIGNIN_STEPS = [
@@ -70,7 +71,7 @@ export default function CustomerSignInPage() {
 
   // Debug logging
   const addDebugInfo = useCallback((info: string) => {
-    console.log(`[CustomerSignin] ${info}`);
+    logger.debug(`[CustomerSignin] ${info}`);
     setDebugInfo((prev) => prev + '\n' + info);
   }, []);
 
@@ -115,7 +116,7 @@ export default function CustomerSignInPage() {
 
   // Auto-signin when Web3Auth is connected and we have user data
   const handleAutoSignIn = useCallback(
-    async (providedUserInfo?: any) => {
+    async (providedUserInfo?: typeof userInfo) => {
       try {
         setCurrentStep('authenticate');
 
@@ -166,14 +167,14 @@ export default function CustomerSignInPage() {
           email: userEmail,
           name: currentUserInfo.name || currentUserInfo.email || 'Customer Account',
           metadata: {
-            web3auth_id: currentUserInfo.verifierId || userEmail,
-            verifier: currentUserInfo.verifier || 'unknown',
-            verifier_id: currentUserInfo.verifierId || userEmail,
+            web3auth_id: (currentUserInfo as any).verifierId || userEmail,
+            verifier: (currentUserInfo as any).verifier || 'unknown',
+            verifier_id: (currentUserInfo as any).verifierId || userEmail,
             email: userEmail,
             name: currentUserInfo.name,
             profileImage: currentUserInfo.profileImage,
             raw_userInfo: currentUserInfo,
-            ownerWeb3AuthId: currentUserInfo.verifierId || userEmail,
+            ownerWeb3AuthId: (currentUserInfo as any).verifierId || userEmail,
           },
           wallet_data: {
             wallet_address: walletAddress,
@@ -186,8 +187,8 @@ export default function CustomerSignInPage() {
               is_smart_account: true,
               smart_account_type: 'web3auth_smart_account',
               user_email: userEmail,
-              web3auth_verifier: currentUserInfo.verifier || 'unknown',
-              web3auth_verifier_id: currentUserInfo.verifierId || userEmail,
+              web3auth_verifier: (currentUserInfo as any).verifier || 'unknown',
+              web3auth_verifier_id: (currentUserInfo as any).verifierId || userEmail,
             },
           },
         };
@@ -228,7 +229,7 @@ export default function CustomerSignInPage() {
       } catch (error) {
         const errorMessage =
           error instanceof Error ? error.message : 'Authentication failed. Please try again.';
-        console.error('[CustomerSignin] Signin Error:', error);
+        logger.error('[CustomerSignin] Signin Error', error);
         setError(errorMessage);
         addDebugInfo(`Signin Error: ${errorMessage}`);
         setIsProcessing(false);
@@ -332,7 +333,7 @@ export default function CustomerSignInPage() {
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : 'An unexpected error occurred. Please try again.';
-      console.error('[CustomerSignin] Connection Error:', error);
+      logger.error('[CustomerSignin] Connection Error', error);
       setError(errorMessage);
       addDebugInfo(`Connection Error: ${errorMessage}`);
       setIsProcessing(false);

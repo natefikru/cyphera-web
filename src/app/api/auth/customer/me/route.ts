@@ -1,27 +1,21 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { customerSessionStore } from '@/lib/auth/customer-session-store';
+import { NextResponse } from 'next/server';
+import { logger } from '@/lib/core/logger/logger';
+import { UnifiedSessionService } from '@/lib/auth/session/unified-session';
 
 /**
  * GET /api/auth/customer/me
  * Check if the current customer has a valid session
  */
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
-    // Get session ID from cookie
-    const sessionId = request.cookies.get('cyphera-customer-session')?.value;
+    // Get customer session using unified service
+    const session = await UnifiedSessionService.getByType('customer');
 
-    if (!sessionId) {
+    if (!session) {
       return NextResponse.json({ error: 'No customer session found' }, { status: 401 });
     }
 
-    // Get session from store
-    const session = customerSessionStore.getSession(sessionId);
-
-    if (!session) {
-      return NextResponse.json({ error: 'Invalid customer session' }, { status: 401 });
-    }
-
-    // Return session data (without sensitive information)
+    // Return session data
     return NextResponse.json({
       customer: {
         customer_id: session.customer_id,
@@ -29,12 +23,13 @@ export async function GET(request: NextRequest) {
         customer_email: session.customer_email,
         wallet_address: session.wallet_address,
         wallet_id: session.wallet_id,
-        finished_onboarding: session.finished_onboarding ?? false, // Include onboarding status
+        finished_onboarding: session.finished_onboarding ?? false,
         created_at: session.created_at,
       },
+      session,
     });
   } catch (error) {
-    console.error('Error checking customer session:', error);
+    logger.error('Error checking customer session', { error: error instanceof Error ? error.message : error });
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

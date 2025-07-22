@@ -31,7 +31,7 @@ export interface CustomerSignInRequest {
     web3auth_id: string;
     verifier?: string;
     verifier_id?: string;
-    [key: string]: any;
+    [key: string]: unknown;
   };
   wallet_data?: {
     wallet_address: string;

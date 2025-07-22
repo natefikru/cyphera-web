@@ -5,6 +5,7 @@ import type {
   CreateWalletRequest,
   UpdateWalletRequest,
 } from '@/types/wallet';
+import { logger } from '@/lib/core/logger/logger-utils';
 
 /**
  * Wallets API class for handling wallet-related API requests
@@ -28,7 +29,7 @@ export class WalletsAPI extends CypheraAPI {
       const result = await this.handleResponse<WalletListResponse>(response);
       return result.data;
     } catch (error) {
-      console.error('Wallets fetch failed:', error);
+      logger.error_sync('Wallets fetch failed:', error);
       throw error;
     }
   }
@@ -48,7 +49,7 @@ export class WalletsAPI extends CypheraAPI {
       });
       return await this.handleResponse<WalletResponse>(response);
     } catch (error) {
-      console.error('Wallet fetch failed:', error);
+      logger.error_sync('Wallet fetch failed:', error);
       throw error;
     }
   }
@@ -72,7 +73,7 @@ export class WalletsAPI extends CypheraAPI {
       });
       return await this.handleResponse<WalletResponse>(response);
     } catch (error) {
-      console.error('Wallet creation failed:', error);
+      logger.error_sync('Wallet creation failed:', error);
       throw error;
     }
   }
@@ -98,7 +99,7 @@ export class WalletsAPI extends CypheraAPI {
       });
       return await this.handleResponse<WalletResponse>(response);
     } catch (error) {
-      console.error('Wallet update failed:', error);
+      logger.error_sync('Wallet update failed:', error);
       throw error;
     }
   }
@@ -118,7 +119,7 @@ export class WalletsAPI extends CypheraAPI {
       });
       await this.handleResponse<void>(response);
     } catch (error) {
-      console.error('Wallet deletion failed:', error);
+      logger.error_sync('Wallet deletion failed:', error);
       throw error;
     }
   }

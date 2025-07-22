@@ -1,7 +1,8 @@
 import { NextResponse, NextRequest } from 'next/server';
-import { getAPIContextFromSession } from '@/lib/cyphera-api/server-api';
-import { requireAuth } from '@/lib/auth/require-auth';
+import { getAPIContextFromSession } from '@/lib/api/server/server-api';
+import { requireAuth } from '@/lib/auth/guards/require-auth';
 import type { UpdateProductTokenRequest } from '@/types/product';
+import logger from '@/lib/core/logger/logger';
 
 interface RouteParams {
   params: Promise<{
@@ -31,7 +32,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
-    console.error('Error getting token:', error);
+    logger.error('Error getting token', { error });
     return NextResponse.json({ error: 'Failed to get token' }, { status: 500 });
   }
 }
@@ -60,7 +61,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
-    console.error('Error updating token:', error);
+    logger.error('Error updating token', { error });
     return NextResponse.json({ error: 'Failed to update token' }, { status: 500 });
   }
 }
@@ -82,7 +83,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
-    console.error('Error deleting token:', error);
+    logger.error('Error deleting token', { error });
     return NextResponse.json({ error: 'Failed to delete token' }, { status: 500 });
   }
 }

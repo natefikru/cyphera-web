@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { Check, Wallet, Plus, Copy } from 'lucide-react';
 import type { WalletResponse } from '@/types/wallet';
-
+import { logger } from '@/lib/core/logger/logger-utils';
 interface WalletCardSelectorProps {
   wallets: WalletResponse[];
   selectedWalletId?: string;
@@ -30,7 +30,7 @@ export function WalletCardSelector({
       await navigator.clipboard.writeText(address);
       // You could add a toast notification here
     } catch (err) {
-      console.error('Failed to copy address:', err);
+      logger.error('Failed to copy address:', err);
     }
   };
 

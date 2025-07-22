@@ -5,35 +5,40 @@ import { Button } from '@/components/ui/button';
 import { useWeb3AuthConnect } from '@web3auth/modal/react';
 import { CustomerWalletDropdown } from './customer-wallet-dropdown';
 import { useRouter } from 'next/navigation';
-import { useWeb3AuthInitialization } from '@/hooks/use-web3auth-initialization';
+import { useWeb3AuthInitialization } from '@/hooks/auth';
+import { logger } from '@/lib/core/logger/logger-utils';
 
-interface PublicHeaderProps {
-  onLoginSuccess?: (customerData: any) => void;
+interface CustomerData {
+  id: string;
+  email: string;
+  name?: string;
+  wallet_address?: string;
+  [key: string]: unknown;
 }
 
-export function PublicHeader({ onLoginSuccess }: PublicHeaderProps) {
+interface PublicHeaderProps {
+  onLoginSuccess?: (customerData: CustomerData) => void;
+}
+
+export function PublicHeader({ }: PublicHeaderProps) {
   const router = useRouter();
-  const { isInitializing, isAuthenticated, userInfo, isConnected } = useWeb3AuthInitialization();
-  const { connect } = (() => {
-    try {
-      return useWeb3AuthConnect();
-    } catch (error) {
-      console.warn('⚠️ Web3Auth connect hook not available');
-      return { connect: null };
-    }
-  })();
+  const { isInitializing, isAuthenticated } = useWeb3AuthInitialization();
+  
+  // Web3Auth connect hook - must be called unconditionally at the top level
+  const connectResult = useWeb3AuthConnect();
+  const connect = connectResult?.connect || null;
 
   const handleLoginClick = async () => {
     try {
       if (connect) {
-        console.log('🔄 Starting Web3Auth connection...');
+        logger.log('🔄 Starting Web3Auth connection...');
         await connect();
-        console.log('✅ Web3Auth connection initiated');
+        logger.log('✅ Web3Auth connection initiated');
       } else {
-        console.warn('⚠️ Web3Auth connect function not available');
+        logger.warn('⚠️ Web3Auth connect function not available');
       }
     } catch (error) {
-      console.error('❌ Web3Auth connection failed:', error);
+      logger.error('❌ Web3Auth connection failed:', error);
     }
   };
 

@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
 import { PaginationControls } from '@/components/pagination-controls';
 import { PaginatedResponse } from '@/types/common';
-import { SubscriptionEventResponse } from '@/types/subscription_event';
+import { SubscriptionEventResponse } from '@/types/subscription-event';
 
 export function TransactionsPagination({
   pageData,

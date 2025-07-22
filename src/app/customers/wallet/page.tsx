@@ -16,6 +16,7 @@ import {
   Settings,
 } from 'lucide-react';
 import Link from 'next/link';
+import { logger } from '@/lib/core/logger/logger-utils';
 
 // Safe Web3Auth user hook
 function useSafeCustomerAuth() {
@@ -47,7 +48,7 @@ export default function CustomerWalletPage() {
     try {
       await showWalletUI();
     } catch (error) {
-      console.error('Error opening wallet UI:', error);
+      logger.error('Error opening wallet UI', error);
     }
   };
 

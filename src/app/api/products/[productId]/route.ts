@@ -1,7 +1,8 @@
 import { NextResponse, NextRequest } from 'next/server';
-import { getAPIContextFromSession } from '@/lib/cyphera-api/server-api';
-import { requireAuth } from '@/lib/auth/require-auth';
+import { getAPIContextFromSession } from '@/lib/api/server/server-api';
+import { requireAuth } from '@/lib/auth/guards/require-auth';
 import type { UpdateProductRequest } from '@/types/product';
+import logger from '@/lib/core/logger/logger';
 
 interface RouteParams {
   params: Promise<{
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
-    console.error('Error getting product:', error);
+    logger.error('Error getting product', { error });
     const message = error instanceof Error ? error.message : 'Failed to get product';
     return NextResponse.json({ error: message }, { status: 500 });
   }
@@ -48,7 +49,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
-    console.error('Error updating product:', error);
+    logger.error('Error updating product', { error });
     const message = error instanceof Error ? error.message : 'Failed to update product';
     return NextResponse.json({ error: message }, { status: 500 });
   }
@@ -70,7 +71,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
-    console.error('Error deleting product:', error);
+    logger.error('Error deleting product', { error });
     const message = error instanceof Error ? error.message : 'Failed to delete product';
     return NextResponse.json({ error: message }, { status: 500 });
   }

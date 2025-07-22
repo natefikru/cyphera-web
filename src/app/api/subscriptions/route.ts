@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAPIContextFromSession } from '@/lib/cyphera-api/server-api';
-import { requireAuth } from '@/lib/auth/require-auth';
+import { getAPIContextFromSession } from '@/lib/api/server/server-api';
+import { requireAuth } from '@/lib/auth/guards/require-auth';
+import logger from '@/lib/core/logger/logger';
+import { createCachedResponse, CACHE_CONFIGS, checkETag, notModifiedResponse } from '@/lib/cache/cache-headers';
+import { withCache, generateCacheKey, CACHE_DURATIONS } from '@/lib/cache/api-cache';
 
 /**
  * GET /api/subscriptions
@@ -15,17 +18,37 @@ export async function GET(request: NextRequest) {
     const limit = searchParams.get('limit') || undefined;
 
     const { api, userContext } = await getAPIContextFromSession(request);
-    const result = await api.subscriptions.getSubscriptions(userContext, {
-      page: page ? Number(page) : undefined,
-      limit: limit ? Number(limit) : undefined,
+    
+    // Generate cache key based on user and pagination
+    const cacheKey = generateCacheKey(`subscriptions:${userContext.account_id}`, {
+      page: page || 'default',
+      limit: limit || 'default',
     });
-
-    return NextResponse.json(result);
+    
+    // Use server-side caching
+    const result = await withCache(
+      cacheKey,
+      async () => {
+        return await api.subscriptions.getSubscriptions(userContext, {
+          page: page ? Number(page) : undefined,
+          limit: limit ? Number(limit) : undefined,
+        });
+      },
+      CACHE_DURATIONS.SUBSCRIPTIONS
+    );
+    
+    // Check ETag for client-side caching
+    if (checkETag(request, result)) {
+      return notModifiedResponse();
+    }
+    
+    // Return cached response with appropriate headers
+    return createCachedResponse(result, CACHE_CONFIGS.DYNAMIC);
   } catch (error) {
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
-    console.error('Error getting subscriptions:', error);
+    logger.error('Error getting subscriptions', { error });
     const message = error instanceof Error ? error.message : 'Failed to get subscriptions';
     return NextResponse.json({ error: message }, { status: 500 });
   }

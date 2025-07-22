@@ -1,7 +1,7 @@
 import { CypheraAPI, UserRequestContext } from './api';
 import type { CreateCustomerRequest, CustomerResponse } from '@/types/customer';
 import type { PaginatedResponse } from '@/types/common';
-
+import { logger } from '@/lib/core/logger/logger-utils';
 /**
  * Pagination parameters for customer list requests
  */
@@ -39,7 +39,7 @@ export class CustomersAPI extends CypheraAPI {
       const data = await this.handleResponse<PaginatedResponse<CustomerResponse>>(response);
       return data;
     } catch (error) {
-      console.error('Customers fetch failed:', error);
+      logger.error('Customers fetch failed:', error);
       throw error;
     }
   }
@@ -63,7 +63,7 @@ export class CustomersAPI extends CypheraAPI {
       const data = await this.handleResponse<CustomerResponse>(response);
       return data;
     } catch (error) {
-      console.error('Customer fetch failed:', error);
+      logger.error('Customer fetch failed:', error);
       throw error;
     }
   }
@@ -88,7 +88,7 @@ export class CustomersAPI extends CypheraAPI {
       const data = await this.handleResponse<CustomerResponse>(response);
       return data;
     } catch (error) {
-      console.error('Customer creation failed:', error);
+      logger.error('Customer creation failed:', error);
       throw error;
     }
   }
@@ -115,7 +115,7 @@ export class CustomersAPI extends CypheraAPI {
       const data = await this.handleResponse<CustomerResponse>(response);
       return data;
     } catch (error) {
-      console.error('Customer update failed:', error);
+      logger.error('Customer update failed:', error);
       throw error;
     }
   }
@@ -135,7 +135,7 @@ export class CustomersAPI extends CypheraAPI {
       });
       await this.handleResponse<void>(response); // Use handleResponse for status check
     } catch (error) {
-      console.error('Customer deletion failed:', error);
+      logger.error('Customer deletion failed:', error);
       throw error;
     }
   }

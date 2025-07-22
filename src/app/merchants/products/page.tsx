@@ -1,13 +1,13 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { formatProductInterval, formatProductType } from '@/lib/utils/products';
+import { formatProductInterval, formatProductType } from '@/lib/features/products/products';
 import { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY, CURRENCY_SYMBOLS } from '@/lib/constants/currency';
 import { ProductTokenResponse } from '@/types/product';
 import { TokenResponse } from '@/types/token';
 import { useSearchParams } from 'next/navigation';
-import { useProductsPageData } from '@/lib/hooks/use-merchant-data';
-import { Skeleton } from '@/components/ui/skeleton';
+import { useProductsPageData } from '@/hooks/data';
+import { ProductCardSkeleton } from '@/components/ui/loading-states';
 import { Suspense } from 'react';
 import dynamic from 'next/dynamic';
 
@@ -129,7 +129,7 @@ export default function ProductsPage() {
         </div>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-64 w-full rounded-lg" />
+            <ProductCardSkeleton key={i} />
           ))}
         </div>
       </div>

@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
-import { useCreateProduct, useCreateWallet } from '@/lib/hooks/use-merchant-data';
+import { useCreateProduct, useCreateWallet } from '@/hooks/data';
 import {
   Dialog,
   DialogContent,
@@ -44,8 +44,9 @@ import { CurrencyPriceInput } from '@/components/ui/currency-price-input';
 import { NetworkTokenSelector } from '@/components/ui/network-token-selector';
 import { WalletCardSelector } from '@/components/ui/wallet-card-selector';
 import { CreateWalletInlineForm } from '@/components/wallets/create-wallet-inline-form';
-import { Package, DollarSign, CreditCard, Wallet, CheckCircle } from 'lucide-react';
+import { Package, DollarSign, CreditCard, Wallet, CheckCircle, Loader2 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
+import { logger } from '@/lib/core/logger/logger-utils';
 
 interface CreateProductMultiStepDialogProps {
   trigger: React.ReactNode;
@@ -297,7 +298,7 @@ export function CreateProductMultiStepDialog({
 
       return wallet.id;
     } catch (error) {
-      console.error('Failed to create wallet:', error);
+      logger.error('Failed to create wallet:', error);
       toast({
         title: 'Wallet Creation Error',
         description: error instanceof Error ? error.message : 'Unknown error',
@@ -355,6 +356,7 @@ export function CreateProductMultiStepDialog({
           network_id: token.network_id,
           token_id: token.token_id,
           active: token.active,
+          product_id: '', // This will be filled by the backend
         })
       );
 
@@ -381,7 +383,7 @@ export function CreateProductMultiStepDialog({
         prices: [priceToCreate],
         active: data.active,
         wallet_id: finalWalletId!,
-        product_tokens: productTokensPayload as any,
+        product_tokens: productTokensPayload,
         image_url: data.image_url || undefined,
         url: data.url || undefined,
         metadata: data.metadata || undefined,
@@ -395,7 +397,7 @@ export function CreateProductMultiStepDialog({
       setCurrentStep(0);
       setCompletedSteps([]);
     } catch (error) {
-      console.error('Failed to create product:', error);
+      logger.error('Failed to create product:', error);
       if (!(error instanceof Error && error.message.includes('Failed to create wallet'))) {
         toast({
           title: 'Error',
@@ -497,7 +499,7 @@ export function CreateProductMultiStepDialog({
 }
 
 // Step Components (simplified for now - we'll enhance these in later phases)
-function ProductBasicsStep({ form }: { form: any }) {
+function ProductBasicsStep({ form }: { form: ReturnType<typeof useForm<ProductFormValues>> }) {
   return (
     <div className="space-y-6">
       <div>
@@ -551,7 +553,7 @@ function PricingBillingStep({
   supportedCurrencies,
   networks,
 }: {
-  form: any;
+  form: ReturnType<typeof useForm<ProductFormValues>>;
   supportedCurrencies: readonly string[];
   networks: NetworkWithTokensResponse[];
 }) {
@@ -754,7 +756,7 @@ function PaymentMethodsStep({
   form,
   networks,
 }: {
-  form: any;
+  form: ReturnType<typeof useForm<ProductFormValues>>;
   networks: NetworkWithTokensResponse[];
 }) {
   // Initialize selected tokens from form state
@@ -773,7 +775,7 @@ function PaymentMethodsStep({
   >(() => {
     // Initialize from form state if available
     return formTokens
-      .map((token: any) => {
+      .map((token: { network_id: string; token_id: string; active: boolean }) => {
         const network = networks.find((n) => n.network.id === token.network_id);
         const tokenInfo = network?.tokens.find((t) => t.id === token.token_id);
         return {
@@ -785,7 +787,7 @@ function PaymentMethodsStep({
           is_gas_token: tokenInfo?.gas_token || false,
         };
       })
-      .filter((token: any) => token.network_name && token.token_symbol);
+      .filter((token) => token.network_name && token.token_symbol);
   });
 
   const handleTokensChange = (tokens: typeof selectedTokens) => {
@@ -835,7 +837,7 @@ function PaymentMethodsStep({
   );
 }
 
-function PayoutSetupStep({ form, wallets }: { form: any; wallets: WalletResponse[] }) {
+function PayoutSetupStep({ form, wallets }: { form: ReturnType<typeof useForm<ProductFormValues>>; wallets: WalletResponse[] }) {
   const [selectedWalletId, setSelectedWalletId] = useState<string>('');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [availableWallets, setAvailableWallets] = useState<WalletResponse[]>(wallets);
@@ -950,7 +952,7 @@ function ReviewCreateStep({
   onConfirmCreate,
   isCreating,
 }: {
-  form: any;
+  form: ReturnType<typeof useForm<ProductFormValues>>;
   networks: NetworkWithTokensResponse[];
   wallets: WalletResponse[];
   onConfirmCreate: () => void;
@@ -1050,7 +1052,7 @@ function ReviewCreateStep({
                       {formData.priceDetails.currency}{' '}
                       {(
                         (formData.priceDetails.unit_amount_in_pennies / 100) *
-                        formData.priceDetails.term_length
+                        (formData.priceDetails.term_length || 1)
                       ).toFixed(2)}
                     </span>
                   </div>
@@ -1145,7 +1147,7 @@ function ReviewCreateStep({
             >
               {isCreating ? (
                 <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <Loader2 className="w-4 h-4 animate-spin" />
                   Creating...
                 </div>
               ) : (

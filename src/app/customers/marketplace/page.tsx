@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useWeb3AuthUser } from '@web3auth/modal/react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,28 +16,40 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Star,
   Search,
-  Filter,
-  Zap,
   Shield,
-  Cloud,
   Music,
   Video,
   Code,
   Gamepad2,
   Book,
   Briefcase,
-  Heart,
   TrendingUp,
   Users,
-  Calendar,
   CreditCard,
-  ExternalLink,
   Wallet,
 } from 'lucide-react';
 import Link from 'next/link';
 
+// Type for marketplace service
+interface MarketplaceService {
+  id: number;
+  name: string;
+  description: string;
+  category: string;
+  price: string;
+  period: string;
+  rating: number;
+  reviews: number;
+  icon: React.ComponentType<{ className?: string }>;
+  image: string;
+  features: string[];
+  popular: boolean;
+  provider: string;
+  tags: string[];
+}
+
 // Mock data for marketplace services
-const featuredServices = [
+const featuredServices: MarketplaceService[] = [
   {
     id: 1,
     name: 'Spotify Premium',
@@ -200,7 +211,6 @@ export default function CustomerMarketplacePage() {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [sortBy, setSortBy] = useState('popular');
   const [filteredServices, setFilteredServices] = useState(allServices);
-  const { userInfo } = useWeb3AuthUser();
 
   useEffect(() => {
     setIsClient(true);
@@ -249,9 +259,8 @@ export default function CustomerMarketplacePage() {
     setFilteredServices(filtered);
   }, [searchQuery, selectedCategory, sortBy]);
 
-  const handleSubscribe = (service: any) => {
+  const handleSubscribe = (service: MarketplaceService) => {
     // In a real app, this would handle the subscription process
-    console.log('Subscribing to:', service.name);
     // For now, just show an alert
     alert(`Redirecting to subscription page for ${service.name}`);
   };

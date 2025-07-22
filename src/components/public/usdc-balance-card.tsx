@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { useWeb3Auth, useWeb3AuthUser } from '@web3auth/modal/react';
@@ -10,7 +11,7 @@ import { type Address } from 'viem';
 import { PublicProductTokenResponse } from '@/types/product';
 import { useToast } from '@/components/ui/use-toast';
 import { getUSDCAddress } from '@/lib/web3/dynamic-networks';
-
+import { logger } from '@/lib/core/logger/logger-utils';
 // Hook for Web3Auth wallet and USDC balance - following existing patterns
 function useWeb3AuthUSDCBalance(productNetwork?: PublicProductTokenResponse) {
   const [walletAddress, setWalletAddress] = useState<Address | null>(null);
@@ -61,7 +62,7 @@ function useWeb3AuthUSDCBalance(productNetwork?: PublicProductTokenResponse) {
           setWalletAddress(accounts[0] as Address);
         }
       } catch (error) {
-        console.error('❌ Failed to get Web3Auth wallet address:', error);
+        logger.error_sync('❌ Failed to get Web3Auth wallet address:', { error });
         setWalletAddress(null);
       } finally {
         setIsLoadingWallet(false);
@@ -74,7 +75,7 @@ function useWeb3AuthUSDCBalance(productNetwork?: PublicProductTokenResponse) {
   // Fetch USDC balance function
   const refetch = async () => {
     if (!walletAddress || !productNetwork || !web3Auth?.provider) {
-      console.log('❌ Missing requirements for balance fetch:', {
+      logger.log('❌ Missing requirements for balance fetch:', {
         walletAddress: !!walletAddress,
         productNetwork: !!productNetwork,
         provider: !!web3Auth?.provider,
@@ -84,19 +85,19 @@ function useWeb3AuthUSDCBalance(productNetwork?: PublicProductTokenResponse) {
 
     const chainIdString = productNetwork.network_chain_id;
     if (!chainIdString) {
-      console.log('❌ Chain ID not found for network:', productNetwork.network_name);
+      logger.log('❌ Chain ID not found for network:', productNetwork.network_name);
       return;
     }
 
     const chainId = parseInt(chainIdString, 10);
     if (isNaN(chainId)) {
-      console.log('❌ Invalid chain ID:', chainIdString);
+      logger.log('❌ Invalid chain ID:', chainIdString);
       return;
     }
 
     const usdcAddress = await getUsdcContractAddress(chainId);
     if (!usdcAddress) {
-      console.log('❌ USDC contract address not found for chain ID:', chainId);
+      logger.log('❌ USDC contract address not found for chain ID:', chainId);
       return;
     }
 
@@ -108,7 +109,7 @@ function useWeb3AuthUSDCBalance(productNetwork?: PublicProductTokenResponse) {
         method: 'eth_chainId',
       })) as string;
 
-      console.log('🔍 Current network details:', {
+      logger.log('🔍 Current network details:', {
         productNetworkName: productNetwork.network_name,
         productChainId: productNetwork.network_chain_id,
         currentChainId: currentChainId,
@@ -122,16 +123,16 @@ function useWeb3AuthUSDCBalance(productNetwork?: PublicProductTokenResponse) {
 
       // Switch network if needed
       if (currentChainIdDecimal !== chainId) {
-        console.log(`🔄 Switching from chain ${currentChainIdDecimal} to ${chainId}`);
+        logger.log(`🔄 Switching from chain ${currentChainIdDecimal} to ${chainId}`);
 
         try {
           await web3Auth.provider.request({
             method: 'wallet_switchEthereumChain',
             params: [{ chainId: `0x${chainId.toString(16)}` }],
           });
-          console.log('✅ Network switched successfully');
+          logger.log('✅ Network switched successfully');
         } catch (switchError) {
-          console.error('❌ Failed to switch network:', switchError);
+          logger.error_sync('❌ Failed to switch network:', { error: switchError });
           // Continue with current network for now
         }
       }
@@ -139,7 +140,7 @@ function useWeb3AuthUSDCBalance(productNetwork?: PublicProductTokenResponse) {
       // Create contract call data for balanceOf function
       const data = `0x70a08231000000000000000000000000${walletAddress.slice(2)}`;
 
-      console.log('📞 Making balance call:', {
+      logger.log('📞 Making balance call:', {
         to: usdcAddress,
         data: data,
         network: productNetwork.network_name,
@@ -156,7 +157,7 @@ function useWeb3AuthUSDCBalance(productNetwork?: PublicProductTokenResponse) {
         ],
       })) as string;
 
-      console.log('📞 Raw balance result:', result);
+      logger.log('📞 Raw balance result:', result);
 
       // Convert hex result to decimal and format (USDC has 6 decimals)
       const hexResult = result === '0x' || !result ? '0x0' : result;
@@ -165,19 +166,19 @@ function useWeb3AuthUSDCBalance(productNetwork?: PublicProductTokenResponse) {
         const balanceWei = BigInt(hexResult);
         const balanceFormatted = (Number(balanceWei) / 1000000).toFixed(2);
         setFormattedBalance(balanceFormatted);
-        console.log(
+        logger.log(
           '✅ USDC balance fetched successfully:',
           balanceFormatted,
           'USDC',
           'on',
           productNetwork.network_name
         );
-      } catch (conversionError) {
-        console.error('❌ Failed to convert balance result:', hexResult, conversionError);
+      } catch (_conversionError) {
+        logger.error_sync('❌ Failed to convert balance result:', { hexResult });
         setFormattedBalance('0.00');
       }
     } catch (error) {
-      console.error('❌ Failed to fetch USDC balance:', error);
+      logger.error_sync('❌ Failed to fetch USDC balance:', { error });
       setFormattedBalance('0.00');
     } finally {
       setIsLoading(false);
@@ -356,10 +357,12 @@ export function USDCBalanceCard({ productNetwork }: USDCBalanceCardProps) {
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
-          {isLoadingWallet ? (
-            <div className="flex items-center justify-center py-4">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-              <span className="ml-2 text-muted-foreground">Loading Web3Auth wallet...</span>
+          {isLoadingWallet || isLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-8 w-32" />
+              {productNetwork && (
+                <Skeleton className="h-3 w-40" />
+              )}
             </div>
           ) : !walletAddress ? (
             <div className="text-center py-4 text-muted-foreground">

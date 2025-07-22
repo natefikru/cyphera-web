@@ -8,17 +8,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
-// Safe Web3Auth user hook
-function useSafeCustomerAuth() {
-  try {
-    const { userInfo } = useWeb3AuthUser();
-    const { isConnected } = useWeb3Auth();
-    return { userInfo, isConnected };
-  } catch (error) {
-    console.warn('⚠️ Web3Auth context not available');
-    return { userInfo: null, isConnected: false };
-  }
-}
+// Safe Web3Auth user hook - removed as it violates React hooks rules
+// Instead, we'll handle the error at the component level
 
 // Mock subscription data - in real app this would come from API
 const mockSubscriptions = [
@@ -45,8 +36,13 @@ const mockSubscriptions = [
 ];
 
 export default function CustomerSubscriptionsPage() {
-  // Safe Web3Auth hooks
-  const { userInfo, isConnected } = useSafeCustomerAuth();
+  // Web3Auth hooks - must be called unconditionally at the top level
+  const userResult = useWeb3AuthUser();
+  const authResult = useWeb3Auth();
+  
+  // Extract values with proper error handling
+  const userInfo = userResult?.userInfo || null;
+  const isConnected = authResult?.isConnected || false;
 
   // Show authentication form if not connected
   if (!isConnected || !userInfo) {

@@ -2,13 +2,12 @@ import { ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { CypheraAPIClient } from '@/services/cyphera-api';
-import { sessionStore } from '@/lib/auth/session-store';
 import { cookies } from 'next/headers';
 import { WalletResponse } from '@/types/wallet';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { WalletDetailActions } from '@/components/wallets/wallet-detail-actions';
-import { requireAuth } from '@/lib/auth/require-auth';
+import { requireAuth } from '@/lib/auth/guards/require-auth';
 
 interface WalletDetailsPageProps {
   params: Promise<{
@@ -32,21 +31,35 @@ async function getWalletData(id: string): Promise<WalletResponse> {
     throw new Error('No session cookie found');
   }
 
-  const sessionId = sessionCookie.value;
-
-  // Look up session in store
-  const session = sessionStore.getSession(sessionId);
-
-  if (!session) {
-    throw new Error('Session not found or expired');
+  // Define session data type
+  interface SessionData {
+    access_token: string;
+    account_id?: string;
+    user_id?: string;
+    workspace_id?: string;
+    expires_at?: number;
+  }
+  
+  // Decode session data from cookie
+  let sessionData: SessionData;
+  try {
+    const decodedSession = Buffer.from(sessionCookie.value, 'base64').toString('utf-8');
+    sessionData = JSON.parse(decodedSession) as SessionData;
+    
+    // Check if session is expired
+    if (sessionData.expires_at && sessionData.expires_at < Date.now() / 1000) {
+      throw new Error('Session expired');
+    }
+  } catch (_error) {
+    throw new Error('Invalid session format');
   }
 
   // Create user context from session data
   const userContext = {
-    access_token: session.access_token,
-    account_id: session.account_id,
-    user_id: session.user_id,
-    workspace_id: session.workspace_id,
+    access_token: sessionData.access_token,
+    account_id: sessionData.account_id,
+    user_id: sessionData.user_id,
+    workspace_id: sessionData.workspace_id,
   };
 
   // Create API client instance

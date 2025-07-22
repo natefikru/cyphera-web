@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PublicAPI } from '@/services/cyphera-api/public';
+import logger from '@/lib/core/logger/logger';
 
 export async function GET(
   request: NextRequest,
@@ -13,7 +14,7 @@ export async function GET(
 
     return NextResponse.json(product);
   } catch (error) {
-    console.error('Failed to fetch price:', error);
+    logger.error('Failed to fetch price', { error });
     return NextResponse.json({ error: 'Failed to fetch price' }, { status: 500 });
   }
 }

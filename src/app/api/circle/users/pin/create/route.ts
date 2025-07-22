@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAPIContextFromSession } from '@/lib/cyphera-api/server-api';
+import { getAPIContextFromSession } from '@/lib/api/server/server-api';
 import { CircleRequestWithIdempotencyKeyAndToken } from '@/types/circle';
+import logger from '@/lib/core/logger/logger';
 /**
  * POST /api/circle/users/pin/create
  * Creates a PIN challenge for setting up a new PIN.
@@ -31,14 +32,14 @@ export async function POST(request: NextRequest) {
       } as CircleRequestWithIdempotencyKeyAndToken);
       return NextResponse.json(challengeResponse);
     } catch (error) {
-      console.error('Error creating PIN challenge via API service:', error);
+      logger.error('Error creating PIN challenge via API service', { error });
       throw error;
     }
   } catch (error) {
     if (error instanceof Error && error.message.includes('session')) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
-    console.error('Error processing PIN challenge request:', error);
+    logger.error('Error processing PIN challenge request', { error });
     const message = error instanceof Error ? error.message : 'Failed to create PIN challenge';
     return NextResponse.json({ error: message }, { status: 500 });
   }

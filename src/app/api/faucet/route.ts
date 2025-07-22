@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import logger from '@/lib/core/logger/logger';
 
 // Supported blockchain values (update this list based on current Circle support if needed)
 const SUPPORTED_BLOCKCHAINS = [
@@ -55,7 +56,7 @@ export async function POST(request: NextRequest) {
     // Get Circle API key from environment variables
     const apiKey = process.env.CIRCLE_API_KEY;
     if (!apiKey) {
-      console.error('CIRCLE_API_KEY is not defined in environment variables');
+      logger.error('CIRCLE_API_KEY is not defined in environment variables');
       return NextResponse.json(
         { success: false, message: 'Server configuration error' },
         { status: 500 }
@@ -106,14 +107,14 @@ export async function POST(request: NextRequest) {
             errorData = JSON.parse(errorResponse);
             errorMessage = errorData.message || errorMessage;
           } catch (error) {
-            console.error('Error parsing error response:', error);
+            logger.error('Error parsing error response', { error });
           }
         }
       } catch (error) {
-        console.error('Error reading error response:', error);
+        logger.error('Error reading error response', { error });
       }
 
-      console.error(`Circle API error (${response.status}):`, errorMessage, errorData);
+      logger.error('Circle API error', { status: response.status, errorMessage, errorData });
 
       return NextResponse.json(
         {
@@ -125,7 +126,7 @@ export async function POST(request: NextRequest) {
       );
     }
   } catch (error) {
-    console.error('Unexpected error in faucet API:', error);
+    logger.error('Unexpected error in faucet API', { error });
     return NextResponse.json(
       {
         success: false,

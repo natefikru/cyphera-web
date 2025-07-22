@@ -36,7 +36,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { formatAddress } from '@/lib/utils/circle';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
-
+import { logger } from '@/lib/core/logger/logger-utils';
 interface CustomerWalletDropdownProps {
   className?: string;
 }
@@ -88,7 +88,7 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
     try {
       await showWalletUI({ show: true });
     } catch (error) {
-      console.error('❌ Error opening wallet UI:', error);
+      logger.error('❌ Error opening wallet UI:', { error });
       toast({
         title: 'Error',
         description: 'Failed to open wallet details. Please try again.',
@@ -147,7 +147,7 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
         router.push('/merchants/signin');
       }
     } catch (error) {
-      console.error('❌ Error switching to merchant:', error);
+      logger.error('❌ Error switching to merchant:', { error });
       toast({
         title: 'Switch Failed',
         description: 'Failed to switch to merchant mode. Please try again.',
@@ -160,7 +160,7 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
 
   const handleLogout = useCallback(async () => {
     try {
-      console.log('🔄 Starting comprehensive customer logout process...');
+      logger.log('🔄 Starting comprehensive customer logout process...');
 
       // 1. Set logout flag to prevent auto-signin
       if (typeof window !== 'undefined') {
@@ -172,11 +172,11 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
         method: 'POST',
         credentials: 'include',
       });
-      console.log('✅ Server session cleared');
+      logger.log('✅ Server session cleared');
 
       // 3. Clear React Query cache
       await queryClient.clear();
-      console.log('✅ React Query cache cleared');
+      logger.log('✅ React Query cache cleared');
 
       // 4. Clear API cache (call endpoint to clear server-side cache)
       try {
@@ -184,17 +184,17 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
           method: 'POST',
           credentials: 'include',
         });
-        console.log('✅ API cache cleared');
+        logger.log('✅ API cache cleared');
       } catch (apiCacheError) {
-        console.warn('⚠️ API cache clear failed (endpoint may not exist):', apiCacheError);
+        logger.warn('⚠️ API cache clear failed (endpoint may not exist):', { error: apiCacheError });
       }
 
       // 5. Disconnect from Web3Auth
       try {
         await disconnect();
-        console.log('✅ Web3Auth disconnected');
+        logger.log('✅ Web3Auth disconnected');
       } catch (web3AuthError) {
-        console.warn('⚠️ Web3Auth disconnect failed (may already be disconnected):', web3AuthError);
+        logger.warn('⚠️ Web3Auth disconnect failed (may already be disconnected):', { error: web3AuthError });
       }
 
       // 6. Clear local storage and session storage
@@ -213,7 +213,7 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
             localStorage.removeItem(key);
             sessionStorage.removeItem(key);
           } catch (storageError) {
-            console.warn(`⚠️ Could not clear ${key}:`, storageError);
+            logger.warn(`⚠️ Could not clear ${key}:`, { error: storageError });
           }
         });
 
@@ -222,7 +222,7 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
           'cyphera-customer-session=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
         document.cookie = 'cyphera-session=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
 
-        console.log('✅ Local storage and cookies cleared');
+        logger.log('✅ Local storage and cookies cleared');
       }
 
       // 7. Clear component state
@@ -238,18 +238,18 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
 
       // Check if we're on a public product page (e.g., /public/prices/[priceId])
       if (currentPath.startsWith('/public/prices/')) {
-        console.log('🔄 Staying on product page after logout...');
+        logger.log('🔄 Staying on product page after logout...');
         // Force reload to update the UI state
         window.location.reload();
       } else {
         // For all other pages (customer dashboard, etc), redirect to signin
-        console.log('🔄 Redirecting to signin page...');
+        logger.log('🔄 Redirecting to signin page...');
         window.location.href = '/customers/signin';
       }
 
-      console.log('✅ Customer logged out successfully');
+      logger.log('✅ Customer logged out successfully');
     } catch (error) {
-      console.error('❌ Customer logout failed:', error);
+      logger.error('❌ Customer logout failed:', { error });
       toast({
         title: 'Logout Failed',
         description: 'Please try again',
@@ -292,7 +292,7 @@ export function CustomerWalletDropdown({ className = '' }: CustomerWalletDropdow
           setWeb3AuthAddress(accounts[0]);
         }
       } catch (error) {
-        console.error('❌ Failed to get address from Web3Auth provider:', error);
+        logger.error('❌ Failed to get address from Web3Auth provider:', { error });
         setWeb3AuthAddress(null);
       } finally {
         setIsLoading(false);

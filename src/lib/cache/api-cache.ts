@@ -1,30 +1,30 @@
 // Simple in-memory cache for API responses
 // In production, this should be replaced with Redis or similar
 
-interface CacheEntry {
-  data: any;
+interface CacheEntry<T = unknown> {
+  data: T;
   timestamp: number;
   ttl: number; // Time to live in milliseconds
 }
 
 class APICache {
-  private cache = new Map<string, CacheEntry>();
+  private cache = new Map<string, CacheEntry<unknown>>();
   private maxSize = 1000; // Maximum cache entries
 
-  set(key: string, data: any, ttlMs: number = 5 * 60 * 1000): void {
+  set<T = unknown>(key: string, data: T, ttlMs: number = 5 * 60 * 1000): void {
     // Clean up if cache is getting too large
     if (this.cache.size >= this.maxSize) {
       this.cleanup();
     }
 
     this.cache.set(key, {
-      data,
+      data: data as unknown,
       timestamp: Date.now(),
       ttl: ttlMs,
     });
   }
 
-  get(key: string): any | null {
+  get<T = unknown>(key: string): T | null {
     const entry = this.cache.get(key);
 
     if (!entry) {
@@ -37,7 +37,7 @@ class APICache {
       return null;
     }
 
-    return entry.data;
+    return entry.data as T;
   }
 
   delete(key: string): void {
@@ -82,7 +82,7 @@ export const CACHE_DURATIONS = {
 };
 
 // Helper function to generate cache keys
-export function generateCacheKey(endpoint: string, params?: Record<string, any>): string {
+export function generateCacheKey(endpoint: string, params?: Record<string, unknown>): string {
   const baseKey = endpoint.replace(/^\/api\//, '').replace(/\//g, ':');
 
   if (!params || Object.keys(params).length === 0) {
@@ -106,7 +106,7 @@ export async function withCache<T>(
   // Try to get from cache first
   const cached = apiCache.get(cacheKey);
   if (cached !== null) {
-    return cached;
+    return cached as T;
   }
 
   // Fetch fresh data

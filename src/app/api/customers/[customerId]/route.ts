@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { customerSessionStore } from '@/lib/auth/customer-session-store';
+import { logger } from '@/lib/core/logger/logger';
 
 /**
  * PUT /api/customers/[customerId]
@@ -12,88 +12,103 @@ export async function PUT(
   try {
     const { customerId } = await params;
 
-    // Get session ID from cookie
-    const sessionId = request.cookies.get('cyphera-customer-session')?.value;
+    // Get session from cookie
+    const sessionCookie = request.cookies.get('cyphera-customer-session')?.value;
 
-    if (!sessionId) {
+    if (!sessionCookie) {
       return NextResponse.json({ error: 'No customer session found' }, { status: 401 });
     }
 
-    // Get session from store
-    const session = customerSessionStore.getSession(sessionId);
-
-    if (!session) {
-      return NextResponse.json({ error: 'Invalid customer session' }, { status: 401 });
+    // Define customer session data type
+    interface CustomerSessionData {
+      customer_id: string;
+      customer_email: string;
+      customer_name?: string;
+      finished_onboarding?: boolean;
+      expires_at?: number;
+      [key: string]: unknown;
+    }
+    
+    // Decode session data from cookie
+    let sessionData: CustomerSessionData;
+    try {
+      const decodedSession = Buffer.from(sessionCookie, 'base64').toString('utf-8');
+      sessionData = JSON.parse(decodedSession) as CustomerSessionData;
+      
+      // Check if session is expired
+      if (sessionData.expires_at && sessionData.expires_at < Date.now() / 1000) {
+        return NextResponse.json({ error: 'Session expired' }, { status: 401 });
+      }
+    } catch (_error) {
+      return NextResponse.json({ error: 'Invalid session format' }, { status: 401 });
     }
 
     // Verify the customer ID matches the session
-    if (session.customer_id !== customerId) {
+    if (sessionData.customer_id !== customerId) {
       return NextResponse.json({ error: 'Unauthorized to update this customer' }, { status: 403 });
     }
 
     // Parse request body
     const updateData = await request.json();
 
-    console.log('🚀 Updating customer:', {
+    logger.info('Updating customer', {
       customerId,
       updateData,
-      sessionEmail: session.customer_email,
+      sessionEmail: sessionData.customer_email,
     });
 
     try {
       // For now, we'll skip the backend API call and just update the session
       // In a real implementation, you would call the backend API here
-      console.log('🚀 Updating customer (mock implementation):', {
+      logger.debug('Updating customer (mock implementation)', {
         customerId,
         updateData,
-        sessionEmail: session.customer_email,
+        sessionEmail: sessionData.customer_email,
       });
 
       // Create mock response
       const mockResponse = {
         id: customerId,
         object: 'customer',
-        email: session.customer_email,
-        name: updateData.name || session.customer_name,
+        email: sessionData.customer_email,
+        name: updateData.name || sessionData.customer_name,
         phone: updateData.phone,
         description: updateData.description,
-        finished_onboarding: updateData.finished_onboarding ?? session.finished_onboarding ?? false,
+        finished_onboarding: updateData.finished_onboarding ?? sessionData.finished_onboarding ?? false,
         updated_at: Math.floor(Date.now() / 1000),
       };
 
-      // Update session with new data
-      const sessionUpdates: Partial<{
-        finished_onboarding: boolean;
-        customer_name: string;
-      }> = {};
+      // Update session data with new values
+      const updatedSessionData = { ...sessionData };
       if (updateData.finished_onboarding !== undefined) {
-        sessionUpdates.finished_onboarding = updateData.finished_onboarding;
+        updatedSessionData.finished_onboarding = updateData.finished_onboarding;
       }
       if (updateData.name) {
-        sessionUpdates.customer_name = updateData.name;
+        updatedSessionData.customer_name = updateData.name;
       }
 
-      if (Object.keys(sessionUpdates).length > 0) {
-        const updateSuccess = customerSessionStore.updateSession(sessionId, sessionUpdates);
+      // Create response and update the session cookie with new data
+      const response = NextResponse.json(mockResponse);
+      
+      // Update session cookie with new data
+      const encodedSession = Buffer.from(JSON.stringify(updatedSessionData)).toString('base64');
+      response.cookies.set('cyphera-customer-session', encodedSession, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 60 * 60 * 24 * 7, // 7 days
+        path: '/',
+      });
 
-        if (updateSuccess) {
-          console.log('✅ Updated customer session:', {
-            sessionId: sessionId.substring(0, 20) + '...',
-            updates: sessionUpdates,
-          });
-        } else {
-          console.warn('⚠️ Failed to update customer session');
-        }
-      }
-
-      console.log('✅ Mock customer update response:', mockResponse);
-      return NextResponse.json(mockResponse);
+      logger.debug('Updated customer session cookie with new data');
+      logger.debug('Mock customer update response', { mockResponse });
+      return response;
     } catch (backendError) {
-      console.error('❌ Customer update failed:', backendError);
+      logger.error('Customer update failed', { error: backendError instanceof Error ? backendError.message : backendError });
       return NextResponse.json({ error: 'Failed to update customer' }, { status: 500 });
     }
   } catch (error) {
-    console.error('❌ Customer update API error:', error);
+    logger.error('Customer update API error', { error: error instanceof Error ? error.message : error });
     const message = error instanceof Error ? error.message : 'Failed to update customer';
     return NextResponse.json({ error: message }, { status: 500 });
   }

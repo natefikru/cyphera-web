@@ -18,7 +18,7 @@ import { motion } from 'framer-motion';
 import { useRouter, usePathname } from 'next/navigation';
 import { useWeb3AuthDisconnect } from '@web3auth/modal/react';
 import { RoleSwitchButton } from '@/components/auth/role-switch-button';
-
+import { logger } from '@/lib/core/logger/logger-utils';
 // Logout flag to prevent auto-connect after logout
 function setLogoutFlag() {
   if (typeof window !== 'undefined') {
@@ -32,10 +32,10 @@ function useSafeWeb3AuthDisconnect() {
     return useWeb3AuthDisconnect();
   } catch {
     // If Web3Auth context is not available, return fallback values
-    console.warn('⚠️ Web3Auth context not available in sidebar, using fallback');
+    logger.warn('⚠️ Web3Auth context not available in sidebar, using fallback');
     return {
       disconnect: async () => {
-        console.log('🔄 Web3Auth not available, skipping disconnect');
+        logger.log('🔄 Web3Auth not available, skipping disconnect');
       },
       loading: false,
     };
@@ -67,7 +67,7 @@ export function MainSidebar() {
       try {
         await disconnect();
       } catch {
-        console.warn('⚠️ Web3Auth disconnect failed (may not be connected)');
+        logger.warn('⚠️ Web3Auth disconnect failed (may not be connected)');
       }
 
       // Call logout API with POST method to clear session
@@ -83,13 +83,13 @@ export function MainSidebar() {
         setLogoutFlag();
         window.location.href = '/merchants/signin';
       } else {
-        console.error('❌ Logout API failed:', response.status);
+        logger.error('❌ Logout API failed:', response.status);
         // Still try to redirect even if API fails
         setLogoutFlag();
         window.location.href = '/merchants/signin';
       }
     } catch (error) {
-      console.error('❌ Logout failed:', error);
+      logger.error('❌ Logout failed:', error);
       // Force redirect anyway
       setLogoutFlag();
       window.location.href = '/merchants/signin';

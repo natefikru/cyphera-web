@@ -11,6 +11,7 @@ import { WEB3AUTH_NETWORK } from '@web3auth/modal';
 import type { NetworkWithTokensResponse } from '@/types/network';
 import { NetworkProvider } from '@/contexts/network-context';
 import { fetchNetworks, getAllNetworkConfigs, getPimlicoUrls } from '@/lib/web3/dynamic-networks';
+import { logger } from '@/lib/core/logger/logger-utils';
 
 // Create a TanStack Query client
 const queryClient = new QueryClient();
@@ -32,7 +33,7 @@ export function Web3Provider({ children }: Web3ProviderProps) {
   useEffect(() => {
     async function initializeNetworks() {
       try {
-        console.log('🔄 Fetching dynamic network configuration...');
+        logger.log('🔄 Fetching dynamic network configuration...');
 
         // Fetch networks from backend
         const networkData = await fetchNetworks();
@@ -81,9 +82,9 @@ export function Web3Provider({ children }: Web3ProviderProps) {
         };
 
         setWeb3AuthConfig(web3AuthContextConfig);
-        console.log('✅ Dynamic network configuration loaded successfully');
+        logger.log('✅ Dynamic network configuration loaded successfully');
       } catch (err) {
-        console.error('❌ Failed to initialize networks:', err);
+        logger.error('❌ Failed to initialize networks:', err);
         setError(err as Error);
 
         // Fallback to minimal configuration
@@ -117,7 +118,7 @@ export function Web3Provider({ children }: Web3ProviderProps) {
   }
 
   if (error) {
-    console.warn('⚠️ Network initialization error:', error.message);
+    logger.warn('⚠️ Network initialization error:', { error: error.message });
   }
 
   return (

@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Loader2, UserIcon, Store, ArrowRight } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
+import { logger } from '@/lib/core/logger/logger-utils';
 
 interface UserRole {
   type: 'merchant' | 'customer';
@@ -76,7 +77,7 @@ export function RoleSwitcher({ currentRole, onRoleSwitch }: RoleSwitcherProps) {
           });
         }
       } catch (error) {
-        console.error('Error checking role status:', error);
+        logger.error('Error checking role status:', error);
       } finally {
         setIsLoading(false);
       }
@@ -111,7 +112,7 @@ export function RoleSwitcher({ currentRole, onRoleSwitch }: RoleSwitcherProps) {
 
       router.push(dashboardUrl);
     } catch (error) {
-      console.error('Error switching roles:', error);
+      logger.error('Error switching roles:', error);
       toast({
         title: 'Error',
         description: 'Failed to switch roles. Please try again.',

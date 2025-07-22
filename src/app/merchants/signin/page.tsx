@@ -19,7 +19,8 @@ import { useWeb3AuthConnect, useWeb3AuthUser, useWeb3Auth } from '@web3auth/moda
 import { useAccount } from 'wagmi';
 import { AccountRequest, AccountType } from '@/types/account';
 import { CreateWalletRequest } from '@/types/wallet';
-import { useAuth } from '@/lib/auth/auth-context';
+import { useAuth } from '@/contexts/auth-context';
+import { logger } from '@/lib/core/logger/logger-utils';
 
 // Status steps for better system visibility
 const SIGNIN_STEPS = [
@@ -50,7 +51,7 @@ export default function MerchantSignInPage() {
 
   // Debug logging
   const addDebugInfo = useCallback((info: string) => {
-    console.log(`[MerchantSignin] ${info}`);
+    logger.debug(`[MerchantSignin] ${info}`);
     setDebugInfo((prev) => prev + '\n' + info);
   }, []);
 
@@ -60,8 +61,16 @@ export default function MerchantSignInPage() {
   }, []);
 
   // Auto-signin when Web3Auth is connected and we have user data
+  interface UserInfo {
+    email?: string;
+    name?: string;
+    profileImage?: string;
+    verifierId?: string;
+    [key: string]: unknown;
+  }
+
   const handleAutoSignIn = useCallback(
-    async (providedUserInfo?: any) => {
+    async (providedUserInfo?: UserInfo) => {
       try {
         setCurrentStep('authenticate');
 
@@ -119,8 +128,8 @@ export default function MerchantSignInPage() {
             is_smart_account: true,
             smart_account_type: 'web3auth_smart_account',
             user_email: userEmail,
-            web3auth_verifier: currentUserInfo.verifier || 'unknown',
-            web3auth_verifier_id: currentUserInfo.verifierId || userEmail,
+            web3auth_verifier: (currentUserInfo as any).verifier || 'unknown',
+            web3auth_verifier_id: (currentUserInfo as any).verifierId || userEmail,
           },
         };
 
@@ -132,9 +141,9 @@ export default function MerchantSignInPage() {
           support_email: userEmail,
           wallet_data: walletData,
           metadata: {
-            ownerWeb3AuthId: currentUserInfo.verifierId || userEmail,
-            verifier: currentUserInfo.verifier || 'unknown',
-            verifierId: currentUserInfo.verifierId || userEmail,
+            ownerWeb3AuthId: (currentUserInfo as any).verifierId || userEmail,
+            verifier: (currentUserInfo as any).verifier || 'unknown',
+            verifierId: (currentUserInfo as any).verifierId || userEmail,
             email: userEmail,
             name: currentUserInfo.name,
             profileImage: currentUserInfo.profileImage,
@@ -175,7 +184,7 @@ export default function MerchantSignInPage() {
       } catch (error) {
         const errorMessage =
           error instanceof Error ? error.message : 'Authentication failed. Please try again.';
-        console.error('[MerchantSignin] Signin Error:', error);
+        logger.error('[MerchantSignin] Signin Error', error);
         setError(errorMessage);
         addDebugInfo(`Signin Error: ${errorMessage}`);
         setIsProcessing(false);
@@ -273,7 +282,7 @@ export default function MerchantSignInPage() {
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : 'An unexpected error occurred. Please try again.';
-      console.error('[MerchantSignin] Connection Error:', error);
+      logger.error('[MerchantSignin] Connection Error', error);
 
       // Check if user cancelled the Web3Auth modal
       if (

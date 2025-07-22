@@ -4,6 +4,7 @@ import { MainSidebar } from '@/components/layout/main-sidebar';
 import { Button } from '@/components/ui/button';
 import { AlertCircle } from 'lucide-react';
 import { useEffect } from 'react';
+import { logger } from '@/lib/core/logger/logger-utils';
 
 export default function Error({
   error,
@@ -14,7 +15,7 @@ export default function Error({
 }) {
   useEffect(() => {
     // Log the error to an error reporting service
-    console.error(error);
+    logger.error('Customer page error', error);
   }, [error]);
 
   return (

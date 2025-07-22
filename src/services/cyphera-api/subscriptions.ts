@@ -1,7 +1,7 @@
 import { PaginatedResponse, PaginationParams } from '@/types/common';
 import { CypheraAPI, UserRequestContext } from './api';
 import type { SubscriptionResponse } from '@/types/subscription';
-
+import { logger } from '@/lib/core/logger/logger-utils';
 /**
  * Subscriptions API class for handling subscription-related API requests
  * Extends the base CypheraAPI class (STATELESS regarding user)
@@ -33,7 +33,7 @@ export class SubscriptionsAPI extends CypheraAPI {
 
       return data;
     } catch (error) {
-      console.error('Subscriptions fetch failed:', error);
+      logger.error('Subscriptions fetch failed:', error);
       throw error;
     }
   }
@@ -56,7 +56,7 @@ export class SubscriptionsAPI extends CypheraAPI {
       });
       return await this.handleResponse<SubscriptionResponse>(response);
     } catch (error) {
-      console.error('Subscription fetch failed:', error);
+      logger.error('Subscription fetch failed:', error);
       throw error;
     }
   }

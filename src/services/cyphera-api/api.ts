@@ -1,4 +1,5 @@
 // No longer need CypheraSupabaseUser here as setRequestData is removed
+import { clientLogger } from '@/lib/core/logger/logger-client';
 
 // Define a type for the user context data needed for authenticated requests
 export interface UserRequestContext {
@@ -29,7 +30,7 @@ export class CypheraAPI {
 
     if (!this.apiKey) {
       // Only warn if intending to use public headers
-      console.warn('⚠️ CYPHERA_API_KEY environment variable is not set.');
+      clientLogger.warn('CYPHERA_API_KEY environment variable is not set');
     }
   }
 
@@ -94,27 +95,26 @@ export class CypheraAPI {
     }
 
     const text = await response.text();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let data: any;
+    let data: unknown;
 
     try {
       data = JSON.parse(text);
     } catch {
       // If parsing fails, check if it was an error response with non-JSON body
       if (!response.ok) {
-        console.error(`API Error Response (non-JSON ${response.status}):`, text);
+        clientLogger.error(`API Error Response (non-JSON ${response.status})`, { text: text.substring(0, 100) });
         throw new Error(`API Error: ${response.status} - ${text.substring(0, 100)}`);
       }
       // If it was a success response but not JSON
-      console.error('Failed to parse successful API response (non-JSON):', text);
+      clientLogger.error('Failed to parse successful API response (non-JSON)', { text: text.substring(0, 100) });
       throw new Error(`Invalid API response format: ${text.substring(0, 100)}`);
     }
 
     // If parsing succeeded, check response status
     if (!response.ok) {
-      console.error(`API Error Response (JSON ${response.status}):`, data);
+      clientLogger.error(`API Error Response (JSON ${response.status})`, { data });
       const message =
-        data?.error?.message || data?.error || data?.message || `API Error: ${response.status}`;
+        (data as any)?.error?.message || (data as any)?.error || (data as any)?.message || `API Error: ${response.status}`;
       throw new Error(message);
     }
 

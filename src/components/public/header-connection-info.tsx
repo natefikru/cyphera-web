@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button'; // Use Button for the trigger if Badge is not suitable
 import { Loader2, Check } from 'lucide-react';
-
+import { logger } from '@/lib/core/logger/logger-utils';
 // Dynamically import the ConnectWalletButton with SSR disabled
 const ConnectWalletButton = dynamic(
   () => import('@/components/public/connect-wallet-button').then((mod) => mod.ConnectWalletButton),
@@ -34,7 +34,7 @@ export function HeaderConnectionInfo() {
     try {
       await switchChainAsync({ chainId });
     } catch (error) {
-      console.error('[DEBUG HeaderConnectionInfo] Network switch failed:', error);
+      logger.error('[DEBUG HeaderConnectionInfo] Network switch failed:', error);
       // Optionally add a toast notification here for the user
     }
   };

@@ -4,7 +4,7 @@ import React, { createContext, useContext, useMemo, ReactNode, useCallback } fro
 import { useAccount, useChainId, useSwitchChain } from 'wagmi';
 import type { NetworkWithTokensResponse } from '@/types/network';
 import type { Address } from 'viem';
-
+import { logger } from '@/lib/core/logger/logger-utils';
 // Define the type for the switchChain function more explicitly
 type SwitchChainFunction = ReturnType<typeof useSwitchChain>['switchChain'];
 type SwitchChainAsyncFunction = ReturnType<typeof useSwitchChain>['switchChainAsync'];
@@ -37,7 +37,7 @@ export function NetworkProvider({ children, networks = [] }: NetworkProviderProp
 
   // Find the network config that matches the current chainId
   const currentNetwork = useMemo(() => {
-    console.log('🔍 [NetworkProvider] Current network lookup:', {
+    logger.log('🔍 [NetworkProvider] Current network lookup:', {
       chainId,
       networksCount: networks.length,
       availableChainIds: networks.map(n => n.network.chain_id),
@@ -46,12 +46,12 @@ export function NetworkProvider({ children, networks = [] }: NetworkProviderProp
     });
     
     if (!chainId || networks.length === 0) {
-      console.log('🔍 [NetworkProvider] No chainId or networks available');
+      logger.log('🔍 [NetworkProvider] No chainId or networks available');
       return null;
     }
     
     const found = networks.find((network) => network.network.chain_id === chainId);
-    console.log('🔍 [NetworkProvider] Network found:', {
+    logger.log('🔍 [NetworkProvider] Network found:', {
       chainId,
       found: !!found,
       foundNetwork: found?.network.name,

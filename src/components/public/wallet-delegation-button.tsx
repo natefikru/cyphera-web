@@ -12,24 +12,30 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/use-toast';
-import { useSmartAccount } from '@/lib/web3/hooks/useWalletPermissions';
+import { useSmartAccount } from '@/hooks/web3';
 import { createAndSignDelegation, formatDelegation } from '@/lib/web3/utils/delegation';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useEnvConfig } from '@/components/env/client';
-import type { Address } from 'viem';
+import { logger } from '@/lib/core/logger/logger-utils';
 
 // Client-only icon component to prevent hydration mismatches
-function ClientOnlyIcon({ icon: Icon, ...props }: { icon: any; [key: string]: any }) {
+interface ClientOnlyIconProps {
+  icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
+  className?: string;
+  [key: string]: unknown;
+}
+
+function ClientOnlyIcon({ icon: Icon, className, ...props }: ClientOnlyIconProps) {
   const [isMounted, setIsMounted] = useState(false);
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
   if (!isMounted) {
-    return <span className={props.className || ''} />;
+    return <span className={className || ''} />;
   }
 
-  return <Icon {...props} />;
+  return <Icon className={className} {...(props as React.SVGProps<SVGSVGElement>)} />;
 }
 
 interface WalletDelegationButtonProps {
@@ -48,7 +54,7 @@ async function getCypheraDelegateAddress(envDelegateAddress?: string): Promise<`
     if (!data.success || !data.address) throw new Error('Failed to get delegate address');
     return data.address as `0x${string}`;
   } catch (error) {
-    console.error('Error getting delegate address:', error);
+    logger.error('Error getting delegate address:', { error });
     throw new Error('Cyphera delegate address is not configured');
   }
 }
@@ -100,7 +106,7 @@ export function WalletDelegationButton({ disabled = false }: WalletDelegationBut
       // Create delegation
       setStatus('signing');
       const delegateAddress = await getCypheraDelegateAddress(envConfig.delegateAddress);
-      const delegation = await createAndSignDelegation(smartAccount, delegateAddress);
+      const delegation = await createAndSignDelegation(smartAccount as any, delegateAddress);
       const formattedDelegation = formatDelegation(delegation);
       setSignedDelegation(formattedDelegation);
 
@@ -110,7 +116,7 @@ export function WalletDelegationButton({ disabled = false }: WalletDelegationBut
         description: 'You have successfully created a delegation for your smart account.',
       });
     } catch (error) {
-      console.error('Delegation error:', error);
+      logger.error('Delegation error:', { error });
       toast({
         title: 'Delegation failed',
         description: error instanceof Error ? error.message : 'An unexpected error occurred',

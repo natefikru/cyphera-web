@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { AccountRequest } from '@/types/account';
 import type { CustomerSignInRequest } from '@/types/customer';
-import { customerSessionStore } from '@/lib/auth/customer-session-store';
+import type { CustomerResponse } from '@/types/customer';
+import type { WalletResponse } from '@/types/wallet';
+import { logger } from '@/lib/core/logger/logger';
+import { UnifiedSessionService } from '@/lib/auth/session/unified-session';
 
 /**
  * POST /api/auth/customer/signin
@@ -12,16 +15,11 @@ export async function POST(request: NextRequest) {
     // Parse the request body (expecting AccountRequest format from Web3Auth component)
     const accountData: AccountRequest = await request.json();
 
-    console.log('🔍 [Customer Signin] Received request:', {
+    logger.debug('Customer signin request received', {
       email: accountData.metadata?.email,
       name: accountData.name,
       hasWalletData: !!accountData.wallet_data,
       walletAddress: accountData.wallet_data?.wallet_address,
-    });
-
-    // Debug: Log all metadata fields
-    console.log('🔍 [Customer Signin] Full metadata received:', {
-      metadata: accountData.metadata,
       metadataKeys: accountData.metadata ? Object.keys(accountData.metadata) : 'No metadata',
       ownerWeb3AuthId: accountData.metadata?.ownerWeb3AuthId,
     });
@@ -29,10 +27,7 @@ export async function POST(request: NextRequest) {
     // Validate required fields
     const ownerWeb3AuthId = accountData.metadata?.ownerWeb3AuthId as string;
     if (!ownerWeb3AuthId) {
-      console.error(
-        '❌ [Customer Signin] Missing ownerWeb3AuthId - received metadata:',
-        accountData.metadata
-      );
+      logger.error('Missing ownerWeb3AuthId in customer signin', { metadata: accountData.metadata });
       return NextResponse.json({ error: 'Missing ownerWeb3AuthId in metadata' }, { status: 400 });
     }
 
@@ -41,12 +36,12 @@ export async function POST(request: NextRequest) {
     }
 
     // Extract the JWT token from Web3Auth data
-    const rawUserInfo = accountData.metadata?.raw_userInfo as any;
-    let accessToken = rawUserInfo?.idToken as string;
+    const rawUserInfo = accountData.metadata?.raw_userInfo as { idToken?: string } | undefined;
+    let accessToken = rawUserInfo?.idToken;
 
     // Handle cases where idToken is not available (like in merchant signin)
     if (!accessToken) {
-      console.warn('⚠️ No JWT token found in Web3Auth userInfo, using placeholder for customer');
+      logger.warn('No JWT token found in Web3Auth userInfo, using placeholder for customer');
       accessToken = 'web3auth_customer_no_token'; // Placeholder token for customer accounts
     }
 
@@ -56,7 +51,7 @@ export async function POST(request: NextRequest) {
 
     // Log customer wallet data if present
     if (accountData.wallet_data) {
-      console.log('🔐 Customer Web3Auth wallet data received:', {
+      logger.info('Customer Web3Auth wallet data received', {
         wallet_type: accountData.wallet_data.wallet_type,
         wallet_address: accountData.wallet_data.wallet_address,
         nickname: accountData.wallet_data.nickname,
@@ -94,7 +89,7 @@ export async function POST(request: NextRequest) {
         : undefined,
     };
 
-    console.log('🚀 Calling backend customer signin API:', {
+    logger.debug('Calling backend customer signin API', {
       email: customerSignInRequest.email,
       name: customerSignInRequest.name,
       web3auth_id: customerSignInRequest.metadata.web3auth_id,
@@ -106,26 +101,68 @@ export async function POST(request: NextRequest) {
     const { PublicAPI } = await import('@/services/cyphera-api/public');
     const publicAPI = new PublicAPI();
 
-    let customer: any;
-    let wallet: any;
+    let customer: CustomerResponse | undefined;
+    let wallet: WalletResponse | undefined;
 
     try {
       // Call backend customer signin API
-      console.log('📡 Making backend API request to create customer...');
+      logger.debug('Making backend API request to create customer');
       const backendResponse = await publicAPI.customerSignInOrRegister(customerSignInRequest);
 
-      console.log('📡 Backend response received:', {
+      logger.debug('Backend response received', {
         success: backendResponse?.success,
         hasData: !!backendResponse?.data,
         dataKeys: backendResponse?.data ? Object.keys(backendResponse.data) : 'No data',
-        fullResponse: backendResponse,
       });
 
       // Extract customer and wallet data from backend response
       if (backendResponse?.data?.customer) {
-        customer = backendResponse.data.customer;
-        wallet = backendResponse.data.wallet;
-        console.log('✅ Backend customer signin successful:', {
+        // Map the signin response customer to CustomerResponse format
+        const backendCustomer = backendResponse.data.customer;
+        customer = {
+          id: backendCustomer.id,
+          object: backendCustomer.object,
+          workspace_id: '', // Will be set by backend
+          external_id: backendCustomer.external_id,
+          email: backendCustomer.email,
+          name: backendCustomer.name,
+          phone: backendCustomer.phone,
+          description: backendCustomer.description,
+          finished_onboarding: backendCustomer.finished_onboarding,
+          metadata: backendCustomer.metadata,
+          balance_in_pennies: 0, // Default value
+          currency: 'USD', // Default currency
+          default_source_id: undefined,
+          invoice_prefix: undefined,
+          next_invoice_number: 1,
+          tax_exempt: false,
+          tax_ids: undefined,
+          livemode: false,
+          created_at: backendCustomer.created_at,
+          updated_at: backendCustomer.updated_at,
+        } as CustomerResponse;
+        
+        // Map wallet if present
+        if (backendResponse.data.wallet) {
+          const backendWallet = backendResponse.data.wallet;
+          wallet = {
+            id: backendWallet.id,
+            object: 'wallet',
+            workspace_id: '', // Will be set by backend
+            wallet_type: 'wallet',
+            wallet_address: backendWallet.wallet_address,
+            network_type: backendWallet.network_type,
+            nickname: backendWallet.nickname,
+            ens: backendWallet.ens,
+            is_primary: backendWallet.is_primary,
+            verified: backendWallet.verified,
+            metadata: backendWallet.metadata,
+            created_at: backendWallet.created_at,
+            updated_at: backendWallet.updated_at,
+          } as WalletResponse;
+        }
+        
+        logger.info('Backend customer signin successful', {
           customerId: customer.id,
           email: customer.email,
           hasWallet: !!wallet,
@@ -138,25 +175,34 @@ export async function POST(request: NextRequest) {
         );
       }
     } catch (backendError) {
-      console.error('❌ Backend customer signin failed:', backendError);
-      console.log('🔧 Falling back to local customer creation due to backend error');
+      logger.error('Backend customer signin failed', { error: backendError instanceof Error ? backendError.message : backendError });
+      logger.warn('Falling back to local customer creation due to backend error');
 
       // Fallback to local customer creation if backend fails
       customer = {
         id: `customer_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        object: 'customer' as const,
+        object: 'customer',
+        workspace_id: '', // Mock value for fallback
         email: customerEmail,
         name: customerName,
         metadata: customerSignInRequest.metadata,
+        balance_in_pennies: 0,
+        currency: 'USD',
+        next_invoice_number: 1,
+        tax_exempt: false,
+        livemode: false,
         created_at: Math.floor(Date.now() / 1000),
         updated_at: Math.floor(Date.now() / 1000),
-      };
+        finished_onboarding: false,
+      } as CustomerResponse;
 
       // Create mock wallet data if wallet address is provided
       wallet = walletAddress
-        ? {
+        ? ({
             id: `wallet_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-            object: 'customer_wallet' as const,
+            object: 'customer_wallet',
+            workspace_id: '', // Mock value for fallback
+            wallet_type: 'wallet',
             customer_id: customer.id,
             wallet_address: walletAddress,
             network_type: customerSignInRequest.wallet_data?.network_type || 'evm',
@@ -166,10 +212,10 @@ export async function POST(request: NextRequest) {
             metadata: customerSignInRequest.wallet_data?.metadata,
             created_at: Math.floor(Date.now() / 1000),
             updated_at: Math.floor(Date.now() / 1000),
-          }
+          } as WalletResponse)
         : undefined;
 
-      console.log('✅ Local customer creation completed (fallback):', {
+      logger.warn('Local customer creation completed (fallback)', {
         customerId: customer.id,
         email: customer.email,
         walletId: wallet?.id,
@@ -177,37 +223,38 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Create customer session in memory store using real backend data
-    const sessionId = customerSessionStore.createSession({
-      access_token: accessToken,
+    // Ensure customer is defined before creating session
+    if (!customer) {
+      throw new Error('Customer creation failed');
+    }
+
+    // Create customer session using unified service
+    await UnifiedSessionService.create({
+      user_type: 'customer',
+      access_token: accessToken || 'web3auth_customer_no_token',
       customer_id: customer.id,
-      customer_email: customer.email || customerEmail,
-      customer_name: customer.name || customerName,
+      customer_email: customer.email,
+      customer_name: customer.name,
       wallet_address: wallet?.wallet_address,
       wallet_id: wallet?.id,
-      finished_onboarding: customer.finished_onboarding ?? false, // Include onboarding status
+      finished_onboarding: customer.finished_onboarding ?? false,
     });
 
-    console.log('✅ [Customer Session Debug] Created customer session:', {
-      sessionId: sessionId.substring(0, 20) + '...',
+    logger.info('Created customer session', {
       email: customer.email,
       customerId: customer.id,
       walletAddress: wallet?.wallet_address,
       finishedOnboarding: customer.finished_onboarding ?? false,
     });
-    console.log(
-      '🔍 [Customer Session Debug] Session store stats after creation:',
-      customerSessionStore.getStats()
-    );
 
     // Create response with real backend customer and wallet data
-    const nextResponse = NextResponse.json({
+    return NextResponse.json({
       success: true,
       customer: {
         id: customer.id,
         email: customer.email,
         name: customer.name,
-        finished_onboarding: customer.finished_onboarding ?? false, // Include onboarding status in response
+        finished_onboarding: customer.finished_onboarding ?? false,
         created_at: customer.created_at,
       },
       wallet: wallet
@@ -220,19 +267,8 @@ export async function POST(request: NextRequest) {
           }
         : undefined,
     });
-
-    // Set customer session ID in cookie (separate from merchant sessions)
-    nextResponse.cookies.set('cyphera-customer-session', sessionId, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 60 * 60 * 24 * 7, // 7 days
-      path: '/',
-    });
-
-    return nextResponse;
   } catch (error) {
-    console.error('❌ Customer signin failed:', error);
+    logger.error('Customer signin failed', { error: error instanceof Error ? error.message : error });
 
     const message = error instanceof Error ? error.message : 'Failed to sign in as customer';
     return NextResponse.json({ error: message }, { status: 500 });

@@ -1,6 +1,6 @@
 import { CypheraAPI } from './api';
 import type { NetworkResponse, NetworkWithTokensResponse } from '@/types/network';
-/**
+import { logger } from '@/lib/core/logger/logger-utils';/**
  * Networks API class for handling network-related API requests
  * Extends the base CypheraAPI class (STATELESS regarding user)
  */
@@ -30,7 +30,7 @@ export class NetworksAPI extends CypheraAPI {
       const result = await this.handleResponse<{ data: NetworkWithTokensResponse[] }>(response);
       return result.data;
     } catch (error) {
-      console.error('Networks with tokens fetch failed:', error);
+      logger.error('Networks with tokens fetch failed:', error);
       throw error;
     }
   }
@@ -50,7 +50,7 @@ export class NetworksAPI extends CypheraAPI {
       const result = await this.handleResponse<{ data: NetworkResponse }>(response);
       return result.data;
     } catch (error) {
-      console.error(`Network fetch failed for ID ${networkId}:`, error);
+      logger.error(`Network fetch failed for ID ${networkId}:`, error);
       throw error;
     }
   }

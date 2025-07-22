@@ -9,6 +9,7 @@ import {
   getGasForPriority,
   getDeploymentGasLimit,
 } from '@/lib/web3/dynamic-networks';
+import { logger } from '@/lib/core/logger/logger-utils';
 
 // Type for Web3 provider with request method
 interface Web3Provider {
@@ -51,12 +52,12 @@ export async function isSmartAccountDeployed(
     });
 
     const isDeployed = bytecode !== undefined && bytecode !== '0x';
-    console.log(
+    logger.log(
       `📋 Smart account ${smartAccountAddress} deployment status: ${isDeployed ? 'DEPLOYED' : 'NOT DEPLOYED'}`
     );
     return isDeployed;
   } catch (error) {
-    console.error('Error checking smart account deployment:', error);
+    logger.error_sync('Error checking smart account deployment:', error);
     return false;
   }
 }
@@ -121,8 +122,8 @@ export async function estimateSmartAccountDeploymentGas(
       maxFeePerGas: gasPrices.maxFeePerGas,
       maxPriorityFeePerGas: gasPrices.maxPriorityFeePerGas,
     };
-  } catch (error) {
-    console.warn('Failed to estimate deployment gas, using defaults:', error);
+  } catch (_error) {
+    logger.warn_sync('Failed to estimate deployment gas, using defaults:');
 
     // Fallback to default values from centralized config
     const gasPrices = await getOptimizedGasPrices(chainId);
@@ -144,12 +145,12 @@ export async function deploySmartAccountWithGas(
   publicClient: PublicClient
 ): Promise<void> {
   try {
-    console.log(`Deploying smart account ${smartAccount.address} on chain ${chainId}...`);
+    logger.log(`Deploying smart account ${smartAccount.address} on chain ${chainId}...`);
 
     // Check if already deployed
     const isDeployed = await isSmartAccountDeployed(smartAccount.address, publicClient);
     if (isDeployed) {
-      console.log('Smart account is already deployed');
+      logger.log('Smart account is already deployed');
       return;
     }
 
@@ -173,7 +174,7 @@ export async function deploySmartAccountWithGas(
       maxPriorityFeePerGas: gasConfig.maxPriorityFeePerGas,
     });
 
-    console.log(`Deployment transaction sent: ${deploymentHash}`);
+    logger.log(`Deployment transaction sent: ${deploymentHash}`);
 
     // Wait for confirmation
     const receipt = await publicClient.waitForTransactionReceipt({
@@ -182,12 +183,12 @@ export async function deploySmartAccountWithGas(
     });
 
     if (receipt.status === 'success') {
-      console.log(`Smart account deployed successfully: ${receipt.transactionHash}`);
+      logger.log(`Smart account deployed successfully: ${receipt.transactionHash}`);
     } else {
       throw new Error('Deployment transaction failed');
     }
   } catch (error) {
-    console.error('Error deploying smart account:', error);
+    logger.error_sync('Error deploying smart account:', error);
     throw error;
   }
 }
@@ -203,9 +204,8 @@ export async function deploySmartAccountWithGas(
  * the viem account abstraction types. The current SmartAccount interface is simplified
  * and doesn't include all required methods.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function deploySmartAccountWithPimlico(
-  smartAccount: any, // Changed to any until proper smart account types are implemented
+  smartAccount: SmartAccount,
   chainId: number
 ): Promise<void> {
   try {
@@ -225,12 +225,12 @@ export async function deploySmartAccountWithPimlico(
     if (smartAccount.isDeployed) {
       const isDeployed = await smartAccount.isDeployed();
       if (isDeployed) {
-        console.log('Smart account is already deployed');
+        logger.log('Smart account is already deployed');
         return;
       }
     }
 
-    console.log('Deploying smart account using Pimlico bundler...');
+    logger.log('Deploying smart account using Pimlico bundler...');
 
     // Get the wallet client from the smart account
     if (!smartAccount.client || !smartAccount.client.account) {
@@ -242,7 +242,7 @@ export async function deploySmartAccountWithPimlico(
     // Step 1: Fund the smart account address so it can pay for its own UserOperation
     const fundingAmount = parseEther('0.01'); // 0.01 ETH should be enough for deployment gas
 
-    console.log(
+    logger.log(
       `Step 1: Funding smart account ${smartAccount.address} with ${formatEther(fundingAmount)} ETH for gas...`
     );
 
@@ -255,14 +255,14 @@ export async function deploySmartAccountWithPimlico(
       value: fundingAmount,
     });
 
-    console.log(`Funding transaction sent: ${fundingTxHash}`);
-    console.log('Waiting for funding transaction to be confirmed...');
+    logger.log(`Funding transaction sent: ${fundingTxHash}`);
+    logger.log('Waiting for funding transaction to be confirmed...');
 
     // Wait a bit for the funding transaction to be mined
     await new Promise((resolve) => setTimeout(resolve, 5000));
 
     // Step 2: Send a UserOperation to deploy the smart account
-    console.log('Step 2: Sending UserOperation to deploy smart account...');
+    logger.log('Step 2: Sending UserOperation to deploy smart account...');
 
     // Create bundler client using centralized config
     const bundlerClient = await createBundlerClientForChain(chainId);
@@ -272,7 +272,7 @@ export async function deploySmartAccountWithPimlico(
     const maxFeePerGas = gasPrices.maxFeePerGas;
     const maxPriorityFeePerGas = gasPrices.maxPriorityFeePerGas;
 
-    console.log(
+    logger.log(
       `Using network gas prices: maxFeePerGas: ${maxFeePerGas}, maxPriorityFeePerGas: ${maxPriorityFeePerGas}`
     );
 
@@ -280,13 +280,13 @@ export async function deploySmartAccountWithPimlico(
     const DUMMY_RECEIVER_ADDRESS = '0x819f58bEf39B809B34e9Cce706CEf95476035136';
     const ZERO_VALUE = BigInt(0);
 
-    console.log(
+    logger.log(
       `Deploying smart account ${smartAccount.address} with zero-value transaction to ${DUMMY_RECEIVER_ADDRESS}`
     );
 
     // Send UserOperation for deployment
     const userOperationHash = await bundlerClient.sendUserOperation({
-      account: smartAccount,
+      account: smartAccount as any,
       calls: [
         {
           to: DUMMY_RECEIVER_ADDRESS,
@@ -298,8 +298,8 @@ export async function deploySmartAccountWithPimlico(
       maxPriorityFeePerGas,
     });
 
-    console.log('UserOperation sent. Hash:', userOperationHash);
-    console.log('Waiting for UserOperation receipt...');
+    logger.log('UserOperation sent. Hash:', userOperationHash);
+    logger.log('Waiting for UserOperation receipt...');
 
     // Wait for the UserOperation to be processed
     const receipt = await bundlerClient.waitForUserOperationReceipt({
@@ -307,10 +307,10 @@ export async function deploySmartAccountWithPimlico(
       timeout: 120000, // Increased timeout to 120 seconds
     });
 
-    console.log('UserOperation successful! Transaction Hash:', receipt.receipt.transactionHash);
-    console.log(`Smart Account ${smartAccount.address} has been deployed using Pimlico.`);
+    logger.log('UserOperation successful! Transaction Hash:', receipt.receipt.transactionHash);
+    logger.log(`Smart Account ${smartAccount.address} has been deployed using Pimlico.`);
   } catch (error) {
-    console.error('Error deploying smart account with Pimlico:', error);
+    logger.error_sync('Error deploying smart account with Pimlico:', error);
 
     // Enhanced error handling for specific AA errors
     let enhancedErrorMessage = 'Failed to deploy smart account with Pimlico';
@@ -364,11 +364,11 @@ export async function deploySmartAccountWithUserOperation(
     throw new Error('Pimlico API key is not configured');
   }
 
-  console.log('🚀 Deploying smart account using UserOperation pattern...');
-  console.log(`📍 Smart account address: ${smartAccountAddress}`);
-  console.log(`⛓️ Chain ID: ${chainId}`);
+  logger.log('🚀 Deploying smart account using UserOperation pattern...');
+  logger.log(`📍 Smart account address: ${smartAccountAddress}`);
+  logger.log(`⛓️ Chain ID: ${chainId}`);
   const gasPrices = await getOptimizedGasPrices(chainId);
-  console.log(`⛽ Using network gas config:`, gasPrices);
+  logger.log(`⛽ Using network gas config:`, gasPrices);
 
   try {
     // Create bundler client for the specific chain
@@ -379,13 +379,13 @@ export async function deploySmartAccountWithUserOperation(
       maxFeePerGas: gasPrices.maxFeePerGas || parseEther('0.0000001'),
       maxPriorityFeePerGas: gasPrices.maxPriorityFeePerGas || parseEther('0.000000005'),
     };
-    console.log('💰 Using network gas config:', sponsoredGasPrices);
+    logger.log('💰 Using network gas config:', sponsoredGasPrices);
 
     // Create a minimal UserOperation - a self-transfer of 0 ETH
     // This will trigger deployment if the smart account isn't deployed
     // Note: The calls array is not used directly in eth_sendUserOperation
 
-    console.log('📤 Sending UserOperation (will include deployment if needed)...');
+    logger.log('📤 Sending UserOperation (will include deployment if needed)...');
 
     // Use Web3Auth's sendUserOperation method
     // This should work with Web3Auth's account abstraction provider
@@ -408,8 +408,8 @@ export async function deploySmartAccountWithUserOperation(
       ],
     })) as `0x${string}`;
 
-    console.log(`✅ UserOperation sent: ${userOpHash}`);
-    console.log('⏳ Waiting for UserOperation receipt...');
+    logger.log(`✅ UserOperation sent: ${userOpHash}`);
+    logger.log('⏳ Waiting for UserOperation receipt...');
 
     // Wait for the UserOperation to be mined
     const receipt = await bundlerClient.waitForUserOperationReceipt({
@@ -422,21 +422,22 @@ export async function deploySmartAccountWithUserOperation(
     }
 
     const transactionHash = receipt.receipt.transactionHash;
-    console.log(`🎉 Smart account deployment completed! Transaction: ${transactionHash}`);
+    logger.log(`🎉 Smart account deployment completed! Transaction: ${transactionHash}`);
 
     return transactionHash;
-  } catch (error: any) {
-    let errorMessage = `Error deploying smart account: ${error.message}`;
+  } catch (error) {
+    const err = error as Error & { code?: string };
+    let errorMessage = `Error deploying smart account: ${err.message}`;
 
-    if (error.code === 'NETWORK_ERROR') {
+    if (err.code === 'NETWORK_ERROR') {
       errorMessage = 'Network error during deployment. Please check your connection and try again.';
-    } else if (error.code === 'INSUFFICIENT_FUNDS') {
+    } else if (err.code === 'INSUFFICIENT_FUNDS') {
       errorMessage = 'Insufficient funds for deployment. Please contact support.';
-    } else if (error.message?.includes('User rejected')) {
+    } else if (err.message?.includes('User rejected')) {
       errorMessage = 'Deployment cancelled by user';
     }
 
-    console.error('❌ Smart account deployment failed:', error);
+    logger.error_sync('❌ Smart account deployment failed:', error);
     throw new Error(errorMessage);
   }
 }
@@ -490,7 +491,7 @@ export async function estimateDeploymentGas(
       estimatedCost: `${estimatedCost} ETH`,
     };
   } catch (error) {
-    console.error('Error estimating deployment gas:', error);
+    logger.error_sync('Error estimating deployment gas:', error);
     throw new Error('Failed to estimate deployment gas');
   }
 }
@@ -506,9 +507,9 @@ export async function deploySmartAccountWithWeb3Auth(
 ): Promise<string> {
   const gasPrices = await getOptimizedGasPrices(chainId);
 
-  console.log('🚀 Deploying smart account using Web3Auth transaction...');
-  console.log(`📍 Smart account address: ${smartAccountAddress}`);
-  console.log(`⛓️ Chain ID: ${chainId}`);
+  logger.log('🚀 Deploying smart account using Web3Auth transaction...');
+  logger.log(`📍 Smart account address: ${smartAccountAddress}`);
+  logger.log(`⛓️ Chain ID: ${chainId}`);
 
   try {
     // Get the current account (should be the smart account address)
@@ -521,11 +522,11 @@ export async function deploySmartAccountWithWeb3Auth(
     }
 
     const currentAccount = accounts[0];
-    console.log('🔑 Current account:', currentAccount);
+    logger.log('🔑 Current account:', currentAccount);
 
     // Check if the account matches the smart account address
     if (currentAccount.toLowerCase() !== smartAccountAddress.toLowerCase()) {
-      console.warn('⚠️ Account mismatch, but proceeding with deployment...');
+      logger.warn('⚠️ Account mismatch, but proceeding with deployment...');
     }
 
     // Send a minimal transaction to trigger deployment
@@ -539,14 +540,14 @@ export async function deploySmartAccountWithWeb3Auth(
       gasPrice: `0x${(gasPrices.maxFeePerGas || parseEther('0.0000001')).toString(16)}`,
     };
 
-    console.log('📤 Sending deployment transaction:', transactionParams);
+    logger.log('📤 Sending deployment transaction:', transactionParams);
 
     const transactionHash = (await web3AuthProvider.request({
       method: 'eth_sendTransaction',
       params: [transactionParams],
     })) as string;
 
-    console.log('✅ Transaction sent:', transactionHash);
+    logger.log('✅ Transaction sent:', transactionHash);
 
     // Wait for transaction confirmation
     let receipt = null;
@@ -561,7 +562,7 @@ export async function deploySmartAccountWithWeb3Auth(
         })) as { status: string } | null;
 
         if (receipt) {
-          console.log('📥 Transaction confirmed:', receipt);
+          logger.log('📥 Transaction confirmed:', receipt);
           break;
         }
       } catch {
@@ -580,21 +581,22 @@ export async function deploySmartAccountWithWeb3Auth(
       throw new Error('Transaction failed');
     }
 
-    console.log('🎉 Smart account deployed successfully with Web3Auth transaction!');
+    logger.log('🎉 Smart account deployed successfully with Web3Auth transaction!');
     return transactionHash;
-  } catch (error: any) {
-    console.error('❌ Web3Auth deployment failed:', error);
+  } catch (error) {
+    logger.error_sync('❌ Web3Auth deployment failed:', error);
 
     let errorMessage = 'Smart account deployment failed';
+    const err = error as Error;
 
-    if (error.message?.includes('User rejected')) {
+    if (err.message?.includes('User rejected')) {
       errorMessage = 'Deployment cancelled by user';
-    } else if (error.message?.includes('insufficient funds')) {
+    } else if (err.message?.includes('insufficient funds')) {
       errorMessage = 'Insufficient funds for deployment transaction';
-    } else if (error.message?.includes('timeout')) {
+    } else if (err.message?.includes('timeout')) {
       errorMessage = 'Deployment transaction timed out';
-    } else if (error.message) {
-      errorMessage = `Deployment failed: ${error.message}`;
+    } else if (err.message) {
+      errorMessage = `Deployment failed: ${err.message}`;
     }
 
     throw new Error(errorMessage);

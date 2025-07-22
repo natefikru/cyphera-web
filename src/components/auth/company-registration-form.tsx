@@ -17,7 +17,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useToast } from '@/components/ui/use-toast';
-import type { CypheraUser } from '@/lib/auth/session';
+import type { CypheraUser } from '@/lib/auth/session/session';
 
 const formSchema = z.object({
   business_name: z.string().min(2, 'Business name must be at least 2 characters'),

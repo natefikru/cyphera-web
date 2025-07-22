@@ -1,0 +1,16 @@
+{
+  "autoApprove": true,
+  "defaultMode": "acceptEdits",
+  "description": "Auto-approve enabled for Cyphera Web project",
+  "tools": {
+    "bash": {
+      "autoApprove": true
+    },
+    "read": {
+      "autoApprove": true
+    },
+    "write": {
+      "autoApprove": true
+    }
+  }
+}

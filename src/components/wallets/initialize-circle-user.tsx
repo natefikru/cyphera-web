@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { clientLogger } from '@/lib/core/logger/logger-client';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -11,7 +12,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { useToast } from '@/components/ui/use-toast';
-import { useCircleSDK } from '@/hooks/use-circle-sdk';
+import { useCircleSDK } from '@/hooks/web3';
 import { CircleAPI } from '@/services/cyphera-api/circle';
 import { Loader2, ShieldCheck, AlertTriangle, RefreshCw } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
@@ -71,7 +72,7 @@ export function InitializeCircleUser({
   // Helper to create UserRequestContext
   const getUserRequestContext = (): UserRequestContext | null => {
     if (!workspaceId) {
-      console.error('Missing workspaceId for context');
+      clientLogger.error('Missing workspaceId for context');
       return null;
     }
     // Add account_id and user_id if available/needed by getAPIContext
@@ -126,13 +127,19 @@ export function InitializeCircleUser({
       } catch (error: unknown) {
         setIsInitialized(false);
         status = { isInitialized: false, isPinEnabled: false };
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        if ((error as any)?.status !== 404) {
-          setErrorMessage('Failed to check user status. ' + ((error as Error).message || ''));
+        
+        // Type guard for API error responses
+        interface APIError extends Error {
+          status?: number;
+        }
+        
+        const apiError = error as APIError;
+        if (apiError?.status !== 404) {
+          setErrorMessage('Failed to check user status. ' + (apiError.message || ''));
         }
       }
     } catch (error) {
-      console.error('Error checking initialization:', error);
+      clientLogger.error('Error checking initialization', { error: error instanceof Error ? error.message : error });
       setErrorMessage(
         error instanceof Error
           ? error.message
@@ -206,8 +213,8 @@ export function InitializeCircleUser({
         // Open the PIN setup dialog with the challenge ID
         setChallengeId(initResponse.data.challengeId);
 
-        // Create mock userData for PIN setup
-        // This is a minimal implementation to satisfy the type requirements
+        // Initialize userData with response data if available, otherwise use defaults
+        // This satisfies the type requirements while setting up PIN flow
         setUserData({
           id: '',
           createDate: new Date().toISOString(),
@@ -234,7 +241,7 @@ export function InitializeCircleUser({
         throw new Error('Invalid response from user initialization');
       }
     } catch (error) {
-      console.error('Error initializing user:', error);
+      clientLogger.error('Error initializing user', { error: error instanceof Error ? error.message : error });
       setErrorMessage(
         error instanceof Error
           ? error.message

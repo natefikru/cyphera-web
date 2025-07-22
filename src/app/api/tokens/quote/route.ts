@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { TokenQuotePayload } from '@/types/token';
 import { TokensAPI } from '@/services/cyphera-api/tokens';
+import logger from '@/lib/core/logger/logger';
 /**
  * GET /api/tokens/quote
  * Gets the price of a token in USD
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
-    console.error('Error getting token price:', error);
+    logger.error('Error getting token price', { error });
     const message = error instanceof Error ? error.message : 'Failed to get token price';
     return NextResponse.json({ error: message }, { status: 500 });
   }

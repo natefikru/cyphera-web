@@ -44,13 +44,7 @@ const CircleIcon = dynamic(
   }
 );
 
-const WalletIcon = dynamic(
-  () => import('lucide-react').then((mod) => ({ default: mod.WalletIcon })),
-  {
-    loading: () => <div className="h-4 w-4 bg-muted animate-pulse rounded" />,
-    ssr: false,
-  }
-);
+// WalletIcon removed as Add Existing Wallet functionality is disabled
 
 // Define props interface
 interface WalletActionsProps {
@@ -66,7 +60,6 @@ interface WalletActionsProps {
  */
 export function WalletActions({ networks }: WalletActionsProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [showConnectWallet, setShowConnectWallet] = useState(false);
   const [showCreateCircle, setShowCreateCircle] = useState(false);
   const router = useRouter();
 
@@ -96,18 +89,7 @@ export function WalletActions({ networks }: WalletActionsProps) {
         <DropdownMenuContent align="end">
           <DropdownMenuLabel>Add Wallet</DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuItem
-            onClick={() => {
-              setShowConnectWallet(true);
-              setIsOpen(false);
-            }}
-            className="flex items-center cursor-pointer"
-          >
-            <Suspense fallback={<div className="mr-2 h-4 w-4 bg-muted animate-pulse rounded" />}>
-              <WalletIcon className="mr-2 h-4 w-4" />
-            </Suspense>
-            Add Existing Wallet
-          </DropdownMenuItem>
+          {/* Add Existing Wallet functionality temporarily disabled */}
           <DropdownMenuItem
             onClick={() => {
               setShowCreateCircle(true);

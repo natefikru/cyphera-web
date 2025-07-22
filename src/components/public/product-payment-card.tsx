@@ -16,7 +16,7 @@ import { Web3AuthDelegationButton } from '@/components/public/web3auth-delegatio
 import { parseUnits, formatUnits } from 'viem';
 import { Loader2, AlertTriangle } from 'lucide-react';
 import type { TokenQuoteResponse, TokenQuotePayload } from '@/types/token';
-
+import { logger } from '@/lib/core/logger/logger-utils';
 interface ProductPaymentCardProps {
   product: PublicProductResponse;
   isAuthenticated?: boolean;
@@ -38,7 +38,7 @@ export function ProductPaymentCard({ product, isAuthenticated = false }: Product
   const primaryOption = product.product_tokens?.[0];
   
   // Debug logging
-  console.log('🔍 [ProductPaymentCard] Component state:', {
+  logger.log('🔍 [ProductPaymentCard] Component state:', {
     productId: product.id,
     productName: product.name,
     productTokens: product.product_tokens,
@@ -123,11 +123,11 @@ export function ProductPaymentCard({ product, isAuthenticated = false }: Product
 
           setAmountInSelectedToken(roundedDisplayAmount);
         } catch (e) {
-          console.error('Error during BigInt amount calculation:', e);
+          logger.error('Error during BigInt amount calculation:', e);
           throw new Error('Failed to calculate token amount accurately.');
         }
       } catch (error) {
-        console.error('Price fetch error:', error);
+        logger.error('Price fetch error:', error);
         setPriceError(error instanceof Error ? error.message : 'Could not load token price');
         setAmountInSelectedToken(null);
         setAmountBigInt(null);
@@ -264,7 +264,7 @@ export function ProductPaymentCard({ product, isAuthenticated = false }: Product
               {primaryOption && product.price && amountBigInt && (
                 <>
                   {(() => {
-                    console.log('🔍 [ProductPaymentCard] Web3AuthDelegationButton props:', {
+                    logger.log('🔍 [ProductPaymentCard] Web3AuthDelegationButton props:', {
                       priceId: product.price.id,
                       productTokenId: primaryOption.product_token_id,
                       tokenAmount: amountBigInt,

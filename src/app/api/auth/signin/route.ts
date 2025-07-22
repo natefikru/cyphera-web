@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PublicAPI } from '@/services/cyphera-api/public';
 import type { AccountRequest, AccountAccessResponse } from '@/types/account';
-import { sessionStore } from '@/lib/auth/session-store';
+import { logger } from '@/lib/core/logger/logger';
+import { UnifiedSessionService } from '@/lib/auth/session/unified-session';
 
 /**
  * POST /api/auth/signin
@@ -29,12 +30,12 @@ export async function POST(request: NextRequest) {
     if (!accessToken || accessToken === 'web3auth_no_token') {
       // Generate a temporary session token for Web3Auth users without JWT
       accessToken = `web3auth_session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-      console.log('⚠️ No valid JWT token from Web3Auth, using temporary session token');
+      logger.warn('No valid JWT token from Web3Auth, using temporary session token', { accountId: accountData.metadata?.ownerWeb3AuthId });
     }
 
     // Log wallet data if present
     if (accountData.wallet_data) {
-      console.log('🔐 Web3Auth wallet data received:', {
+      logger.info('Web3Auth wallet data received', {
         wallet_type: accountData.wallet_data.wallet_type,
         wallet_address: accountData.wallet_data.wallet_address,
         nickname: accountData.wallet_data.nickname,
@@ -52,8 +53,9 @@ export async function POST(request: NextRequest) {
     const workspaceId = response.account?.workspaces?.[0]?.id;
     const userEmail = (accountData.metadata?.email as string) || '';
 
-    // Create session in memory store
-    const sessionId = sessionStore.createSession({
+    // Create merchant session using unified service
+    await UnifiedSessionService.create({
+      user_type: 'merchant',
       access_token: accessToken,
       account_id: response.account?.id,
       user_id: response.user?.id,
@@ -61,8 +63,7 @@ export async function POST(request: NextRequest) {
       email: userEmail,
     });
 
-    console.log('✅ [Session Debug] Created session:', {
-      sessionId: sessionId.substring(0, 20) + '...',
+    logger.info('Created merchant session', {
       email: userEmail,
       accountId: response.account?.id,
       userId: response.user?.id,
@@ -73,33 +74,15 @@ export async function POST(request: NextRequest) {
         finishedOnboarding: response.account?.finished_onboarding,
       },
     });
-    console.log('🔍 [Session Debug] Session store stats after creation:', sessionStore.getStats());
 
     // Log wallet creation status for new users
     if (isNewUser && accountData.wallet_data) {
-      console.log('✅ Web3Auth wallet data sent to backend for processing during signin');
+      logger.info('Web3Auth wallet data sent to backend for processing during signin', { accountId: response.account?.id });
     }
 
-    // Create response with lightweight session cookie
-    const nextResponse = NextResponse.json(response);
-
-    // Set only session ID in cookie (lightweight and secure)
-    nextResponse.cookies.set('cyphera-session', sessionId, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 60 * 60 * 24 * 7, // 7 days
-      path: '/',
-    });
-
-    console.log(
-      '🍪 [Session Debug] Cookie set with session ID:',
-      sessionId.substring(0, 20) + '...'
-    );
-
-    return nextResponse;
+    return NextResponse.json(response);
   } catch (error) {
-    console.error('❌ Server-side signin failed:', error);
+    logger.error('Server-side signin failed', { error: error instanceof Error ? error.message : error });
 
     const message = error instanceof Error ? error.message : 'Failed to sign in';
     return NextResponse.json({ error: message }, { status: 500 });

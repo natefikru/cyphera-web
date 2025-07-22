@@ -1,6 +1,9 @@
-import { getAPIContextFromSession } from '@/lib/cyphera-api/server-api';
+import { getAPIContextFromSession } from '@/lib/api/server/server-api';
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth/require-auth';
+import { requireAuth } from '@/lib/auth/guards/require-auth';
+import logger from '@/lib/core/logger/logger';
+import { createCachedResponse, CACHE_CONFIGS, checkETag, notModifiedResponse } from '@/lib/cache/cache-headers';
+import { withCache, generateCacheKey, CACHE_DURATIONS } from '@/lib/cache/api-cache';
 
 /**
  * GET /api/wallets
@@ -10,10 +13,28 @@ export async function GET(request: NextRequest) {
   try {
     await requireAuth();
     const { api, userContext } = await getAPIContextFromSession(request);
-    const wallets = await api.wallets.listWallets(userContext);
-    return NextResponse.json(wallets);
+    
+    // Generate cache key based on user
+    const cacheKey = generateCacheKey(`wallets:${userContext.account_id}`);
+    
+    // Use server-side caching
+    const wallets = await withCache(
+      cacheKey,
+      async () => {
+        return await api.wallets.listWallets(userContext);
+      },
+      CACHE_DURATIONS.WALLETS
+    );
+    
+    // Check ETag for client-side caching
+    if (checkETag(request, wallets)) {
+      return notModifiedResponse();
+    }
+    
+    // Return cached response with appropriate headers
+    return createCachedResponse(wallets, CACHE_CONFIGS.USER_DATA);
   } catch (error) {
-    console.error('Error fetching wallets:', error);
+    logger.error('Error fetching wallets', { error });
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'An unknown error occurred' },
       { status: 500 }
@@ -39,7 +60,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(wallet);
   } catch (error) {
-    console.error('Error creating wallet:', error);
+    logger.error('Error creating wallet', { error });
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'An unknown error occurred' },
       { status: 500 }

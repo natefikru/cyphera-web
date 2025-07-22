@@ -2,8 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { Hex, type Address, formatUnits } from 'viem';
-import { useWeb3AuthSmartAccount } from '@/hooks/use-web3auth-smart-account';
-import { useWeb3AuthInitialization } from '@/hooks/use-web3auth-initialization';
+import { useWeb3AuthSmartAccount } from '@/hooks/auth';
+import { useWeb3AuthInitialization } from '@/hooks/auth';
 import { useWeb3Auth } from '@web3auth/modal/react';
 import { formatDelegation } from '@/lib/web3/utils/delegation';
 import { createDelegation, MetaMaskSmartAccount } from '@metamask/delegation-toolkit';
@@ -24,6 +24,11 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { generateExplorerLink } from '@/lib/utils/explorers';
 import { NetworkWithTokensResponse } from '@/types/network';
 import { SubscriptionResponse } from '@/types/subscription';
+import { logger } from '@/lib/core/logger/logger-utils';
+// Type for Web3Auth provider
+interface Web3AuthProvider {
+  request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
+}
 
 // Get delegate address from env or API
 async function getCypheraDelegateAddress(envDelegateAddress?: string): Promise<`0x${string}`> {
@@ -37,7 +42,7 @@ async function getCypheraDelegateAddress(envDelegateAddress?: string): Promise<`
     if (!data.success || !data.address) throw new Error('Failed to get delegate address');
     return data.address as `0x${string}`;
   } catch (error) {
-    console.error('Error getting delegate address:', error);
+    logger.error('Error getting delegate address:', { error });
     throw new Error('Cyphera delegate address is not configured');
   }
 }
@@ -55,13 +60,13 @@ async function getChainIdFromNetworkName(networkName: string): Promise<number | 
 
     return network?.network.chain_id || null;
   } catch (error) {
-    console.error('Failed to get chain ID from network name:', error);
+    logger.error('Failed to get chain ID from network name:', { error });
     return null;
   }
 }
 
 // Helper function to switch network using Web3Auth
-async function switchToNetwork(web3AuthProvider: any, targetChainId: number): Promise<void> {
+async function switchToNetwork(web3AuthProvider: Web3AuthProvider, targetChainId: number): Promise<void> {
   try {
     const hexChainId = `0x${targetChainId.toString(16)}`;
 
@@ -71,18 +76,18 @@ async function switchToNetwork(web3AuthProvider: any, targetChainId: number): Pr
         method: 'wallet_switchEthereumChain',
         params: [{ chainId: hexChainId }],
       });
-      console.log(`✅ Successfully switched to chain ${targetChainId}`);
-    } catch (switchError: any) {
+      logger.log(`✅ Successfully switched to chain ${targetChainId}`);
+    } catch (switchError) {
       // If the network doesn't exist, we might need to add it
-      if (switchError.code === 4902) {
-        console.log(`Network ${targetChainId} not found, would need to add it`);
+      if ((switchError as { code?: number }).code === 4902) {
+        logger.log(`Network ${targetChainId} not found, would need to add it`);
         throw new Error(`Network ${targetChainId} not configured in wallet`);
       } else {
         throw switchError;
       }
     }
   } catch (error) {
-    console.error('Failed to switch network:', error);
+    logger.error('Failed to switch network:', { error });
     throw error;
   }
 }
@@ -147,7 +152,19 @@ export function Web3AuthDelegationButton({
   const [status, setStatus] = useState<
     'idle' | 'checking' | 'deploying' | 'signing' | 'subscribing' | 'switching-network'
   >('idle');
-  const [subscriptionInfo, setSubscriptionInfo] = useState<any>(null);
+  const [subscriptionInfo, setSubscriptionInfo] = useState<{
+    id: string;
+    productName?: string;
+    customerName?: string;
+    tokenSymbol?: string;
+    tokenAmount: string;
+    totalAmountCents?: number;
+    walletAddress?: string;
+    subscriptionStatus?: string;
+    currentPeriodEnd?: number;
+    nextRedemptionDate?: string;
+    networkId?: string;
+  } | null>(null);
 
   useEffect(() => setMounted(true), []);
 
@@ -165,32 +182,32 @@ export function Web3AuthDelegationButton({
 
         let currentChainIdDecimal: number;
         try {
-          const currentChainId = (await web3Auth.provider!.request({
+          const currentChainId = (await (web3Auth.provider as Web3AuthProvider).request({
             method: 'eth_chainId',
           })) as string;
           currentChainIdDecimal = parseInt(currentChainId, 16);
         } catch (error) {
-          console.error('Failed to get current chain ID on mount:', error);
+          logger.error('Failed to get current chain ID on mount:', { error });
           return;
         }
 
         if (currentChainIdDecimal !== requiredChainId) {
-          console.log(
+          logger.log(
             `🔄 Auto-switching from chain ${currentChainIdDecimal} to ${requiredChainId} on mount`
           );
 
           try {
-            await switchToNetwork(web3Auth.provider, requiredChainId);
-            console.log('✅ Auto-switched to correct network on mount');
+            await switchToNetwork(web3Auth.provider as Web3AuthProvider, requiredChainId);
+            logger.log('✅ Auto-switched to correct network on mount');
           } catch (error) {
-            console.warn(
+            logger.warn(
               '⚠️ Auto-switch failed on mount, user will need to switch manually:',
-              error
+              { error }
             );
           }
         }
       } catch (error) {
-        console.error('Error in auto-switch network check:', error);
+        logger.error('Error in auto-switch network check:', { error });
       }
     };
 
@@ -254,7 +271,7 @@ export function Web3AuthDelegationButton({
       // Step 0: Ensure we're on the correct network
       if (networkName && web3Auth?.provider) {
         setStatus('switching-network');
-        console.log('🔍 Checking network compatibility...');
+        logger.log('🔍 Checking network compatibility...');
 
         const requiredChainId = await getChainIdFromNetworkName(networkName);
         if (requiredChainId) {
@@ -264,17 +281,17 @@ export function Web3AuthDelegationButton({
           // Get current chain ID
           let currentChainIdDecimal: number;
           try {
-            const currentChainId = (await web3Auth.provider.request({
+            const currentChainId = (await (web3Auth.provider as Web3AuthProvider).request({
               method: 'eth_chainId',
             })) as string;
             currentChainIdDecimal = parseInt(currentChainId, 16);
           } catch (error) {
-            console.error('❌ Failed to get current chain ID:', error);
+            logger.error('❌ Failed to get current chain ID:', { error });
             // Default to mainnet if we can't get the chain ID
             currentChainIdDecimal = 1;
           }
 
-          console.log('🔍 Network check:', {
+          logger.log('🔍 Network check:', {
             networkName,
             requiredChainId,
             currentChainId: currentChainIdDecimal,
@@ -282,10 +299,10 @@ export function Web3AuthDelegationButton({
           });
 
           if (currentChainIdDecimal !== requiredChainId) {
-            console.log(`🔄 Switching from chain ${currentChainIdDecimal} to ${requiredChainId}`);
+            logger.log(`🔄 Switching from chain ${currentChainIdDecimal} to ${requiredChainId}`);
 
             try {
-              await switchToNetwork(web3Auth.provider, requiredChainId);
+              await switchToNetwork(web3Auth.provider as Web3AuthProvider, requiredChainId);
 
               toast({
                 title: 'Network Switched',
@@ -295,7 +312,7 @@ export function Web3AuthDelegationButton({
               // Give a moment for the network switch to propagate
               await new Promise((resolve) => setTimeout(resolve, 1500));
             } catch (switchError) {
-              console.error('❌ Failed to switch network:', switchError);
+              logger.error('❌ Failed to switch network:', { error: switchError });
               toast({
                 title: 'Network Switch Failed',
                 description: `Please manually switch to ${networkName} in your wallet and try again.`,
@@ -305,14 +322,14 @@ export function Web3AuthDelegationButton({
               return;
             }
           } else {
-            console.log('✅ Already on correct network');
+            logger.log('✅ Already on correct network');
           }
         }
       }
 
       // Step 1: Check deployment status
       setStatus('checking');
-      console.log('🔍 Checking smart account deployment status via bytecode...');
+      logger.log('🔍 Checking smart account deployment status via bytecode...');
 
       let accountIsDeployed = isDeployed;
 
@@ -328,25 +345,25 @@ export function Web3AuthDelegationButton({
         }
 
         setStatus('deploying');
-        console.log(
+        logger.log(
           '🚀 Smart account not deployed (no bytecode found), deploying via AccountAbstractionProvider...'
         );
 
         await deploySmartAccount();
 
-        console.log('✅ Smart account deployed successfully!');
+        logger.log('✅ Smart account deployed successfully!');
 
         toast({
           title: 'Smart Account Deployed',
           description: 'Your smart account has been deployed with sponsored gas.',
         });
       } else {
-        console.log('✅ Smart account is already deployed (bytecode verified)');
+        logger.log('✅ Smart account is already deployed (bytecode verified)');
       }
 
       // Step 3: Create delegation
       setStatus('signing');
-      console.log('🔐 Creating delegation...');
+      logger.log('🔐 Creating delegation...');
 
       // Get delegate address
       const delegateAddress = await getCypheraDelegateAddress(envConfig.delegateAddress);
@@ -356,8 +373,8 @@ export function Web3AuthDelegationButton({
         throw new Error('Web3Auth smart account not available for delegation signing.');
       }
 
-      console.log('🔐 Creating delegation with smart account:', smartAccountAddress);
-      console.log('🔐 Delegating to:', delegateAddress);
+      logger.log('🔐 Creating delegation with smart account:', smartAccountAddress);
+      logger.log('🔐 Delegating to:', delegateAddress);
 
       // Cast the Web3Auth smart account to MetaMaskSmartAccount to access signDelegation method
       const smartAccount = web3Auth.accountAbstractionProvider.smartAccount as MetaMaskSmartAccount;
@@ -370,14 +387,14 @@ export function Web3AuthDelegationButton({
         caveats: [], // No caveats for this implementation
       });
 
-      console.log('🔐 Delegation created:', delegation);
+      logger.log('🔐 Delegation created:', delegation);
 
       // Sign the delegation using the smart account's signDelegation method
       const signature = (await smartAccount.signDelegation({
         delegation,
       })) as Hex;
 
-      console.log('🔐 Delegation signed:', signature);
+      logger.log('🔐 Delegation signed:', signature);
 
       // Create the final signed delegation
       const signedDelegation = {
@@ -385,11 +402,11 @@ export function Web3AuthDelegationButton({
         signature,
       };
 
-      console.log('🔐 Final signed delegation:', signedDelegation);
+      logger.log('🔐 Final signed delegation:', signedDelegation);
 
       // Step 4: Create subscription
       setStatus('subscribing');
-      console.log('📝 Creating subscription...');
+      logger.log('📝 Creating subscription...');
 
       // Parse the delegation back to object format for the API
       const formattedDelegation = formatDelegation(signedDelegation);
@@ -417,7 +434,7 @@ export function Web3AuthDelegationButton({
 
       // Update the subscription success handling section
       const subscriptionResult: SubscriptionResponse = await response.json();
-      console.log('✅ Subscription created successfully:', subscriptionResult);
+      logger.log('✅ Subscription created successfully:', subscriptionResult);
 
       // Extract transaction and subscription information
       const txHash = subscriptionResult.initial_transaction_hash;
@@ -438,7 +455,7 @@ export function Web3AuthDelegationButton({
       }
 
       // Store additional subscription info for display
-      const subscriptionInfo = {
+      setSubscriptionInfo({
         id: subscriptionResult.id,
         productName,
         customerName,
@@ -446,14 +463,11 @@ export function Web3AuthDelegationButton({
         tokenAmount: subscriptionTokenAmount,
         totalAmountCents,
         walletAddress,
-        subscriptionStatus,
-        currentPeriodEnd,
+        subscriptionStatus: subscriptionStatus as string | undefined,
+        currentPeriodEnd: currentPeriodEnd ? new Date(currentPeriodEnd).getTime() : undefined,
         nextRedemptionDate,
         networkId,
-      };
-
-      // Store this in a new state variable
-      setSubscriptionInfo(subscriptionInfo);
+      });
 
       // Fetch network information for block explorer link
       try {
@@ -468,7 +482,7 @@ export function Web3AuthDelegationButton({
           }
         }
       } catch (error) {
-        console.error('Failed to fetch network information:', error);
+        logger.error('Failed to fetch network information:', { error });
       }
 
       setSubscriptionSuccessful(true);
@@ -479,7 +493,7 @@ export function Web3AuthDelegationButton({
         description: 'Your Web3Auth smart account subscription is now active.',
       });
     } catch (error) {
-      console.error('Web3Auth delegation error:', error);
+      logger.error('Web3Auth delegation error:', { error });
       toast({
         title: 'Subscription failed',
         description: error instanceof Error ? error.message : 'An unexpected error occurred',
@@ -492,7 +506,7 @@ export function Web3AuthDelegationButton({
 
   const getButtonText = () => {
     // Debug logging to understand the state
-    console.log('🔍 [Web3AuthDelegationButton] Button state debug:', {
+    logger.log('🔍 [Web3AuthDelegationButton] Button state debug:', {
       isAuthenticated,
       isSmartAccountReady,
       deploymentSupported,

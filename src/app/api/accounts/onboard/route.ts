@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAPIContextFromSession } from '@/lib/cyphera-api/server-api';
+import { getAPIContextFromSession } from '@/lib/api/server/server-api';
 import { AccountsAPI } from '@/services/cyphera-api/accounts';
 import type { AccountOnboardingRequest } from '@/types/account';
+import logger from '@/lib/core/logger/logger';
 
 /**
  * POST /api/accounts/onboard
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result);
   } catch (error) {
-    console.error('❌ Onboarding API error:', error);
+    logger.error('Onboarding API error', { error });
     const message = error instanceof Error ? error.message : 'Failed to onboard account';
     return NextResponse.json({ error: message }, { status: 500 });
   }

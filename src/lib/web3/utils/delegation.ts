@@ -5,6 +5,13 @@ import {
   type Delegation,
 } from '@metamask/delegation-toolkit';
 
+// Type for Window with ethereum property
+interface WindowWithEthereum extends Window {
+  ethereum?: {
+    request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
+  };
+}
+
 /**
  * Generates a random salt value
  * @returns A hex string
@@ -61,15 +68,18 @@ export async function createAndSignDelegation(
     });
 
     // Ensure MetaMask is ready by forcing a small transaction first
-    if (typeof window !== 'undefined' && (window as any).ethereum) {
-      try {
-        // First ensure we have access to accounts
-        await (window as any).ethereum.request({ method: 'eth_requestAccounts' });
+    if (typeof window !== 'undefined') {
+      const windowWithEth = window as WindowWithEthereum;
+      if (windowWithEth.ethereum) {
+        try {
+          // First ensure we have access to accounts
+          await windowWithEth.ethereum.request({ method: 'eth_requestAccounts' });
 
-        // Now check the chain ID to make sure we're on the right network
-        await (window as any).ethereum.request({ method: 'eth_chainId' });
-      } catch {
-        // Silent catch - no need to log
+          // Now check the chain ID to make sure we're on the right network
+          await windowWithEth.ethereum.request({ method: 'eth_chainId' });
+        } catch {
+          // Silent catch - no need to log
+        }
       }
     }
 
@@ -99,7 +109,7 @@ export async function createAndSignDelegation(
  */
 export function formatDelegation(delegation: Delegation): string {
   // Custom replacer function to handle BigInt serialization
-  const replacer = (key: string, value: any) => {
+  const replacer = (key: string, value: unknown): string | unknown => {
     if (typeof value === 'bigint') {
       return value.toString();
     }

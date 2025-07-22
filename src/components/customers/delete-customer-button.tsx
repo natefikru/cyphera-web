@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
-
+import { logger } from '@/lib/core/logger/logger-utils';
 interface DeleteCustomerButtonProps {
   customerId: string;
 }
@@ -32,7 +32,7 @@ export function DeleteCustomerButton({ customerId }: DeleteCustomerButtonProps) 
       router.refresh(); // This will trigger a re-fetch of the customers data
     } catch (error) {
       toast.error('Failed to delete customer');
-      console.error('Failed to delete customer:', error);
+      logger.error('Failed to delete customer:', error);
     } finally {
       setIsDeleting(false);
     }

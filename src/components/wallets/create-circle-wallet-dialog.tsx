@@ -6,7 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useRouter } from 'next/navigation';
 import { v4 as uuidv4 } from 'uuid';
-import { useCircleSDK } from '@/hooks/use-circle-sdk';
+import { useCircleSDK } from '@/hooks/web3';
 import { useToast } from '@/components/ui/use-toast';
 import { Loader2, Plus, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -35,6 +35,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { SetupPinDialog } from './setup-pin-dialog';
 import { CircleUserData, CreateWalletsRequest } from '@/types/circle';
+import { logger } from '@/lib/core/logger/logger-utils';
 // Zod schema for validating Circle user response
 const circleUserDataSchema = z.object({
   createDate: z.string(),
@@ -261,11 +262,11 @@ export function CreateCircleWalletDialog({
             // Handle unexpected PIN status
             throw new Error(`Unexpected PIN status: ${validatedResponse.pinStatus}`);
           } catch (validationError) {
-            console.error('Invalid Circle user response:', validationError);
+            logger.error('Invalid Circle user response:', validationError);
             throw new Error('Invalid user response format from API');
           }
         } catch (userError) {
-          console.error('Error creating Circle user:', userError);
+          logger.error('Error creating Circle user:', userError);
           const userErrorMsg =
             userError instanceof Error ? userError.message : 'Failed to create Circle user 3';
           setErrorMessage(userErrorMsg);
@@ -278,7 +279,7 @@ export function CreateCircleWalletDialog({
         // Need to ensure savedUserToken is valid/available before proceeding
         if (!savedUserToken) {
           // This might require re-fetching token or showing an error
-          console.error('User authenticated but token missing in state.');
+          logger.error('User authenticated but token missing in state.');
           setErrorMessage('Session token issue. Please close and reopen.');
           setIsCreating(false);
           return;
@@ -289,7 +290,7 @@ export function CreateCircleWalletDialog({
         await createWalletAfterPinSetup(data, validatedUserToken);
       }
     } catch (error) {
-      console.error('Error creating wallet:', error);
+      logger.error('Error creating wallet:', error);
       const errorMsg =
         error instanceof Error ? error.message : 'There was an error creating your wallet';
       setErrorMessage(errorMsg);
@@ -328,7 +329,7 @@ export function CreateCircleWalletDialog({
       }
       // Optional: Warn if some selections couldn't be mapped
       if (circleBlockchains.length !== data.blockchains.length) {
-        console.warn('Some selected networks could not be mapped to Circle blockchain IDs.');
+        logger.warn('Some selected networks could not be mapped to Circle blockchain IDs.');
         // Potentially inform user non-critically?
       }
 
@@ -377,7 +378,7 @@ export function CreateCircleWalletDialog({
 
           client.execute(createResponse.challenge_id, (error) => {
             if (error) {
-              console.error('Wallet creation failed:', error);
+              logger.error('Wallet creation failed:', error);
               reject(error);
             } else {
               resolve();
@@ -392,7 +393,7 @@ export function CreateCircleWalletDialog({
         router.refresh();
       } else {
         // This path might indicate the backend structure is different or an error occurred before challenge
-        console.warn('Wallet creation response did not contain a challenge ID.', createResponse);
+        logger.warn('Wallet creation response did not contain a challenge ID.', createResponse);
         // Assume success if no challenge needed? Or throw error?
         // For now, let's assume success if ok and no challenge
         toast({
@@ -406,7 +407,7 @@ export function CreateCircleWalletDialog({
         // throw new Error('Failed to create wallet challenge');
       }
     } catch (error) {
-      console.error('Error creating wallet:', error);
+      logger.error('Error creating wallet:', error);
       // Display specific error message from the catch block
       setErrorMessage(error instanceof Error ? error.message : 'Failed to create wallet');
       // Throw error to be caught by the caller if needed, or just show message
@@ -428,7 +429,7 @@ export function CreateCircleWalletDialog({
         await createWalletAfterPinSetup(pendingFormData, savedUserToken);
         setPendingFormData(null); // Clear pending data on success
       } catch (error) {
-        console.error('Error creating wallet after PIN setup:', error);
+        logger.error('Error creating wallet after PIN setup:', error);
         const errorMsg =
           error instanceof Error ? error.message : 'There was an error creating your wallet';
         setErrorMessage(errorMsg);
@@ -438,7 +439,7 @@ export function CreateCircleWalletDialog({
         setIsCreating(false); // Ensure loading stops if PIN setup callback fails
       }
     } else {
-      console.warn('PIN setup complete but no pending form data found.');
+      logger.warn('PIN setup complete but no pending form data found.');
       // Maybe show a generic success message for PIN setup?
       toast({
         title: 'PIN Setup Complete',

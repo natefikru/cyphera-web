@@ -152,7 +152,7 @@ export default function CustomerDashboard() {
               <label className="text-sm font-medium text-gray-600 dark:text-gray-400">
                 Provider
               </label>
-              <p className="text-sm font-mono">{(userInfo as any)?.typeOfLogin || 'Web3Auth'}</p>
+              <p className="text-sm font-mono">{(userInfo as { typeOfLogin?: string })?.typeOfLogin || 'Web3Auth'}</p>
             </div>
             <div>
               <label className="text-sm font-medium text-gray-600 dark:text-gray-400">

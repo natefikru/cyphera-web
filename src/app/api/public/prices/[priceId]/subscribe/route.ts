@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SubscribeAPI } from '@/services/cyphera-api/subscribe';
+import logger from '@/lib/core/logger/logger';
 
 interface RouteParams {
   params: Promise<{
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     try {
       body = await request.json();
     } catch (error) {
-      console.error('Invalid JSON in request body', error);
+      logger.error('Invalid JSON in request body', { error });
       return NextResponse.json(
         { success: false, message: 'Invalid request body' },
         { status: 400 }
@@ -86,7 +87,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     return NextResponse.json(subscriptionResult.data, { status: 200 });
   } catch (error) {
     // Catch errors from getAPIContext or unexpected issues
-    console.error('Error in subscribe endpoint:', error);
+    logger.error('Error in subscribe endpoint', { error });
     const message = error instanceof Error ? error.message : 'Failed to process subscription';
     return NextResponse.json({ success: false, message }, { status: 500 });
   }

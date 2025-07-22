@@ -13,7 +13,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/components/ui/use-toast';
-import { useDeleteProduct } from '@/lib/hooks/use-merchant-data';
+import { useDeleteProduct } from '@/hooks/data';
+import { logger } from '@/lib/core/logger/logger-utils';
 
 interface DeleteProductButtonProps {
   productId: string;
@@ -33,7 +34,7 @@ export function DeleteProductButton({ productId }: DeleteProductButtonProps) {
         description: 'Product deleted successfully',
       });
     } catch (error) {
-      console.error('Failed to delete product:', error);
+      logger.error('Failed to delete product:', error);
       toast({
         title: 'Error',
         description: 'Failed to delete product. Please try again.',

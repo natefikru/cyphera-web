@@ -13,7 +13,7 @@ import {
 } from 'viem/chains';
 import type { NetworkWithTokensResponse, GasConfig } from '@/types/network';
 import type { Address } from 'viem';
-
+import { logger } from '@/lib/core/logger/logger-utils';
 // Map of chain IDs to viem chain objects
 // This is the only place where we reference specific chains
 const VIEM_CHAINS: Record<number, Chain> = {
@@ -86,7 +86,7 @@ export async function fetchNetworks(forceRefresh = false): Promise<NetworkWithTo
 
     return networks;
   } catch (error) {
-    console.error('Error fetching networks:', error);
+    logger.error('Error fetching networks:', error);
     // Return cached data if available, even if expired
     if (networkDataCache) {
       return networkDataCache;
@@ -107,7 +107,7 @@ export function transformNetworkToConfig(
   // Get the viem chain object
   const viemChain = VIEM_CHAINS[chainId];
   if (!viemChain) {
-    console.warn(`No viem chain configuration for chain ID ${chainId}`);
+    logger.warn(`No viem chain configuration for chain ID ${chainId}`);
     // Create a custom chain if viem doesn't have it
     const customChain: Chain = {
       id: chainId,
@@ -223,7 +223,7 @@ export function isPimlicoSupported(chainId: number): boolean {
   if (networkConfigCache) {
     const config = networkConfigCache.get(chainId);
     if (config) {
-      console.log('🔍 [isPimlicoSupported] Using cached config:', {
+      logger.log('🔍 [isPimlicoSupported] Using cached config:', {
         chainId,
         supported: config.isPimlicoSupported,
       });
@@ -248,7 +248,7 @@ export function isPimlicoSupported(chainId: number): boolean {
 
   const fallbackResult = supportedChains.includes(chainId);
 
-  console.log('🔍 [isPimlicoSupported] Using fallback hardcoded list:', {
+  logger.log('🔍 [isPimlicoSupported] Using fallback hardcoded list:', {
     chainId,
     hasNetworkCache: !!networkConfigCache,
     supportedChains,
@@ -323,7 +323,7 @@ export async function getUSDCAddress(chainId: number): Promise<Address | null> {
   // First try hardcoded addresses (reliable fallback)
   const hardcodedAddress = HARDCODED_USDC_ADDRESSES[chainId];
   if (hardcodedAddress) {
-    console.log('🔍 [getUSDCAddress] Using hardcoded USDC address:', {
+    logger.log('🔍 [getUSDCAddress] Using hardcoded USDC address:', {
       chainId,
       address: hardcodedAddress,
     });
@@ -334,24 +334,24 @@ export async function getUSDCAddress(chainId: number): Promise<Address | null> {
   try {
     const config = await getNetworkConfig(chainId);
     if (!config) {
-      console.log('🔍 [getUSDCAddress] No network config found for chain:', chainId);
+      logger.log('🔍 [getUSDCAddress] No network config found for chain:', chainId);
       return null;
     }
     
     const usdcToken = config.tokens.find((token) => token.symbol.toUpperCase() === 'USDC');
     
     if (usdcToken?.address) {
-      console.log('🔍 [getUSDCAddress] Using dynamic USDC address:', {
+      logger.log('🔍 [getUSDCAddress] Using dynamic USDC address:', {
         chainId,
         address: usdcToken.address,
       });
       return usdcToken.address;
     }
     
-    console.log('🔍 [getUSDCAddress] No USDC token found in config for chain:', chainId);
+    logger.log('🔍 [getUSDCAddress] No USDC token found in config for chain:', chainId);
     return null;
   } catch (error) {
-    console.error('🔍 [getUSDCAddress] Error getting dynamic address:', error);
+    logger.error('🔍 [getUSDCAddress] Error getting dynamic address:', error);
     return null;
   }
 }
@@ -401,7 +401,7 @@ export async function getWagmiChains(): Promise<readonly [Chain, ...Chain[]]> {
   const chains = Array.from(configs.values()).map((config) => config.chain);
 
   if (chains.length === 0) {
-    console.warn('No chains available from backend, falling back to mainnet');
+    logger.warn('No chains available from backend, falling back to mainnet');
     return [mainnet];
   }
 

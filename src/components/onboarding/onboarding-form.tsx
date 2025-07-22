@@ -16,12 +16,13 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { onboardingFormSchema, type OnboardingFormValues } from '@/lib/schemas/onboarding';
+import { onboardingFormSchema, type OnboardingFormValues } from '@/lib/core/validation/schemas/onboarding';
 import { Loader2 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import Script from 'next/script';
 import dynamic from 'next/dynamic';
 import { useEnvConfig } from '@/components/env/client';
+import { logger } from '@/lib/core/logger/logger-utils';
 
 // Dynamically import the GooglePlacesAutocomplete with no SSR
 const DynamicGooglePlacesAutocomplete = dynamic(() => import('react-google-places-autocomplete'), {
@@ -70,15 +71,27 @@ export function OnboardingForm() {
     },
   });
 
+  // Type for Google Places Autocomplete selection
+  interface PlaceSelection {
+    value?: {
+      place_id: string;
+      description?: string;
+      structured_formatting?: {
+        main_text?: string;
+        secondary_text?: string;
+      };
+    };
+    label?: string;
+  }
+
   // Handle Google Places selection
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const handlePlaceSelect = async (place: any) => {
+  const handlePlaceSelect = async (place: PlaceSelection | null) => {
     if (!place?.value?.place_id) return;
 
     try {
       const geocoder = new google.maps.Geocoder();
       const result = await new Promise((resolve, reject) => {
-        geocoder.geocode({ placeId: place.value.place_id }, (results, status) => {
+        geocoder.geocode({ placeId: place.value?.place_id }, (results, status) => {
           if (status === 'OK') {
             resolve(results?.[0]);
           } else {
@@ -138,7 +151,7 @@ export function OnboardingForm() {
       form.setValue('country', country);
       form.setValue('postal_code', postalCode);
     } catch (error) {
-      console.error('Error fetching address details:', error);
+      logger.error('Error fetching address details:', error);
       toast({
         title: 'Error',
         description: 'Failed to fetch address details. Please try entering manually.',
@@ -201,7 +214,7 @@ export function OnboardingForm() {
       const redirectTo = urlParams.get('redirect') || '/merchants/dashboard';
       router.push(redirectTo);
     } catch (error) {
-      console.error('Form submission error:', {
+      logger.error('Form submission error:', {
         name: error instanceof Error ? error.name : 'Unknown',
         message: error instanceof Error ? error.message : 'Unknown error',
         stack: error instanceof Error ? error.stack : undefined,
@@ -227,7 +240,7 @@ export function OnboardingForm() {
           src={`https://maps.googleapis.com/maps/api/js?key=${googleMapsApiKey}&libraries=places`}
           onLoad={() => setIsGoogleLoaded(true)}
           onError={(e) => {
-            console.error('Error loading Google Maps:', e);
+            logger.error('Error loading Google Maps:', e);
             setScriptError('Failed to load Google Maps');
             toast({
               title: 'Error',

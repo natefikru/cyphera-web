@@ -5,13 +5,22 @@ import { ReactNode, useState } from 'react';
 
 // Cache durations based on data freshness requirements
 const CACHE_DURATIONS = {
-  user: 5 * 60 * 1000, // 5 minutes
-  products: 10 * 60 * 1000, // 10 minutes
-  networks: 30 * 60 * 1000, // 30 minutes (rarely change)
+  // Static or rarely changing data
+  networks: 60 * 60 * 1000, // 1 hour (very stable)
+  tokens: 30 * 60 * 1000, // 30 minutes (stable)
+  
+  // Semi-static data
+  products: 15 * 60 * 1000, // 15 minutes (occasionally updated)
+  user: 10 * 60 * 1000, // 10 minutes (profile data)
+  
+  // Dynamic but cacheable data
   wallets: 5 * 60 * 1000, // 5 minutes
-  customers: 2 * 60 * 1000, // 2 minutes
-  subscriptions: 2 * 60 * 1000, // 2 minutes
-  transactions: 1 * 60 * 1000, // 1 minute (frequently updated)
+  customers: 5 * 60 * 1000, // 5 minutes
+  subscriptions: 3 * 60 * 1000, // 3 minutes
+  
+  // Frequently changing data
+  transactions: 1 * 60 * 1000, // 1 minute
+  balances: 30 * 1000, // 30 seconds
 };
 
 function createQueryClient() {
